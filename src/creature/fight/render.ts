@@ -415,6 +415,63 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
   });
   const bodyGrains = inner.children.find((o) => o.name === 'cuerpo-granos') as THREE.InstancedMesh | undefined;
   const grainTotal = bodyGrains?.count ?? 0;
+  // KO de la QUINOA (pedido del usuario): se desarma en una MONTAÑITA de granos, una pirámide despareja apoyada en la tabla, con
+  // la cara a la vista; los brazos y las patas se funden en el montón. Cada grano (y cada parte de la cara) va de su lugar en el
+  // cuerpo a su lugar en el montón, conservando el ángulo alrededor del eje y la altura relativa.
+  const mound = bodyGrains ? (() => {
+    const src = Array.from({ length: grainTotal }, (_, n) => new THREE.Matrix4().fromArray(bodyGrains.instanceMatrix.array as Float32Array, n * 16));
+    const pos = src.map((m4) => new THREE.Vector3().setFromMatrixPosition(m4));
+    const minY = Math.min(...pos.map((v) => v.y));
+    const maxY = Math.max(...pos.map((v) => v.y));
+    const cy = (minY + maxY) / 2;
+    const ry = (maxY - minY) / 2;
+    const maxR = Math.max(...pos.map((v) => Math.hypot(v.x, v.z)));
+    const H = 0.046;
+    const to = (v: THREE.Vector3, out: THREE.Vector3, lift = 0): THREE.Vector3 => {
+      const yn = Math.max(0, Math.min(1, (v.y - minY) / (maxY - minY)));
+      const ang = Math.atan2(v.z, v.x);
+      const rEll = maxR * Math.sqrt(Math.max(0.05, 1 - ((v.y - cy) / ry) ** 2));
+      const lump = 1 + 0.13 * Math.sin(3 * ang + 1) + 0.07 * Math.sin(5 * ang + 2) + 0.08 * Math.sin(yn * 8 + ang * 2);
+      const r = (Math.hypot(v.x, v.z) / rEll) * (0.006 + 0.052 * Math.pow(1 - yn, 1.25)) * lump + lift;
+      return out.set(Math.cos(ang) * r, 0.002 + Math.pow(yn, 1.1) * H, Math.sin(ang) * r);
+    };
+    const dst = pos.map((v) => to(v, new THREE.Vector3()));
+    const face = inner.children
+      .filter((o) => ['ojo', 'pupila', 'brillo', 'ceja', 'boca', 'dientes'].includes(o.name))
+      .map((o) => {
+        const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+        return { o, p: o.position.clone(), d: to(c, new THREE.Vector3(), 0.0025).sub(c) };
+      });
+    const core = inner.getObjectByName('nucleo');
+    const coreS = core?.scale.clone() ?? new THREE.Vector3(1, 1, 1);
+    const coreP = core?.position.clone() ?? new THREE.Vector3();
+    let k = 0;
+    const m4 = new THREE.Matrix4();
+    const tv = new THREE.Vector3();
+    return {
+      get k() { return k; },
+      step(dead: boolean, dt: number): void {
+        const was = k;
+        k = dead ? Math.min(1, k + dt / 0.7) : 0;
+        if (k === was) return;
+        const e = k * k * (3 - 2 * k);
+        for (let n = 0; n < grainTotal; n++) {
+          m4.copy(src[n]);
+          m4.setPosition(tv.copy(pos[n]).lerp(dst[n], e));
+          bodyGrains.setMatrixAt(n, m4);
+        }
+        bodyGrains.instanceMatrix.needsUpdate = true;
+        for (const f of face) f.o.position.copy(f.p).addScaledVector(f.d, e);
+        // El núcleo se aplasta en un domo adentro del montón (no se ve un hueco entre los granos).
+        if (core) {
+          core.scale.set(coreS.x * (1 + 0.5 * e), coreS.y * (1 - 0.45 * e), coreS.z * (1 + 0.5 * e));
+          core.position.set(coreP.x, coreP.y - cy * e + 0.012 * e, coreP.z);
+        }
+        for (const c of carrots) c.obj.visible = e < 0.6;
+      },
+    };
+  })() : null;
+  let standY = 0;
   const dq = new THREE.Quaternion();
   const wv = new THREE.Vector3();
   // Partes de la cara (ver `addFace`): la boca y los dientes se estiran hacia abajo desde su borde de arriba; las cejas suben o bajan.
@@ -483,10 +540,16 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
       // Cubriéndose: agachado (más bajo y ancho) y echado hacia el golpe.
       const bs = brace * 0.12;
       sc.makeScale((1 - s * 0.5 - j * 0.5 - blob * 0.5 + bs * 0.4) * (1 + 0.45 * fall), (1 + s + j + blob) * (1 - 0.7 * fall) * (1 - bs), (1 - s * 0.5 - j * 0.5 - blob * 0.5 + bs * 0.4) * (1 + 0.45 * fall));
-      if (bodyGrains) bodyGrains.count = Math.round(grainTotal * (0.45 + 0.55 * Math.max(0, Math.min(1, (p.hp ?? 100) / 100))));
+      const dead = (p.hp ?? 100) <= 0;
+      mound?.step(dead, dt);
+      const mk = mound?.k ?? 0;
+      if (!dead) standY = p.y;
+      if (bodyGrains) bodyGrains.count = mk > 0 ? grainTotal : Math.round(grainTotal * (0.45 + 0.55 * Math.max(0, Math.min(1, (p.hp ?? 100) / 100))));
+      // Hecha montañita: derecha sobre la tabla, donde estaba parada, y sin aplastones.
+      if (mk > 0) sc.makeScale(1, 1, 1);
       outer.matrix
-        .makeTranslation(p.x + hurt.offset.x, p.y + hurt.offset.y, z0)
-        .multiply(rz.makeRotationZ(-p.facing * (p.tilt + p.roll + 0.16 * brace) + leanZ))
+        .makeTranslation(p.x + hurt.offset.x, (mk > 0 ? standY + (p.y - standY) * (1 - mk) : p.y) + hurt.offset.y, z0)
+        .multiply(rz.makeRotationZ((-p.facing * (p.tilt + p.roll + 0.16 * brace) + leanZ) * (1 - mk)))
         .multiply(ry.makeRotationY(psi))
         .multiply(sc)
         .multiply(B)
@@ -532,7 +595,8 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
           const sp = wv.length();
           // A dónde va el codo: su flexión de reposo, MÁS doblado cubriéndose (antebrazos delante de la cara), ESTIRADO cuando el
           // brazo se mueve rápido (la piña se estira), con un poco de retraso (llega tarde y se pasa) y respirando.
-          let want = w.rest + (w.arm ? 1.5 * brace : 0.25 * brace);
+          // Cubriéndose: la quinoa para el antebrazo DERECHO (codo a 90°: se lee la guardia); el huevo dobla más.
+          let want = w.elbow && w.arm ? w.rest + (1.55 - w.rest) * brace : w.rest + (w.arm ? 1.5 * brace : 0.25 * brace);
           want *= 1 - Math.min(1, sp / (w.elbow ? 7 : 9)) * 0.85;
           want += -0.05 * wv.dot(w.axis) + Math.sin(w.t * (w.elbow ? 1.4 : 2)) * (w.arm ? 0.1 : 0.04);
           // Estirado (quinoa) el codo se endereza: es una masa tirante, no un brazo doblado.

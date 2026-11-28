@@ -323,7 +323,7 @@ export const POWERS = {
   // Rivales: dos poderes cada uno (media barra / llena), con la lógica de su comida.
   // Media barra: una LLUVIA de verdad (muchos ramitos que suben de la copa y caen sobre el rival en una franja de `rain` m). Es un
   // PODER: quieto debajo saca ~10 (antes 0,45 cada uno y casi todos caían al lado: "ni me rasguña"); cubierto, la mitad.
-  arbolitos: { name: '¡LLUVIA DE ARBOLITOS!', wind: 20, go: 14, n: 22, speed: 0.55, spread: 0.45, dmg: 0.7, r: 0.0065, life: 140, rain: 0.05 },
+  arbolitos: { name: '¡LLUVIA DE ARBOLITOS!', wind: 20, go: 14, n: 10, speed: 0.55, spread: 0.45, dmg: 1.5, r: 0.0075, life: 200, rain: 0.05, fall: 0.07, sway: 0.02 },
   // RAÍCES: el brócoli clava las zanahorias en la tabla y bajo el rival se agrieta la madera; a los `delay` cuadros brotan raíces:
   // si sigue parado ahí (sin saltar) le pegan y lo ATAN `hold` cuadros: no camina ni salta (sí pega y se cubre). Se ve venir: hay que moverse o saltar.
   raices: { name: '¡RAÍCES!', wind: 24, go: 30, delay: 40, show: 60, r: 0.018, dmg: 6, stun: 12, hold: 150 },

@@ -398,7 +398,8 @@ export const EGG: RivalSpec = {
   armGrams: 0.6,
   legGrams: 1,
   carryGrams: 9,
-  legKind: { power: 1.1, quick: 1.1 },
+  // Rápido: camina y se acomoda mucho más ligero que los otros (su característica).
+  legKind: { power: 1.2, quick: 1.7 },
   armKind: 'light',
   armorMul: 1.05,
   faceAt: { mouth: 0.39, eyes: 0.6 },

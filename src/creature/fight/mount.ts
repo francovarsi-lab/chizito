@@ -173,7 +173,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     if (f && m!.phase === 'fight' && (quad || took('KeyZ', 'KeyJ', 'KeyX', 'KeyK')) && m!.frame - lastHint > 50) {
       const role = quad ? (quad[1] === 'A' ? 'arm' : 'leg') : took('KeyX', 'KeyK') ? 'leg' : 'arm';
       const has = f.model.limbs.some((l) => l.role === role && (!quad || l.side === quad[0]));
-      const why = !has
+      const heavyOnly = f.rooted > 0 && (role === 'leg' || !f.model.limbs.some((l) => l.role === 'arm' && (!quad || l.side === quad[0]) && !l.rigid && l.kind !== 'heavy'));
+      const why = has && heavyOnly
+        ? '¡ATADO! SÓLO PEGAN LOS BRAZOS LIVIANOS'
+        : !has
         ? `NO HAY ${role === 'arm' ? 'BRAZO' : 'PIERNA'}${!quad ? '' : role === 'arm' ? (quad[0] === 'L' ? ' IZQUIERDO' : ' DERECHO') : quad[0] === 'L' ? ' IZQUIERDA' : ' DERECHA'}`
         : f.stun > 0
             ? 'ATONTADO…'
@@ -241,7 +244,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         g.p.copy(P3(f.x + Math.cos(g.a!) * g.r!, g.s * 0.6, Math.sin(g.a!) * g.r! * 0.7));
         if (g.r! < 0.03) {
           // Adónde se pega: del lado por donde llega, a una altura al azar del cuerpo (los primeros abajo, después más arriba).
-          g.h = -0.2 + Math.random() * 1.1;
+          g.h = -0.9 + Math.random() * 1.5;
           g.st = 5;
           g.t = 0;
         }
@@ -249,15 +252,22 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         // Trepa por la superficie (elipsoide del cuerpo) desde los pies hasta su lugar, se queda pegado y se hunde.
         const f = m?.f[g.who];
         if (!f || g.t > 1.3) { lg.splice(i, 1); continue; }
-        const k = Math.min(1, g.t / 0.4);
-        const yy = -0.95 + (g.h! + 0.95) * (1 - (1 - k) * (1 - k));
+        const k = Math.min(1, g.t / 0.45);
+        const e = 1 - (1 - k) * (1 - k);
+        const yy = Math.min(0.8, g.h!);
         const w = Math.sqrt(Math.max(0, 1 - yy * yy));
         g.a! += dt * 1.5 * (1 - k);
-        g.p.copy(P3(f.x + Math.cos(g.a!) * 0.031 * w, f.y + 0.04 + yy * 0.028, Math.sin(g.a!) * 0.026 * w));
+        // Medidas reales del cuerpo (centro en f.y; antes 4 cm más arriba: se armaba en la cabeza, flotando). Sube desde la
+        // tabla, junto a los pies, hasta su lugar en la superficie.
+        const b0 = f.model.body[0];
+        const R = b0.r + 0.001;
+        const H = Math.max(Math.abs(b0.a[1]), Math.abs(b0.b[1])) + R;
+        const rr = 0.03 + (R * w - 0.03) * e;
+        g.p.copy(P3(f.x + Math.cos(g.a!) * rr, g.s * 0.6 + (f.y + yy * H - g.s * 0.6) * e, Math.sin(g.a!) * rr * (0.7 + 0.3 * e)));
         if (g.t > 0.9) g.s *= 0.88;
       } else if (g.st === 2) {
         const f = m?.f[g.who];
-        const to = f ? P3(f.x, f.y + 0.035, 0) : g.p;
+        const to = f ? P3(f.x, f.y, 0) : g.p;
         g.p.lerp(to, Math.min(1, dt * 7));
         if (g.p.distanceTo(to) < 0.004) lg.splice(i, 1);
       }
@@ -357,7 +367,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
           g.userData.age = 0;
         } else {
           g = sh.kind === 'arbolitos' ? new THREE.Mesh(floretGeo, floretMat) : sh.kind === 'cascaras' ? new THREE.Mesh(shellGeo, shellMat) : new THREE.Mesh(grainGeo, grainMats[sh.id % grainMats.length]);
-          g.scale.setScalar(sh.r * (sh.kind === 'arbolitos' ? 1.25 : sh.kind === 'cascaras' ? 1.5 : 1.3));
+          g.scale.setScalar(sh.r * (sh.kind === 'arbolitos' ? 1.4 : sh.kind === 'cascaras' ? 1.5 : 1.3));
           g.rotation.set(sh.id * 1.3, sh.id * 0.7, 0);
         }
         g.castShadow = true;
@@ -374,14 +384,14 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         if (g.userData.age % 3 === 0) sparks(P3(sh.x + Math.sign(sh.vx) * 0.006, POWERS.avalancha.h * grow), 2, 0xf0e2bd, 0.12, 0.08, 0.003);
         continue;
       }
-      g.position.copy(P3(sh.x, sh.y, 0.004 + (sh.kind === 'arbolitos' ? ((sh.id % 5) - 2) * 0.006 : 0)));
+      g.position.copy(P3(sh.x, sh.y, 0.004));
       // Estelas para que se vean volar: las cascaritas dejan un brillo blanco; los arbolitos, hojitas.
       if (sh.kind === 'cascaras' && (sh.id + (m?.frame ?? 0)) % 2 === 0) sparks(g.position, 1, 0xfff6e0, 0.01, 0, 0.004);
       if (sh.kind === 'arbolitos' && (sh.id + (m?.frame ?? 0)) % 6 === 0) cloud(g.position, 1, 0x4f8f2a, 0.002, 0.004, 0.004);
       if (sh.kind === 'arbolitos') {
-        // Gira despacio como un arbolito tirado al aire.
-        g.rotation.z += 0.12;
-        g.rotation.y += 0.05;
+        // Cae como una hoja: se mece (inclinado hacia donde va) y gira apenas sobre su tallo.
+        g.rotation.z = -sh.vx * 14;
+        g.rotation.y += 0.02;
       } else {
         g.rotation.x += sh.kind === 'cascaras' ? 0.25 : 0.4;
         g.rotation.z += 0.3;
@@ -770,7 +780,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const final = m.wins[0] === FIGHT.roundsToWin - 1 && m.wins[1] === FIGHT.roundsToWin - 1;
         hud.announce(final ? 'ROUND FINAL' : `ROUND ${e.round}`, '', false, 1.5);
         g.audio.play('round', 1);
-        views.forEach((v) => v.reattach());
+        // Los escudos rotos quedan rotos toda la pelea (se rearman sólo en una pelea nueva).
+        if (e.round === 1) views.forEach((v) => v.reattach());
         set?.candles(false);
         set?.sweep();
         if (e.round === 1) wantPortraits = true;
@@ -837,8 +848,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       }
       case 'shieldBreak': {
         // El escudo no cae entero: se deshace en migas.
+        // Sólo si el escudo seguía entero en pantalla: un escudo ya roto no se vuelve a anunciar.
         const c = views[e.who].shatter(e.piece);
-        if (c) chips?.emit(c, new THREE.Vector3(e.vel[0], 0.8, 0.3).normalize(), 22);
+        if (!c) break;
+        chips?.emit(c, new THREE.Vector3(e.vel[0], 0.8, 0.3).normalize(), 22);
         hud.popup(e.at[0], e.at[1] + 0.018, '¡ESCUDO ROTO!', '', 'shout');
         g.audio.play('escudo', 1);
         break;
@@ -989,7 +1002,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       case 'roots':
         cloud(P3(e.x, 0.003), e.hit ? 26 : 14, 0x8a6a3a, 0.008, 0.05, 0.02);
         sparks(P3(e.x, 0.006), 24, 0xb08850, 0.25, 0.12, 0.004);
-        if (e.hit && e.who !== me()) hud.popup(e.x, 0.07, '¡ATADO!', 'no podés caminar: pegá o cubrite', 'hint');
+        if (e.hit && e.who !== me()) hud.popup(e.x, 0.07, '¡ATADO!', 'no te movés: sólo pegan los brazos livianos', 'hint');
         shake = Math.max(shake, e.hit ? 0.004 : 0.002);
         g.audio.play('crack', 1);
         break;

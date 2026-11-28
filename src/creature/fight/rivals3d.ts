@@ -566,7 +566,9 @@ export function createQuinoa(): THREE.Group {
   const core = new THREE.SphereGeometry(1, 48, 32);
   core.scale(rx * 0.97, ry * 0.97, rz * 0.97);
   core.translate(0, spec.cy, 0);
-  root.add(new THREE.Mesh(core, M.core));
+  const coreMesh = new THREE.Mesh(core, M.core);
+  coreMesh.name = 'nucleo';
+  root.add(coreMesh);
   // Los granos (la boca queda limpia: ahí va el hueco oscuro).
   const EY = 0.052;
   const MOUTH = { y: 0.0375, w: 0.0115, h: 0.0062 };

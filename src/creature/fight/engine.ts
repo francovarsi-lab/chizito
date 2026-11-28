@@ -40,6 +40,7 @@ export interface FightInput {
 }
 
 export const IDLE: FightInput = { x: 0 };
+const GUARD_ONLY: FightInput = { x: 0, guard: true };
 
 type Phase = 'rest' | 'windup' | 'strike' | 'recover';
 
@@ -522,9 +523,10 @@ export function createMatch(models: [FighterModel, FighterModel]): Match {
 
 function resetRound(m: Match): void {
   // La barra de poder se guarda de un round al otro (como en los juegos de pelea).
-  const meters = m.f.map((f) => f.meter);
+  // Los escudos rotos también: una papita rota no vuelve en el round siguiente.
+  const keep = m.f.map((f) => ({ meter: f.meter, shields: f.shields, broken: f.broken }));
   m.f = [makeFighter(m.f[0].model, -FIGHT.startGap / 2, 1), makeFighter(m.f[1].model, FIGHT.startGap / 2, -1)];
-  m.f.forEach((f, i) => (f.meter = meters[i]));
+  m.f.forEach((f, i) => Object.assign(f, keep[i]));
   m.shots = [];
   m.zones = [];
   m.piles = [];
@@ -779,10 +781,14 @@ function comboFor(f: FighterState, kind: 'arm' | 'kick' | 'air'): string | null 
  */
 function pickLimb(f: FighterState, kind: 'arm' | 'kick' | 'air', chained = false, quad?: Quad): number {
   const L = f.model.limbs;
+  // Atado por las raíces: las piernas no se mueven, y lo pesado (chupetín, aceituna) necesita el cuerpo entero para armar el
+  // golpe; sólo pegan los brazos livianos (pedido del usuario).
+  if (f.rooted > 0 && kind !== 'arm') return -1;
+  const tied = (k: number): boolean => f.rooted > 0 && (L[k].rigid || L[k].kind === 'heavy');
   if (quad) {
     const side = quad[0] as 'L' | 'R';
     // Una pierna fija (chupetín abajo) patea con el cuerpo entero, pero necesita otra pierna para pararse (contrapeso).
-    const pool = (kind === 'kick' ? (chained || !f.legs.length ? f.legs : [...f.legs, ...f.pegs]) : f.arms).filter((k) => L[k].side === side && !(chained && L[k].rigid));
+    const pool = (kind === 'kick' ? (chained || !f.legs.length ? f.legs : [...f.legs, ...f.pegs]) : f.arms).filter((k) => L[k].side === side && !(chained && L[k].rigid) && !tied(k));
     for (let n = 0; n < pool.length; n++) {
       const idx = (f.nextQ[quad] + n) % pool.length;
       if (!ready(f.limbs[pool[idx]])) continue;
@@ -801,7 +807,7 @@ function pickLimb(f: FighterState, kind: 'arm' | 'kick' | 'air', chained = false
   for (let n = 0; n < f.arms.length; n++) {
     const idx = (f.nextArm + n) % f.arms.length;
     // En una combinación lo pesado fijo (chupetín) no entra: no se puede soltar tan rápido.
-    if (chained && L[f.arms[idx]].rigid) continue;
+    if ((chained && L[f.arms[idx]].rigid) || tied(f.arms[idx])) continue;
     if (ready(f.limbs[f.arms[idx]])) {
       f.nextArm = idx + 1;
       return f.arms[idx];
@@ -1068,10 +1074,10 @@ function stepPower(m: Match, i: 0 | 1): void {
       for (let n = 0; n < P.n; n++) {
         const u = ((n * 7) % P.n) / (P.n - 1);
         const xt = foe.x + (u - 0.5) * P.rain;
-        // Lentos y altos (0,9–1,4 s en el aire): se tienen que VER llover.
-        const T = 0.9 + 0.5 * (((n * 5) % 7) / 6);
-        const yt = foe.y + 0.015;
-        m.shots.push({ id: m.nextShot++, by: i, x: x0, y: y0, vx: (xt - x0) / T, vy: (yt - y0 + 0.5 * g * T * T) / T, r: P.r, dmg: P.dmg * sm, life: P.life, kind: 'arbolitos' });
+        // UNA capa que sube rápido hasta arriba del rival y después baja DESPACIO, meciéndose como hojas (`stepShots`): antes 22
+        // ramitos rápidos en varias capas, "no se alcanza a notar".
+        const T = 0.22 + 0.08 * (((n * 5) % 7) / 6);
+        m.shots.push({ id: m.nextShot++, by: i, x: x0, y: y0, vx: (xt - x0) / T, vy: g * T, r: P.r, dmg: P.dmg * sm, life: P.life, kind: 'arbolitos' });
       }
     } else if (pw.kind === 'cascaras') {
       // Cáscaras: el huevo se descascara a lo bruto y las tira en abanico, en arco (con gravedad) hacia el rival; las que no pegan
@@ -1398,7 +1404,12 @@ function stepZones(m: Match): void {
 function stepShots(m: Match): void {
   for (let n = m.shots.length - 1; n >= 0; n--) {
     const sh = m.shots[n];
-    if (sh.kind !== 'carozo' && sh.kind !== 'avalancha') sh.vy -= G * 0.6 * dt;
+    if (sh.kind === 'arbolitos' && sh.vy <= 0) {
+      // Pasado lo más alto, el arbolito cae despacio y se mece de lado a lado.
+      const P = POWERS.arbolitos;
+      sh.vy = Math.max(sh.vy - G * 0.6 * dt, -P.fall);
+      sh.vx = P.sway * Math.sin(sh.life * 0.08 + sh.id);
+    } else if (sh.kind !== 'carozo' && sh.kind !== 'avalancha') sh.vy -= G * 0.6 * dt;
     sh.x += sh.vx * dt;
     sh.y += sh.vy * dt;
     const b = m.f[1 - sh.by];
@@ -1421,9 +1432,10 @@ function stepShots(m: Match): void {
       }
     }
     if (hit) {
-      const blocked = b.guard >= FIGHT.guardReady && b.grounded && b.arms.length > 0 && Math.sign(sh.vx) === -b.facing;
+      // Lo que cae de arriba (arbolitos meciéndose) lo tapa la guardia venga de donde venga.
+      const blocked = b.guard >= FIGHT.guardReady && b.grounded && b.arms.length > 0 && (sh.kind === 'arbolitos' || Math.sign(sh.vx) === -b.facing);
       if (sh.kind === 'carozo') powerHit(m, sh.by, 'carozo', [sh.x, sh.y], sh.dmg, { kb: 0.2, up: 0, stun: 12, dizzy: POWERS.carozo.dizzy, blocked });
-      else powerHit(m, sh.by, sh.kind ?? 'cascaras', [sh.x, sh.y], sh.dmg, { kb: sh.kind === 'arbolitos' ? 0.015 : 0.05, up: 0, stun: sh.kind === 'arbolitos' ? 2 : 5, blocked });
+      else powerHit(m, sh.by, sh.kind ?? 'cascaras', [sh.x, sh.y], sh.dmg, { kb: sh.kind === 'arbolitos' ? 0.015 : 0.05, up: 0, stun: sh.kind === 'arbolitos' ? 0 : 5, blocked });
     }
     // Las cáscaras que no pegan caen y QUEDAN en la tabla (a la vista): el que las pisa se lastima.
     if (!hit && sh.kind === 'cascaras' && sh.y < 0 && Math.abs(sh.x) < FIGHT.arenaHalf) {
@@ -1464,7 +1476,8 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
   if (f.down > 0 && --f.down === 0) f.inv = FIGHT.getUpInv;
   if (f.juggle >= 0 && f.grounded && f.vy <= 0) f.juggle = -1;
   const canAct = fighting && !f.ko && f.stun <= 0 && f.block <= 0 && f.down <= 0;
-  const input = canAct ? inp : IDLE;
+  // Aguantando un bloqueo sigue con la guardia puesta si la mantiene (antes se le caía y la lluvia de arbolitos pasaba igual).
+  const input = canAct ? inp : fighting && !f.ko && f.block > 0 && f.stun <= 0 && f.down <= 0 && inp.guard ? GUARD_ONLY : IDLE;
   const busy = !!f.pw || !!f.mv || f.limbs.some((s) => s.phase === 'windup' || s.phase === 'strike');
   f.held = input === IDLE ? (inp.quadHeld === undefined ? undefined : null) : input.quadHeld;
   // Atajada justa: cuadros desde que se APRETÓ la guardia.
@@ -1525,8 +1538,9 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
   }
   if (f.mv) stepMove(m, i);
   else if (f.st.some((v) => v !== 1)) f.st.fill(1);
-  // Huevo en fase 2 (se rajó): ataca un 20 % más rápido (un paso extra cada 4).
-  if (f.mv && f.model.jelly && f.hp < FIGHT.phase2 && m.frame % 4 === 0) stepMove(m, i);
+  // El HUEVO es RÁPIDO (su característica, pedido del usuario): sus ataques corren un 33 % más rápido (un paso extra cada 3) y,
+  // rajado (fase 2), un 50 % (uno cada 2).
+  if (f.mv && f.model.jelly && m.frame % (f.hp < FIGHT.phase2 ? 2 : 3) === 0) stepMove(m, i);
   // Un golpe por vez: no arranca otro mientras uno carga o pega, ni mientras paga el anterior (salvo una combinación, que sigue
   // el impulso del golpe que acertó).
   if (f.buffer && canAct && !busy && !f.wobbly && f.guard < 0.3 && f.squat <= 0) {
@@ -1767,9 +1781,13 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
         // tapa (antes apuntaban hacia el rival desde un hombro bajo: una zanahoria quedaba horizontal y la otra abajo).
         const front = Math.max(...M.body.map((q) => Math.max(q.a[0], q.b[0]) + q.r));
         const side = Math.sign(l.pivot[2]) || (n % 2 ? 1 : -1);
-        const tgt: V3 = n % 2 === 0
-          ? [front + (elbows ? 0.016 : 0.008), top * (elbows ? 0.5 : 0.62), -side * 0.004]
-          : [front + (elbows ? 0.02 : 0.012), top * (elbows ? 0.1 : 0.25), -side * 0.006];
+        // La quinoa (con codo): guardia de boxeador, los dos brazos adelante a la altura del pecho, cada uno de SU lado, y el codo
+        // para los antebrazos delante de la cara (`render.ts`); cruzados se fundían en un bulto con el cuerpo.
+        const tgt: V3 = elbows
+          ? [front + 0.02, top * 0.3, side * 0.011]
+          : n % 2 === 0
+            ? [front + 0.008, top * 0.62, -side * 0.004]
+            : [front + 0.012, top * 0.25, -side * 0.006];
         const d = sub(tgt, l.pivot);
         gq = qFromTo(l.dir, lenv(d) > 1e-5 ? normv(d) : [1, 0, 0]);
       } else {
@@ -1857,6 +1875,8 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
     f.dash--;
     f.vx = f.dashDir * FIGHT.dash.dist / (FIGHT.dash.frames * dt);
   }
+  // Atado al piso: no lo mueve nada (ni caminar, ni el envión de un golpe, ni lo que recibe).
+  if (f.rooted > 0 && f.grounded) f.vx = 0;
   // Una pierna: avanza a saltitos.
   if (f.legs.length === 1 && f.grounded && canAct && input.x !== 0 && f.hopCool <= 0 && !busy) {
     f.vy = FIGHT.hopSpeed;
