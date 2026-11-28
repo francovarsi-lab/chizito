@@ -436,26 +436,35 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
       return out.set(Math.cos(ang) * r, 0.002 + Math.pow(yn, 1.1) * H, Math.sin(ang) * r);
     };
     const dst = pos.map((v) => to(v, new THREE.Vector3()));
-    const face = inner.children
-      .filter((o) => ['ojo', 'pupila', 'brillo', 'ceja', 'boca', 'dientes'].includes(o.name))
-      .map((o) => {
-        const c = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
-        return { o, p: o.position.clone(), d: to(c, new THREE.Vector3(), 0.0025).sub(c) };
-      });
+    // La cara va ENTERA (ojos, cejas y boca juntos, como estaban) a la ladera de adelante, inclinada como la ladera: si cada parte
+    // iba a su lugar del montón por separado, se desarmaba (una ceja quedaba parada arriba y la boca hundida).
+    const parts = inner.children.filter((o) => ['ojo', 'pupila', 'brillo', 'ceja', 'boca', 'dientes'].includes(o.name));
+    const centers = parts.map((o) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()));
+    const eyesAt = parts.map((o, n) => (o.name === 'ojo' ? centers[n] : null)).filter((v): v is THREE.Vector3 => !!v);
+    const anchor = eyesAt.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, eyesAt.length));
+    const FY = 0.03;
+    const fyn = Math.pow((FY - 0.002) / H, 1 / 1.1);
+    const target = new THREE.Vector3(0, FY, (0.006 + 0.052 * Math.pow(1 - fyn, 1.25)) + 0.007);
+    const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.55);
+    const face = parts.map((o, n) => {
+      const c = centers[n];
+      return { o, p: o.position.clone(), q0: o.quaternion.clone(), c, dest: c.clone().sub(anchor).applyQuaternion(tilt).add(target) };
+    });
+    const faceD = new Map<THREE.Object3D, THREE.Vector3>(face.map((f) => [f.o, new THREE.Vector3()]));
+    const qe = new THREE.Quaternion();
+    const tmpC = new THREE.Vector3();
     const core = inner.getObjectByName('nucleo');
     const coreS = core?.scale.clone() ?? new THREE.Vector3(1, 1, 1);
     const coreP = core?.position.clone() ?? new THREE.Vector3();
     let k = 0;
     const m4 = new THREE.Matrix4();
     const tv = new THREE.Vector3();
-    const off = new Map(face.map((f) => [f.o, f.d]));
     const zero = new THREE.Vector3();
     return {
       get k() { return k; },
       /** Cuánto se corrió esa parte de la cara hacia el montón (la boca y las cejas las mueve `face`, que lo suma). */
       off(o: THREE.Object3D): THREE.Vector3 {
-        const d = off.get(o);
-        return d && k > 0 ? tv.copy(d).multiplyScalar(k * k * (3 - 2 * k)) : zero;
+        return k > 0 ? faceD.get(o) ?? zero : zero;
       },
       step(dead: boolean, dt: number): void {
         const was = k;
@@ -470,7 +479,15 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
         bodyGrains.instanceMatrix.needsUpdate = true;
         // Los granos se movieron: si no se recalcula la esfera que los envuelve, la malla entera se descarta fuera de cuadro.
         bodyGrains.computeBoundingSphere();
-        for (const f of face) if (f.o.name !== 'ceja' && !mouthParts.includes(f.o)) f.o.position.copy(f.p).addScaledVector(f.d, e);
+        qe.identity().slerp(tilt, e);
+        for (const f of face) {
+          // Girar la pieza alrededor de su origen corre su centro: se compensa para que el centro vaya derecho a su destino.
+          const want = tmpC.copy(f.c).lerp(f.dest, e);
+          const pos = want.sub(f.c.clone().sub(f.p).applyQuaternion(qe));
+          faceD.get(f.o)!.copy(pos).sub(f.p);
+          f.o.quaternion.copy(f.q0).premultiply(qe);
+          if (f.o.name !== 'ceja' && !mouthParts.includes(f.o)) f.o.position.copy(pos);
+        }
         // El núcleo se aplasta en un domo adentro del montón (no se ve un hueco entre los granos).
         // (la geometría ya está corrida a la altura del centro: se escala alrededor de 0 y se corrige la altura).
         if (core) {
@@ -519,7 +536,8 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
     root: outer,
     apply(p, z0, dt) {
       // Cubriéndose se abre hacia la cámara (de perfil no se entendía la guardia).
-      const target = yawFor(p.facing, p.yaw + 0.5 * brace);
+      // Hecha montañita, gira para mostrarle la cara a la cámara.
+      const target = yawFor(p.facing, p.yaw + 0.5 * brace + 0.75 * (mound?.k ?? 0));
       if (!init) {
         psi = target;
         init = true;
