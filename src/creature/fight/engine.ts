@@ -1541,9 +1541,9 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
   // La quinoa, cubriéndose, ESTIRA los brazos (es masa): con su largo de siempre el codo quedaba pegado al cuerpo y el antebrazo
   // se hundía entre los granos, y la guardia no se veía.
   if (!f.mv && f.model.absorb && f.guard > 0.02) for (const k of f.arms) f.st[k] = 1 + 0.7 * f.guard;
-  // El HUEVO es RÁPIDO (su característica, pedido del usuario): sus ataques corren un 33 % más rápido (un paso extra cada 3) y,
-  // rajado (fase 2), un 50 % (uno cada 2).
-  if (f.mv && f.model.jelly && m.frame % (f.hp < FIGHT.phase2 ? 2 : 3) === 0) stepMove(m, i);
+  // El HUEVO es RÁPIDO (su característica, pedido del usuario): sus ataques corren un 25 % más rápido (un paso extra cada 4) y,
+  // rajado (fase 2), un 33 % (uno cada 3). Con 33 / 50 % quedaba más difícil que la quinoa (los niveles van en orden).
+  if (f.mv && f.model.jelly && m.frame % (f.hp < FIGHT.phase2 ? 3 : 4) === 0) stepMove(m, i);
   // Un golpe por vez: no arranca otro mientras uno carga o pega, ni mientras paga el anterior (salvo una combinación, que sigue
   // el impulso del golpe que acertó).
   if (f.buffer && canAct && !busy && !f.wobbly && f.guard < 0.3 && f.squat <= 0) {

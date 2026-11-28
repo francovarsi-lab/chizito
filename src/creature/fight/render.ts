@@ -448,8 +448,15 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
     let k = 0;
     const m4 = new THREE.Matrix4();
     const tv = new THREE.Vector3();
+    const off = new Map(face.map((f) => [f.o, f.d]));
+    const zero = new THREE.Vector3();
     return {
       get k() { return k; },
+      /** Cuánto se corrió esa parte de la cara hacia el montón (la boca y las cejas las mueve `face`, que lo suma). */
+      off(o: THREE.Object3D): THREE.Vector3 {
+        const d = off.get(o);
+        return d && k > 0 ? tv.copy(d).multiplyScalar(k * k * (3 - 2 * k)) : zero;
+      },
       step(dead: boolean, dt: number): void {
         const was = k;
         k = dead ? Math.min(1, k + dt / 0.7) : 0;
@@ -463,7 +470,7 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
         bodyGrains.instanceMatrix.needsUpdate = true;
         // Los granos se movieron: si no se recalcula la esfera que los envuelve, la malla entera se descarta fuera de cuadro.
         bodyGrains.computeBoundingSphere();
-        for (const f of face) f.o.position.copy(f.p).addScaledVector(f.d, e);
+        for (const f of face) if (f.o.name !== 'ceja' && !mouthParts.includes(f.o)) f.o.position.copy(f.p).addScaledVector(f.d, e);
         // El núcleo se aplasta en un domo adentro del montón (no se ve un hueco entre los granos).
         // (la geometría ya está corrida a la altura del centro: se escala alrededor de 0 y se corrige la altura).
         if (core) {
@@ -483,6 +490,8 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
   const faceParts = (name: string): THREE.Object3D[] => inner.children.filter((o) => o.name === name);
   const mouthParts = [...faceParts('boca'), ...faceParts('dientes')];
   const brows = faceParts('ceja');
+  // Dónde estaba cada boca/ceja (x, z): `face` sólo mueve la altura.
+  const home0 = new Map([...mouthParts, ...brows].map((o) => [o, o.position.clone()]));
   const eyes = faceParts('ojo').map((o) => ({ o, sy: o.scale.y, rz: o.rotation.z }));
   const MOUTH_K = (inner.userData.mouthStretch as number | undefined) ?? 1.1;
   let clock = 0;
@@ -657,10 +666,14 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
         o.scale.y = teeth ? 1 : sy;
         o.scale.x = (1 - 0.35 * sick) * (1 + 0.18 * effort);
         o.rotation.z = 0.12 * sick * Math.sin(clock * 6) + 0.03 * effort * Math.sin(clock * 40);
-        o.position.y = (MOUTH_TOP - (teeth ? ((o.userData.ty as number | undefined) ?? MOUTH_TOP) : 0)) * (1 - sy);
+        const d = mound?.off(o);
+        o.position.set(home0.get(o)!.x + (d?.x ?? 0), (MOUTH_TOP - (teeth ? ((o.userData.ty as number | undefined) ?? MOUTH_TOP) : 0)) * (1 - sy) + (d?.y ?? 0), home0.get(o)!.z + (d?.z ?? 0));
       }
       // Cuánto suben o bajan las cejas, en las unidades del modelo (el brócoli va en unidades del boceto; los otros, en metros).
-      for (const o of brows) o.position.y = BROW_STEP * (brow * (1 - sick) + 1.2 * sick);
+      for (const o of brows) {
+        const d = mound?.off(o);
+        o.position.set(home0.get(o)!.x + (d?.x ?? 0), BROW_STEP * (brow * (1 - sick) + 1.2 * sick) + (d?.y ?? 0), home0.get(o)!.z + (d?.z ?? 0));
+      }
     },
     dispose() {
       hurt.restore();

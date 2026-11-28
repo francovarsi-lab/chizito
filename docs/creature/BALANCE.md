@@ -166,3 +166,8 @@ menos (`AI_LEVELS.guard` 0,36 / 0,45) pero castigan; chupetín que pega de los d
 rivales ahora pegan en los escudos (papita/nacho, ×0,3 del daño).
 - aporrea: 75 % / 0 % / 0 % · ia: 88 % / 23 % / 0 % · listo: 100 % / 75 % / 57 %. Margen aceptado: ±10 puntos por nivel.
 - Doble chupetín: 100 % con `listo` en los tres niveles (ya estaba en 95–100 %). Pinchudo y desparejo siguen flojos con la quinoa.
+
+## Huevo rápido, raíces que atan, arbolitos lentos (2026-11-28, tanda 3, 8 semillas)
+Con la guardia que aguanta el bloqueo los rivales tapan más. Huevo con ataques +33 % y marcha 1,7 bajaba al bot medio a 5 %
+contra el huevo (más difícil que la quinoa): quedó en +25 % y 1,35.
+- aporrea: 46 % / 0 % / 14 % · ia: 80 % / 13 % / 9 % · listo: 100 % / 75 % / 50 %. Niveles en orden; nueva referencia.

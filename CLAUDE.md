@@ -707,3 +707,24 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
     polvo va al ras y el cuerpo se infla de a golpecitos (antes subían y se leían como partículas en el aire).
   - DIFICULTAD FIJADA (ver `docs/creature/BALANCE.md`): la actual es la de referencia.
   - CALIDAD: la pelea va a la resolución entera (hasta 1,5; antes 1,25); si va lenta baja primero a 1,25, después AO, DoF y 0,8.
+- TANDA 3 del 2026-11-28 (pedidos de Franco):
+  - GUARDIA DE LA QUINOA: cubriéndose ESTIRA los brazos (`f.st` 1 + 0,7 · guardia; con su largo el codo quedaba pegado al cuerpo y
+    el antebrazo se hundía en los granos), cada brazo de SU lado y el codo a 90° (`render.ts`): guardia de boxeador. EL BROCOLOCO:
+    la zanahoria de adelante sube hacia el rival delante de la copa y la otra cruza abajo, delante de la cara.
+  - GUARDIA QUE AGUANTA: durante el bloqueo (`f.block`) sigue cubierto si mantiene la guardia (antes se le caía y lo siguiente
+    entraba igual).
+  - TORBELLINO: los granos trepan hasta el CUERPO REAL (`model.body[0]`, centro en f.y): antes se pegaban 4 cm más arriba, en la
+    cabeza, flotando. Los montoncitos también vuelven al centro del cuerpo.
+  - ESCUDOS: lo roto queda roto toda la pelea (no se rearma en el round siguiente) y "¡ESCUDO ROTO!" sólo sale si el escudo seguía
+    entero en pantalla.
+  - RAÍCES: atado al piso (velocidad 0: ni caminar ni el envión ni lo que recibe lo mueve); no patea y lo pesado (chupetín,
+    aceituna: `rigid` o `kind` 'heavy') no arma el golpe; sólo pegan los brazos livianos. Cartel "¡ATADO! SÓLO PEGAN LOS BRAZOS
+    LIVIANOS". Prueba en `node scripts/roots-probe.mjs`.
+  - LLUVIA DE ARBOLITOS: 10 ramitos en UNA capa (antes 22 en 5 capas, "muy rápidos, no se nota"): suben en ~0,25 s hasta arriba del
+    rival y bajan DESPACIO (`fall` 0,07 m/s) meciéndose como hojas (`sway`), inclinados hacia donde van. 1,5 cada uno: quieto ~10,
+    cubierto ~3 (la guardia los tapa vengan de donde vengan y no aturden).
+  - HUEVO RÁPIDO (su característica): ataques 25 % más rápidos (33 % rajado) y camina más ligero (`legKind.quick` 1,35). Con más
+    quedaba más difícil que la quinoa.
+  - QUINOA KO = MONTAÑITA: al quedar en 0 se desarma en 0,7 s en una pirámide despareja de granos apoyada en la tabla, con la cara
+    corrida a la ladera (ojos cerrados, boca floja), los brazos y patas se funden en el montón y el núcleo se aplasta adentro
+    (`mound` en `modelView`; `face` suma el corrimiento a boca y cejas). Se rearma al empezar otro round.

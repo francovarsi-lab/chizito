@@ -210,8 +210,7 @@ function rivalDecide(s: Match, mem: AiMem, who: 0 | 1, near: number, dir: -1 | 1
     mem.think--;
     return { x: 0 };
   }
-  // El huevo (rápido) decide el doble de seguido.
-  mem.think = (L.think + Math.floor(rnd(mem) * L.think)) >> (me.model.jelly ? 1 : 0);
+  mem.think = L.think + Math.floor(rnd(mem) * L.think);
   // Fase: con poca vida se juega el todo por el todo (ataca más).
   const angry = me.hp < 45 ? 0.15 : 0;
   const band = near < 0.06 ? 0 : near < 0.1 ? 1 : 2;
