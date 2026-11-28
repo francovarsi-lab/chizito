@@ -1,4 +1,4 @@
-# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-11-28)
+# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-11-28, fin del día)
 
 Repo `francovarsi-lab/chizito`, rama **`claude/stoic-newton-87biy2`** (nunca `main`, sin pull requests). Vite + TypeScript +
 Three.js. Dos partes: el CONSTRUCTOR (clavás palitos y snacks en un chizito y le dibujás la cara con ketchup) y la PELEA (TU
@@ -15,8 +15,11 @@ están en `CLAUDE.md` (leerlo entero; la sección "Pelea" es larga y lo último 
 
 ## Cómo probar
 - `node scripts/creature-fight-test.mjs` → 240 OK. `npm run typecheck`, `npm run build`.
-- Balance: `node scripts/fight-matrix.mjs 8` (~25 s). Hoy: bot medio (`ia`) 79 % / 23 % / 4 %; el que juega bien (`listo`)
-  100 % / 68 % / 52 %; aporreando 61 % / 0 % / 14 %.
+- Sondas nuevas: `chupetin-probe.mjs` (el chupetín pega de los dos lados), `legs-probe.mjs` (piernas desparejas apoyan),
+  `roots-probe.mjs` (atado: sólo brazos livianos). Captura de un KO: `power-shot.mjs <png> 3 ko 30 50`; guardia del rival:
+  `power-shot.mjs <png> <nivel> rivalguardia 30 3`.
+- Balance: `node scripts/fight-matrix.mjs 8` (~50 s). REFERENCIA FIJADA (Franco: "más difícil está bien, establezcamos
+  eso"): bot medio (`ia`) 80 % / 13 % / 9 %; el que juega bien (`listo`) 100 % / 75 % / 50 %; aporreando 46 % / 0 % / 14 %.
 - Sondas sin navegador: `kick-probe.mjs` (patada pareja de los dos lados), `power-probe.mjs` (daño de cada poder),
   `roots-probe.mjs` (las raíces atan 2,5 s), `fight-probe.mjs`.
 - Capturas (WebGL por software, 1–5 min cada una; no editar `src/` mientras corren): `npx vite --port 5173` y
@@ -42,12 +45,30 @@ están en `CLAUDE.md` (leerlo entero; la sección "Pelea" es larga y lo último 
   (abajo a la izquierda) más chico y translúcido; se trababa ~2 s por un shader de la copa del brócoli compilado en plena intro
   (el ensayo lo compilaba sin recorte local) y por las piezas nuevas de tu chizito: ahora se compilan antes, a oscuras.
 
+## Hecho el 2026-11-28 (tandas 2 y 3; detalle al final de CLAUDE.md)
+- Chupetín que pega de los dos lados y en cualquier ángulo. Escudos que reciben los golpes de los rivales, quedan rotos toda la
+  pelea y "¡ESCUDO ROTO!" sale una vez; sin píldora de ESCUDO. Piernas desparejas que apoyan siempre.
+- Guardias: brócoli (zanahoria que sube delante de la copa), quinoa (estira los brazos, guardia de boxeador). La guardia ya no se
+  cae al bloquear.
+- Torbellino de la quinoa al ras que trepa al cuerpo real. Raíces que atan al piso (sólo pegan los brazos livianos). Lluvia de
+  arbolitos lenta, en una capa, como hojas. Huevo rápido. Quinoa que al morir queda hecha una montañita con la cara.
+- La pelea se dibuja a resolución entera (baja sola si va lenta).
+
 ## Pendiente
-- Que Franco juegue y confirme: guardias nuevas, estiramientos, torbellino, raíces, huevo, ¿el "escudo que tapa al personaje" era
-  el mapita? (se achicó; si era otra cosa, pedir captura).
+- Franco dijo "va bien todo por ahora". Falta que confirme jugando: guardia de la quinoa (en captura no se terminaba de leer),
+  lluvia de arbolitos en movimiento, montañita (los dientes asoman un poco).
 - Pinchudo casi no le gana a la quinoa (sus pinchazos se hunden; probado que no se hundan: pasa a 88–100 %, descartado).
-- Aporreando se le gana 14 % a la quinoa (antes 0 %).
+- Aporreando se le gana 14 % a la quinoa; el desparejo y el pinchudo casi no le ganan.
 - HDRI real: la red de la sesión bloquea Poly Haven; si Franco sube un `.hdr` a `public/assets/hdri/interior.hdr` se usa solo.
 - Partículas que se funden con la tabla (fundido por profundidad): sin hacer.
 - Probar la pelea contra un amigo entre dos computadoras de verdad.
 - Integrar la rama a `main`: no comparten historia; decidirlo con Franco (reemplazar `main` o mezclar resolviendo conflictos).
+
+## LO NUEVO QUE PIDIÓ FRANCO (plan completo en `docs/PLAN_RANKING_Y_AVENTURA.md`)
+1. RANKING SEMANAL con puntos: corrida contra los 3 rivales, mejor corrida de la semana, desafíos rankeados contra amigos (la
+   pelea chizito vs chizito ya existe), "todo activo en la web". Necesita BASE DE DATOS (hoy no hay backend): recomendado
+   funciones de Vercel + Upstash Redis; Franco tiene que crearla en su cuenta de Vercel. Anti-trampa: el servidor re-simula la
+   repetición con el motor determinista.
+2. MODO AVENTURA "¡QUE NO TE COMAN!" (provisorio): cruzar la mesa 3D con tu chizito, esquivando manos gigantes de nenes (sin
+   caras), escondiéndose con cosas de la fiesta, con misiones; lo clavado da habilidades; los 3 rivales son jefes. Empezar por un
+   prototipo chico (A1) y validar que sea divertido.
