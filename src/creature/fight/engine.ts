@@ -1538,6 +1538,9 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
   }
   if (f.mv) stepMove(m, i);
   else if (f.st.some((v) => v !== 1)) f.st.fill(1);
+  // La quinoa, cubriéndose, ESTIRA los brazos (es masa): con su largo de siempre el codo quedaba pegado al cuerpo y el antebrazo
+  // se hundía entre los granos, y la guardia no se veía.
+  if (!f.mv && f.model.absorb && f.guard > 0.02) for (const k of f.arms) f.st[k] = 1 + 0.7 * f.guard;
   // El HUEVO es RÁPIDO (su característica, pedido del usuario): sus ataques corren un 33 % más rápido (un paso extra cada 3) y,
   // rajado (fase 2), un 50 % (uno cada 2).
   if (f.mv && f.model.jelly && m.frame % (f.hp < FIGHT.phase2 ? 2 : 3) === 0) stepMove(m, i);
@@ -1786,10 +1789,14 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
         const tgt: V3 = elbows
           ? [front + 0.02, top * 0.3, side * 0.011]
           : n % 2 === 0
-            ? [front + 0.008, top * 0.62, -side * 0.004]
-            : [front + 0.012, top * 0.25, -side * 0.006];
+            ? [front + 0.014, top * 0.8, -side * 0.004]
+            : [front + 0.012, top * 0.02, -side * 0.006];
         const d = sub(tgt, l.pivot);
-        gq = qFromTo(l.dir, lenv(d) > 1e-5 ? normv(d) : [1, 0, 0]);
+        // El brócoli: la zanahoria de adelante SUBE hacia el rival delante de la copa (tapa por donde llegan las piñas); la otra
+        // cruza delante de la cara, abajo.
+        gq = !elbows && n % 2 === 0
+          ? qFromTo(l.dir, normv(addv(scl(fwdAxis(f), 0.55), [0, 1, 0])))
+          : qFromTo(l.dir, lenv(d) > 1e-5 ? normv(d) : [1, 0, 0]);
       } else {
         void gx;
         gq = elbows

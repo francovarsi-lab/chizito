@@ -461,17 +461,22 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
           bodyGrains.setMatrixAt(n, m4);
         }
         bodyGrains.instanceMatrix.needsUpdate = true;
+        // Los granos se movieron: si no se recalcula la esfera que los envuelve, la malla entera se descarta fuera de cuadro.
+        bodyGrains.computeBoundingSphere();
         for (const f of face) f.o.position.copy(f.p).addScaledVector(f.d, e);
         // El núcleo se aplasta en un domo adentro del montón (no se ve un hueco entre los granos).
+        // (la geometría ya está corrida a la altura del centro: se escala alrededor de 0 y se corrige la altura).
         if (core) {
-          core.scale.set(coreS.x * (1 + 0.5 * e), coreS.y * (1 - 0.45 * e), coreS.z * (1 + 0.5 * e));
-          core.position.set(coreP.x, coreP.y - cy * e + 0.012 * e, coreP.z);
+          const sy = 1 - 0.45 * e;
+          core.scale.set(coreS.x * (1 + 0.5 * e), coreS.y * sy, coreS.z * (1 + 0.5 * e));
+          core.position.set(coreP.x, coreP.y + (0.014 - cy * sy) * e, coreP.z);
         }
         for (const c of carrots) c.obj.visible = e < 0.6;
       },
     };
   })() : null;
-  let standY = 0;
+  // Altura del luchador con los pies (y = 0 del modelo) sobre la tabla: la deshace `base` (el modelo baja su centro).
+  const standY = -base.elements[13];
   const dq = new THREE.Quaternion();
   const wv = new THREE.Vector3();
   // Partes de la cara (ver `addFace`): la boca y los dientes se estiran hacia abajo desde su borde de arriba; las cejas suben o bajan.
@@ -543,7 +548,6 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
       const dead = (p.hp ?? 100) <= 0;
       mound?.step(dead, dt);
       const mk = mound?.k ?? 0;
-      if (!dead) standY = p.y;
       if (bodyGrains) bodyGrains.count = mk > 0 ? grainTotal : Math.round(grainTotal * (0.45 + 0.55 * Math.max(0, Math.min(1, (p.hp ?? 100) / 100))));
       // Hecha montañita: derecha sobre la tabla, donde estaba parada, y sin aplastones.
       if (mk > 0) sc.makeScale(1, 1, 1);
