@@ -113,6 +113,10 @@ const css = `
 #cfh .card{min-width:min(420px,90vw);padding:26px 30px 24px;border-radius:20px;background:linear-gradient(#1b2048,#0d1024);box-shadow:0 0 0 3px #fff,0 0 0 7px var(--ink),0 30px 80px rgba(0,0,0,.5);text-align:center}
 #cfh .card h2{margin:0 0 4px;font:400 44px/1 "Bungee",sans-serif;color:var(--gold);text-shadow:0 4px 0 #000}
 #cfh .card p{margin:0 0 18px;font:700 16px/1.3 "Baloo 2",sans-serif;color:#cfd3f5}
+#cfh .card table.score{margin:-8px auto 10px;border-collapse:collapse;font:700 15px/1.35 "Baloo 2",sans-serif;color:#cfd3f5;min-width:260px}
+#cfh .card table.score td{padding:0 6px;text-align:left}#cfh .card table.score td+td{text-align:right;color:#fff}
+#cfh .card table.score tr.sum td{border-top:1px solid #ffffff40;color:var(--gold)}
+#cfh .card p.run{margin:0 0 14px;color:#fff}#cfh .card p.run b{font:400 26px/1 "Bungee",sans-serif;color:var(--gold)}
 #cfh .card button{display:block;width:100%;margin:10px 0 0;padding:12px 18px;border:0;border-radius:12px;cursor:pointer;font:400 17px/1 "Bungee",sans-serif;letter-spacing:.03em;
   color:var(--ink);background:linear-gradient(#fff7a8,var(--gold) 50%,var(--amber));box-shadow:0 5px 0 #a35a00;transition:transform .08s,filter .15s}
 #cfh .card button.alt{color:#fff;background:linear-gradient(#3a4180,#262b5c);box-shadow:0 5px 0 #111433}
@@ -353,6 +357,15 @@ export class FightHud {
     this.ann.innerHTML = '';
     this.annT = 0;
     this.keys.classList.add('off');
+  }
+
+  /** Una línea más en el menú abierto (p. ej. el puesto en el ranking cuando contesta el servidor). */
+  toast(text: string): void {
+    if (!this.menu.classList.contains('on')) return;
+    const p = document.createElement('p');
+    p.className = 'run';
+    p.textContent = text;
+    (this.menu.querySelector('.card') as HTMLElement).querySelector('button')?.before(p);
   }
 
   hideMenu(): void {

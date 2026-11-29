@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && npm run sim && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "shots": "node scripts/screenshots.mjs"
+    "shots": "node scripts/screenshots.mjs",
+    "sim": "rolldown src/creature/fight/run.ts --file api/_lib/sim.js --format esm"
   },
   "dependencies": {
     "n8ao": "^2.0.1",

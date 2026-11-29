@@ -728,3 +728,11 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   - QUINOA KO = MONTAÑITA: al quedar en 0 se desarma en 0,7 s en una pirámide despareja de granos apoyada en la tabla, con la cara
     corrida a la ladera (ojos cerrados, boca floja), los brazos y patas se funden en el montón y el núcleo se aplasta adentro
     (`mound` en `modelView`; `face` suma el corrimiento a boca y cejas). Se rearma al empezar otro round.
+
+## Ranking semanal (2026-11-29) — `docs/RANKING.md`
+- `fight/run.ts` (puro): puntaje de la CORRIDA (los 3 rivales seguidos desde el primero), repetición (entradas que cambian, por
+  cuadro) y re-simulación; `fight/ranking.ts` (botón RANKING, apodo, envío). `mount.ts` graba en `step` (corrida) y en `stepVs`
+  (desafío; si hubo resincronización `applyFix`, el desafío no cuenta). Funciones en `api/` (Upstash Redis por REST, sin
+  dependencias); `api/_lib/sim.js` es el motor empaquetado (`npm run sim`). NO cambiar el motor sin regenerarlo: las repeticiones
+  viejas dejan de dar lo mismo (por eso cuenta sólo la semana).
+- Las teclas del juego y del constructor se ignoran mientras se escribe en un `<input>` (el apodo).

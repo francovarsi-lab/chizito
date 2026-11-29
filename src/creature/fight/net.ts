@@ -4,10 +4,11 @@
  */
 import type { FightInput, Match } from './engine';
 import type { FighterModel } from './fighter';
+import type { CreatureSnapshot } from '../types';
 
 export type NetMsg =
   /** Mi criatura: el archivo (para dibujarla) y el modelo ya calculado (para simular con los MISMOS números en los dos lados). */
-  | { t: 'me'; file: string; model: FighterModel }
+  | { t: 'me'; file: string; model: FighterModel; snap?: CreatureSnapshot; device?: string; nick?: string | null }
   /** Entrada del cuadro `f` de la pelea número `g`. */
   | { t: 'in'; g: number; f: number; i: FightInput }
   /** Huella del estado al terminar el cuadro `f` (para detectar si los dos lados se separaron); `e` = reenvíos de estado hasta acá. */

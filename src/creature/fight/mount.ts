@@ -15,7 +15,10 @@ import { resolveSnapshot } from '../resolve';
 import { createBrocoli, loadBroccoliParts } from './brocoli';
 import { aiInput, newAi, type AiMem } from './ai';
 import { createMatch, stepMatch, type FightEvent, type FightInput, type Match } from './engine';
-import { fighterFromSnapshot, rivalFighter, type FighterModel } from './fighter';
+import { rivalFighter, type FighterModel } from './fighter';
+import { InputRecorder, levelScore, matchHash, playerModel, runTotal, ScoreTracker, weekKey, type DuelReplay, type LevelScore, type RunReplay } from './run';
+import { deviceId, mountRanking, nickname, submitDuel, submitRun } from './ranking';
+import type { CreatureSnapshot } from '../types';
 import { FightHud, type MenuAction } from './hud';
 import { blendPose, creatureView, rivalView, type FighterView, type RenderPose } from './render';
 import { createEgg, createQuinoa, looseGrains } from './rivals3d';
@@ -52,6 +55,8 @@ export interface FightController {
   advance(frames: number, input?: FightInput | ((frame: number) => FightInput)): void;
   restart(level?: number): void;
   paused(): boolean;
+  /** Para pruebas: la última corrida terminada (repetición, puntaje y huella del estado final de cada rival). */
+  lastRun(): { replay: RunReplay; total: number; hashes: number[] } | null;
   /** Deja la pelea lista de antemano (lo hace solo en ratos libres; expuesto para medir). */
   warm(): Promise<void>;
   destroy(): void;
@@ -118,13 +123,19 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   /** La hinchada hace la ola UNA vez por pelea (con el primer golpe fuerte de tu chizito). */
   let waved = false;
   // ── Pelea contra un amigo (O1): sala por link. `me` = qué luchador soy (0 el que invitó, 1 el invitado). ──
-  interface Side { file: string; model: FighterModel }
+  interface Side { file: string; model: FighterModel; snap?: CreatureSnapshot; device?: string; nick?: string | null }
   let vs: { room: string; me: 0 | 1; link: Link | null; mine: Side | null; theirs: Side | null; ls: Lockstep | null; gen: number; other: THREE.Group | null; sums: [Map<number, number>, Map<number, number>]; epoch: number; fix: { n: number; e: number; s: string } | null; wait: number } | null = null;
   const me = (): 0 | 1 => vs?.me ?? 0;
   /** Nivel del rival que está dibujado (si cambia el nivel, se rearma su modelo 3D). */
   let viewLevel = 0;
   let rivalParts: Awaited<ReturnType<typeof loadBroccoliParts>> | null = null;
   let seed = 1;
+  // ── CORRIDA RANKEADA (run.ts): los 3 rivales seguidos desde el primero; se graba la repetición para el ranking. ──
+  let mySnap: CreatureSnapshot | null = null;
+  /** Desafío rankeado contra un amigo (R4): los pares de entradas de la pelea (null si se desincronizó). */
+  let duel: InputRecorder<[FightInput, FightInput]> | null = null;
+  let lastRun: { replay: RunReplay; total: number; hashes: number[] } | null = null;
+  let run: { replay: RunReplay; scores: LevelScore[]; hashes: number[]; rec: InputRecorder | null; tr: ScoreTracker | null } | null = null;
   let z0 = 0;
   const keys = new Set<string>();
   const edges = new Set<string>();
@@ -1030,14 +1041,57 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const buttons: { a: MenuAction; label: string; alt?: boolean }[] = [];
         if (!vs && win && level < AI_LEVELS.length) buttons.push({ a: 'next', label: `Nivel ${level + 1} ▶` });
         buttons.push({ a: 'again', label: 'Revancha', alt: !vs && win && level < AI_LEVELS.length }, { a: 'exit', label: 'Volver a armar', alt: true });
+        const runText = !vs && run?.tr ? runEnd(win) : '';
+        if (vs) duelEnd();
         window.setTimeout(() => {
-          if (open && m?.phase === 'over') hud.showMenu(win ? '¡GANASTE!' : 'PERDISTE', win ? (vs ? 'Le ganaste a tu amigo.' : `Le ganaste a ${rival().name} (nivel ${level}).`) : vs ? 'Ganó tu amigo. Pedile la revancha.' : 'Probá cambiar brazos, piernas o el peso de tu chizito.', buttons);
+          if (open && m?.phase === 'over') hud.showMenu(win ? '¡GANASTE!' : 'PERDISTE', (win ? (vs ? 'Le ganaste a tu amigo.' : `Le ganaste a ${rival().name}.`) : vs ? 'Ganó tu amigo. Pedile la revancha.' : 'Probá cambiar brazos, piernas o el peso de tu chizito.') + runText, buttons);
         }, 1400);
         break;
       }
       default:
         break;
     }
+  };
+
+  /** Fin del desafío: los DOS lados mandan la repetición; el servidor suma puntos cuando le llegan las dos y dan lo mismo. */
+  const duelEnd = (): void => {
+    const d = duel;
+    duel = null;
+    const a = vs?.me === 0 ? vs.mine : vs?.theirs;
+    const b = vs?.me === 0 ? vs.theirs : vs?.mine;
+    if (!d || !vs || !a?.snap || !b?.snap || !a.device || !b.device) return;
+    const rep: DuelReplay = { v: 1, room: vs.room, gen: vs.gen, sides: [{ snapshot: a.snap, device: a.device, nick: a.nick ?? '' }, { snapshot: b.snap, device: b.device, nick: b.nick ?? '' }], inputs: { frames: d.rep.frames, changes: d.rep.changes } };
+    window.setTimeout(() => void submitDuel(rep).then((msg) => msg && hud.toast(msg)), 1500);
+  };
+  /** Fin de un rival en la corrida: suma su puntaje, y si la corrida terminó (perdió o ganó los 3) la manda al ranking. */
+  const runEnd = (win: boolean): string => {
+    const r = run!;
+    const sc = win ? levelScore(level, r.tr!.rounds) : null;
+    if (sc) r.scores.push(sc);
+    r.rec = r.tr = null;
+    r.hashes.push(matchHash(m!));
+    const total = runTotal(r.scores);
+    const over = !win || r.scores.length >= AI_LEVELS.length;
+    const row = (k: string, v: number): string => (v ? `<tr><td>${k}</td><td>+${v}</td></tr>` : '');
+    let html = sc
+      ? `<table class="score">${row(`${rival().name}`, sc.base)}${row('vida que te quedó', sc.life)}${row('2 a 0', sc.sweep)}${row('reloj que sobró', sc.time)}${row('round perfecto', sc.perfect)}<tr class="sum"><td>este rival</td><td>${sc.total}</td></tr></table>`
+      : '';
+    if (!over) return `${html}<p class="run">CORRIDA: <b>${total}</b> · seguí con el próximo rival</p>`;
+    let best = 0;
+    try {
+      const b = JSON.parse(localStorage.getItem('chizito-mejor') ?? 'null') as { week: string; total: number } | null;
+      best = b?.week === weekKey() ? b.total : 0;
+      if (total > best) localStorage.setItem('chizito-mejor', JSON.stringify({ week: weekKey(), total }));
+    } catch {
+      /* sin almacenamiento */
+    }
+    const complete = r.scores.length >= AI_LEVELS.length;
+    html += `<p class="run">${complete ? 'CORRIDA COMPLETA ×1,25 · ' : ''}TOTAL: <b>${total}</b>${total > best && total > 0 ? '<br>¡SUPERASTE TU MEJOR MARCA DE LA SEMANA!' : best ? `<br>tu mejor de la semana: ${best}` : ''}</p>`;
+    // Después de que aparece el menú (1,4 s), así la respuesta del servidor se suma ahí.
+    lastRun = { replay: r.replay, total, hashes: r.hashes };
+    if (total > 0) window.setTimeout(() => void submitRun(r.replay, total).then((msg) => msg && hud.toast(msg)), 1500);
+    run = null;
+    return html;
   };
 
   // ── Cámara de pelea: lateral, sigue el medio de los dos y se aleja o acerca para que entren con aire ──
@@ -1181,7 +1235,11 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   let tween: { t: number; from: { pos: THREE.Vector3; quat: THREE.Quaternion }; done?: () => void } | null = null;
 
   const step = (input: FightInput): void => {
-    if (m) advance2([input, aiInput(m, ai, 1)]);
+    if (!m) return;
+    // Corrida rankeada: se graba exactamente lo que entra al motor (después de terminar ya no cuenta).
+    if (run?.rec && m.phase !== 'over') run.rec.push(input);
+    advance2([input, aiInput(m, ai, 1)]);
+    run?.tr?.feed(m);
   };
   /** Contra un amigo: da mi entrada (vale 3 cuadros más adelante) y simula sólo si ya están las dos. false = hay que esperar. */
   const stepVs = (): boolean => {
@@ -1197,6 +1255,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
     if (vs.wait >= 30) hud.sub(null);
     vs.wait = 0;
+    if (duel && m.phase !== 'over') duel.push(pair);
     advance2(pair);
     // Cada segundo los dos lados comparan una huella del estado: si difiere, se avisa (no debería pasar: el motor es determinista).
     if (m.frame % 60 === 0) {
@@ -1232,6 +1291,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     vs.fix = null;
     const redo = vs.ls.since(fix.n);
     if (!redo) { hud.popup(0, 0.09, 'SE DESINCRONIZÓ: PEDÍ REVANCHA', '', 'hint'); return; }
+    duel = null; // se pisó el estado: la repetición ya no reproduce la pelea (no cuenta para el ranking)
     Object.assign(m, unpackMatch(fix.s));
     for (const p of redo) stepMatch(m, p);
     m.events = [];
@@ -1718,6 +1778,17 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
     m = createMatch(me() === 0 ? [model, bro] : [bro, model]);
     lg.length = 0;
+    // La corrida sigue si es el rival siguiente al que acaba de ganar; arranca de nuevo con el primero; si no, no cuenta.
+    const s0 = seed;
+    if (vs || !mySnap) run = null;
+    else if (lv === 1) run = { replay: { v: 1, snapshot: mySnap, levels: [] }, scores: [], hashes: [], rec: null, tr: null };
+    else if (!run || run.scores.length !== lv - 1 || run.replay.levels.length !== lv - 1) run = null;
+    duel = vs ? new InputRecorder<[FightInput, FightInput]>(0, 0) : null;
+    if (run) {
+      run.rec = new InputRecorder(level, s0);
+      run.tr = new ScoreTracker(0);
+      run.replay.levels.push(run.rec.rep);
+    }
     ai = newAi(seed++, level);
     hud.me = me();
     hud.show(!vs ? [model.name, bro.name] : me() === 0 ? ['TU CHIZITO', 'TU AMIGO'] : ['TU AMIGO', 'TU CHIZITO'], [...(vs ? [] : [RIVAL_TIP[level - 1] ?? '']).filter(Boolean), ...warnings(m.f[me()])]);
@@ -1767,11 +1838,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   // ── Sala contra un amigo ──
   /** Mi luchador tal como se arma ahora (el frente de la pelea es la CARA que marca la F: +Z del chizito, arriba = su eje largo). */
   const myModel = (): FighterModel => {
-    const snap = resolveSnapshot({ construction: game().construction, pieces: deps.pieces, orientation: { front: [...BUILDER_FACE], up: [...DEFAULT_COMBAT_UP] } });
-    const f = fighterFromSnapshot(snap, 'TU CHIZITO');
-    // El poder de tu chizito: la NUBE DE QUESO (el polvito naranja de su cáscara).
-    f.power = 'queso';
-    return f;
+    mySnap = resolveSnapshot({ construction: game().construction, pieces: deps.pieces, orientation: { front: [...BUILDER_FACE], up: [...DEFAULT_COMBAT_UP] } });
+    return playerModel(mySnap);
   };
   /** Arma en la escena el chizito del amigo desde su archivo (validado como cualquier archivo cargado). */
   const buildOther = (g: Game, file: string): { construction: Construction; pivot: THREE.Group } => {
@@ -1799,6 +1867,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   card.id = 'cf-room';
   card.hidden = true;
   host.append(vsBtn, card);
+  const rk = mountRanking(host);
   const roomUrl = (room: string): string => `${location.origin}${location.pathname}?sala=${room}`;
   /** Tarjeta de la sala: estado y, para el que invita, el link. */
   const say = (text: string): void => {
@@ -1852,7 +1921,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   const onNet = (o: NetMsg): void => {
     if (!vs) return;
     if (o.t === 'me') {
-      vs.theirs = { file: o.file, model: o.model };
+      vs.theirs = { file: o.file, model: o.model, snap: o.snap, device: o.device, nick: o.nick };
       if (!vs.mine) say('Tu amigo ya está listo. Terminá tu chizito y apretá PELEAR.');
       tryStart();
     } else if (o.t === 'in') {
@@ -1902,7 +1971,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const g = game();
     for (let k = 0; k < 2; k++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
     // Los dos lados simulan con el modelo pasado por JSON (idéntico bit a bit: JSON no distingue −0 de 0).
-    vs.mine = { file: g.persistence.toJSON(), model: JSON.parse(JSON.stringify(myModel())) as FighterModel };
+    vs.mine = { file: g.persistence.toJSON(), model: JSON.parse(JSON.stringify(myModel())) as FighterModel, snap: mySnap ?? undefined, device: deviceId(), nick: nickname() };
     g.interaction.enabled = false;
     btn.disabled = true;
     vs.link?.send({ t: 'me', ...vs.mine });
@@ -1970,6 +2039,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   };
 
   const onKey = (down: boolean) => (e: KeyboardEvent): void => {
+    if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; // escribiendo el apodo
     if (!open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!KEYS.has(e.code)) return;
     e.preventDefault();
@@ -2011,6 +2081,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   const poll = window.setInterval(() => {
     btn.hidden = open || game().rig.inIntro;
     vsBtn.hidden = btn.hidden || !!vs;
+    rk.btn.hidden = vsBtn.hidden;
     if (btn.hidden && !open) card.hidden = true;
     else if (vs && !open && !(vs.mine && vs.theirs && vs.link) && card.innerHTML) card.hidden = false;
   }, 300);
@@ -2199,6 +2270,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       prev = cur;
     },
     restart,
+    lastRun: () => lastRun,
     warm: () => prewarm(),
     destroy() {
       controller.close();

@@ -67,6 +67,7 @@ export class Input {
       this.keys.clear();
     });
     window.addEventListener('keydown', (e) => {
+      if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return; // escribiendo (apodo del ranking): no son atajos
       this.shift = e.shiftKey;
       this.ctrl = e.ctrlKey || e.metaKey;
       if (e.code === 'Space') e.preventDefault();
