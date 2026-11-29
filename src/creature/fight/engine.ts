@@ -2130,7 +2130,10 @@ function applyHit(m: Match, i: 0 | 1, k: number, j: number, px: number, py: numb
   const absorbed = !!b.model.absorb && blockedBy === null && !shield && s.power < FIGHT.grains.burstPower && kind !== 'heavy' && !l.rigid;
   if (absorbed) {
     dmg *= FIGHT.grains.absorb;
-    a.lock = Math.max(a.lock, FIGHT.hitLock + FIGHT.grains.stuck);
+    // El escarbadientes es FINO: no queda trabado en los granos y el pinchazo DESGRANA (los granos se escurren como el sangrado).
+    const thin = kind === 'cut';
+    a.lock = Math.max(a.lock, FIGHT.hitLock + (thin ? 0 : FIGHT.grains.stuck));
+    if (thin && s.worn >= FIGHT.bleed.minWorn && b.bleed.length < FIGHT.bleed.max) b.bleed.push(FIGHT.bleed.frames);
     m.events.push({ type: 'absorb', who: (1 - i) as 0 | 1, at: [px, py] });
   } else if (b.model.absorb && blockedBy === null) {
     const n = Math.max(1, Math.round(dmg));

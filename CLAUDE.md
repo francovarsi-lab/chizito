@@ -745,3 +745,6 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   sacados de la escena (todo lo visible sobre la mesa más alto que 1,2 cm), meta = la torta (`Party.ts`, nombre 'torta').
   `hand3d.ts`: mano de nene con primitivas (uñas rosadas, curita, pulserita), la palma baja hasta la cabeza del chizito.
 - Pruebas: `node scripts/adventure-test.mjs` (motor), capturas `node scripts/adventure-shots.mjs [dir]` (con `npx vite --port 5173`).
+- PARTÍCULAS QUE SE FUNDEN CON LA TABLA (2026-11-29, `fight/fx.ts`): cada cuadradito de humo/chispas se desvanece al acercarse a la
+  tabla (altura de cada punto del sprite, sin textura de profundidad); lo que cae queda apoyado un poco arriba y se funde abajo.
+- ESCARBADIENTES CONTRA LA QUINOA: se hunde igual pero no se traba y desgrana (sangrado). Ver BALANCE.md.

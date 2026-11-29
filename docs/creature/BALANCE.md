@@ -171,3 +171,10 @@ rivales ahora pegan en los escudos (papita/nacho, ×0,3 del daño).
 Con la guardia que aguanta el bloqueo los rivales tapan más. Huevo con ataques +33 % y marcha 1,7 bajaba al bot medio a 5 %
 contra el huevo (más difícil que la quinoa): quedó en +25 % y 1,35.
 - aporrea: 46 % / 0 % / 14 % · ia: 80 % / 13 % / 9 % · listo: 100 % / 75 % / 50 %. Niveles en orden; nueva referencia.
+## Escarbadientes que desgranan la quinoa (2026-11-29, 8 semillas)
+Contra la quinoa el escarbadientes (corte) sigue hundiéndose (×0,75, sin aturdir) pero es FINO: no queda trabado en los granos y
+el pinchazo desgrana (sangrado de granos, mismo tope que el corte). Sólo cambia a los que tienen escarbadientes contra la quinoa.
+- aporrea: 46 % / 0 % / 14 % · ia: 80 % / 13 % / 9 % · listo: 100 % / 75 % / 54 % (referencia 50: dentro del margen).
+- Pinchudo con `listo` contra la quinoa: 13 % → 38 %. Desparejo sigue en 0 %, y no es por la quinoa: su escarbadientes alcanza
+  2,1 cm, pifia ~25 veces por pelea (`MDEBUG=1 MATRIX_CHILD=1 node scripts/fight-matrix.mjs 4 desparejo`) y pierde igual con el
+  huevo. Arreglarlo es tocar el alcance del escarbadientes (cambia a todos): decisión de Franco.

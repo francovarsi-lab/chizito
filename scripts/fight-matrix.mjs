@@ -84,7 +84,7 @@ try {
       for (const e of m.events) {
         if (e.type === 'hit' && !e.blocked) { hits[e.by]++; dmg[e.by] += e.damage; }
         if (process.env.MDEBUG && e.type === 'hit' && e.by === 1) { const k = `${e.blocked ? 'blk:' : ''}${e.piece}`; (mem.dbg ??= {})[k] = (mem.dbg[k] ?? 0) + e.damage; }
-        if (process.env.MDEBUG) (mem.dbg ??= {})[e.type + (e.by ?? e.who ?? '')] = (mem.dbg[e.type + (e.by ?? e.who ?? '')] ?? 0) + (e.damage ?? 1);
+        if (process.env.MDEBUG) { const k = e.type + (e.by ?? e.who ?? '') + (e.type === 'whiff' && e.heavy ? 'H' : ''); (mem.dbg ??= {})[k] = (mem.dbg[k] ?? 0) + (e.damage ?? 1); }
       }
     }
     if (process.env.MDEBUG) console.error(bot, level, m.winner, Math.round(m.frame / 60), JSON.stringify(mem.dbg, (k, v) => (typeof v === 'number' ? Math.round(v) : v)));

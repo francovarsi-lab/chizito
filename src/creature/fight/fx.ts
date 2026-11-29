@@ -110,25 +110,30 @@ interface P {
 
 const VERT = /* glsl */ `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute float aCell; attribute float aRot;
-uniform float uScale;
-varying float vAlpha; varying vec3 vColor; varying float vCell; varying float vRot;
+uniform float uScale; uniform float uGround;
+varying float vAlpha; varying vec3 vColor; varying float vCell; varying float vRot; varying float vH; varying float vS;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vH = (modelMatrix * vec4(position, 1.0)).y - uGround;
+  vS = aSize;
   gl_Position = projectionMatrix * mv;
   gl_PointSize = aSize * uScale / max(0.001, -mv.z);
   vAlpha = aAlpha; vColor = aColor; vCell = aCell; vRot = aRot;
 }`;
 const FRAG = /* glsl */ `
-uniform sampler2D uMap;
-varying float vAlpha; varying vec3 vColor; varying float vCell; varying float vRot;
+uniform sampler2D uMap; uniform float uUpY;
+varying float vAlpha; varying vec3 vColor; varying float vCell; varying float vRot; varying float vH; varying float vS;
 void main() {
+  // Se funde con la tabla: altura de este punto del cuadradito (mira a la cámara) sobre la tabla; antes la tabla lo cortaba en seco.
+  float h = vH + (0.5 - gl_PointCoord.y) * vS * uUpY;
+  float soft = smoothstep(0.0, 0.3 * vS + 0.0005, h);
   vec2 uv = gl_PointCoord - 0.5;
   float c = cos(vRot), s = sin(vRot);
   uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y) + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
   vec2 cell = vec2(mod(vCell, 2.0), floor(vCell / 2.0));
   vec4 t = texture2D(uMap, (cell + vec2(uv.x, 1.0 - uv.y)) * 0.5);
-  gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha);
+  gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha * soft);
   if (gl_FragColor.a < 0.004) discard;
 }`;
 
@@ -155,7 +160,7 @@ class Pool {
     this.geo.setAttribute('aRot', new THREE.BufferAttribute(A.rot, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: map }, uScale: { value: 400 } },
+      uniforms: { uMap: { value: map }, uScale: { value: 400 }, uGround: { value: 0 }, uUpY: { value: 1 } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
@@ -184,8 +189,10 @@ class Pool {
       q.v.y -= q.gravity * dt;
       q.v.multiplyScalar(Math.max(0, 1 - q.drag * dt));
       q.p.addScaledVector(q.v, dt);
-      if (q.gravity > 0 && q.p.y < ground) {
-        q.p.y = ground;
+      // Lo que cae queda APOYADO (el borde de abajo se funde con la tabla en el shader).
+      const rest = ground + q.size * 0.22;
+      if (q.gravity > 0 && q.p.y < rest) {
+        q.p.y = rest;
         q.v.set(q.v.x * 0.4, Math.abs(q.v.y) * 0.25, q.v.z * 0.4);
       }
       q.rot += q.spin * dt;
@@ -275,8 +282,14 @@ export class FightFx {
     // Tamaño en píxeles: alto del buffer / 2 / tan(fov/2).
     const h = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
     const k = h / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    this.smoke.mat.uniforms.uScale.value = k;
-    this.glow.mat.uniforms.uScale.value = k;
+    // "Arriba" de la pantalla en el mundo (cuánto sube un punto del cuadradito al subir en la imagen).
+    const upY = camera.matrixWorld.elements[5];
+    for (const pool of [this.smoke, this.glow]) {
+      const u = pool.mat.uniforms;
+      u.uScale.value = k;
+      u.uGround.value = this.ground;
+      u.uUpY.value = upY;
+    }
     this.smoke.update(dt, this.ground);
     this.glow.update(dt, this.ground);
   }

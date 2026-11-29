@@ -3850,7 +3850,9 @@ function applyHit(m, i, k, j, px, py, speed, shield, blockedBy) {
 	const absorbed = !!b.model.absorb && blockedBy === null && !shield && s.power < FIGHT.grains.burstPower && kind !== "heavy" && !l.rigid;
 	if (absorbed) {
 		dmg *= FIGHT.grains.absorb;
-		a.lock = Math.max(a.lock, FIGHT.hitLock + FIGHT.grains.stuck);
+		const thin = kind === "cut";
+		a.lock = Math.max(a.lock, FIGHT.hitLock + (thin ? 0 : FIGHT.grains.stuck));
+		if (thin && s.worn >= FIGHT.bleed.minWorn && b.bleed.length < FIGHT.bleed.max) b.bleed.push(FIGHT.bleed.frames);
 		m.events.push({
 			type: "absorb",
 			who: 1 - i,
