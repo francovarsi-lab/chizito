@@ -116,6 +116,7 @@ export function buildParty(): Party {
 
   // ── Torta con velitas ──
   const cake = new THREE.Group();
+  cake.name = 'torta';
   cake.position.set(0.34, 0, -0.78);
   const sponge = new THREE.MeshPhysicalMaterial({ color: '#ffd1dc', roughness: 0.55, sheen: 0.5, sheenColor: new THREE.Color('#fff0f4') });
   const cream = new THREE.MeshPhysicalMaterial({ color: '#fffaf3', roughness: 0.4, clearcoat: 0.3 });

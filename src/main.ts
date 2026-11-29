@@ -296,6 +296,11 @@ function bootMessage(text: string): void {
 }
 
 // ── Pelea (botón PELEAR): siempre disponible, se carga aparte cuando el juego ya arrancó. ──
-void import('./creature/fight/install').then((m) => m.installFight());
+// ── Aventura "¡QUE NO TE COMAN!" (botón AVENTURA, prototipo A1): cuando el juego ya arrancó. ──
+void import('./creature/fight/install').then(async (fi) => {
+  await fi.installFight();
+  const { mountAdventure } = await import('./adventure/mount');
+  (window as unknown as { __adv: unknown }).__adv = mountAdventure(() => (window as unknown as { __chizito: import('./creature/fight/mount').Game }).__chizito);
+});
 // ── Herramientas de desarrollo (?dev): panel "ESTRUCTURA DETECTADA" y probador del intérprete. No son para el jugador. ──
 if (new URLSearchParams(location.search).has('dev')) void import('./creature/install').then((m) => m.installCreature());

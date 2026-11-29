@@ -736,3 +736,12 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   dependencias); `api/_lib/sim.js` es el motor empaquetado (`npm run sim`). NO cambiar el motor sin regenerarlo: las repeticiones
   viejas dejan de dar lo mismo (por eso cuenta sólo la semana).
 - Las teclas del juego y del constructor se ignoran mientras se escribe en un `<input>` (el apodo).
+
+## Aventura "¡QUE NO TE COMAN!" (prototipo A1, 2026-11-29) — plan en `docs/PLAN_RANKING_Y_AVENTURA.md`
+- Botón AVENTURA (rojo, abajo, a la izquierda de INVITAR). `src/adventure/engine.ts` PURO y determinista a 60 Hz (chizito en x-z,
+  salto, choque con círculos, UNA mano: espera → aviso con sombra 1 s → baja → se cierra → sube; apunta adonde VAS a estar en
+  1,35 s, así ir derecho es peligroso y cambiar de rumbo salva). Agarrado: 10 toques en 2,6 s para escaparse; 3 vidas.
+- `mount.ts`: tu chizito real (el `pivot`) parado mirando adonde camina, cámara de seguimiento atrás y arriba (26 mm), obstáculos
+  sacados de la escena (todo lo visible sobre la mesa más alto que 1,2 cm), meta = la torta (`Party.ts`, nombre 'torta').
+  `hand3d.ts`: mano de nene con primitivas (uñas rosadas, curita, pulserita), la palma baja hasta la cabeza del chizito.
+- Pruebas: `node scripts/adventure-test.mjs` (motor), capturas `node scripts/adventure-shots.mjs [dir]` (con `npx vite --port 5173`).
