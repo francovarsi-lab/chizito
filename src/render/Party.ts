@@ -24,8 +24,9 @@ export function buildParty(): Party {
   //    pegadas a la pared (unos centímetros delante). ──
   const wz = ROOM.backZ + 0.02;
   const garlands: [THREE.Vector3, THREE.Vector3, number][] = [
-    [new THREE.Vector3(-1.6, 0.98, wz), new THREE.Vector3(1.6, 0.94, wz), 0.3],
-    [new THREE.Vector3(-1.15, 0.74, wz + 0.01), new THREE.Vector3(1.25, 0.78, wz + 0.01), 0.2],
+    [new THREE.Vector3(-2.9, 0.98, wz), new THREE.Vector3(-0.1, 0.94, wz), 0.32],
+    [new THREE.Vector3(0.1, 0.96, wz), new THREE.Vector3(2.9, 0.98, wz), 0.32],
+    [new THREE.Vector3(-2.2, 0.72, wz + 0.01), new THREE.Vector3(2.3, 0.76, wz + 0.01), 0.3],
   ];
   const pinMat = new THREE.MeshPhysicalMaterial({ color: '#e8476a', roughness: 0.3, clearcoat: 0.8 });
   const pinGeo = new THREE.SphereGeometry(0.009, 16, 12);
@@ -124,7 +125,7 @@ export function buildParty(): Party {
   //    trepa por la crema (`userData.adv = 'climb'`) y en la cima está LA VELA que hay que robar (la del medio, 'vela'). ──
   const cake = new THREE.Group();
   cake.name = 'torta';
-  cake.position.set(0.95, 0, -1.48);
+  cake.position.set(2.1, 0, -3.7);
   const sponge = new THREE.MeshPhysicalMaterial({ color: '#ffd1dc', roughness: 0.55, sheen: 0.5, sheenColor: new THREE.Color('#fff0f4') });
   const cream = new THREE.MeshPhysicalMaterial({ color: '#fffaf3', roughness: 0.4, clearcoat: 0.3 });
   const choco = new THREE.MeshPhysicalMaterial({ color: '#7a4630', roughness: 0.35, clearcoat: 0.6 });
@@ -197,49 +198,74 @@ export function buildParty(): Party {
   }
   group.add(cake);
 
-  // ── Más cosas de la fiesta sobre la mesa grande (lejos de donde se arma el chizito): vasos (uno dado vuelta), pilas de
-  //    servilletas y platos descartables con restos (se suben de un salto), cajitas de jugo paradas. En la aventura son el mapa. ──
-  const box = (w: number, h: number, d: number, color: string, x: number, z: number, yaw = 0, kind = ''): void => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, sheen: 0.2 }));
-    m.position.set(x, h / 2, z);
-    m.rotation.y = yaw;
-    if (kind) m.userData.adv = kind;
-    group.add(m);
-  };
-  const cup = (x: number, z: number, color: string, upside = false): void => {
+  // ── La mesa GIGANTE llena de cosas de la fiesta, repartidas al azar (semilla fija: siempre la misma mesa) lejos de donde se
+  //    arma el chizito y de la torta: vasos (algunos dados vuelta), pilas de servilletas y platos (se suben de un salto),
+  //    cajitas de jugo, torres de vasos y CHARCOS de gaseosa (pegajosos). En la aventura son el mapa. ──
+  const t2 = ROOM.table;
+  const cupMat = new THREE.MeshPhysicalMaterial({ color: '#fdfdfd', roughness: 0.35, clearcoat: 0.4 });
+  const stripeMats = ['#e8323c', '#2f9fd4', '#7ae582', '#b388ff', '#ffd23f'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4 }));
+  const cupGeo = new THREE.CylinderGeometry(0.036, 0.026, 0.09, 28, 1, true);
+  const cupDown = new THREE.CylinderGeometry(0.026, 0.036, 0.09, 28);
+  const stripeGeo = new THREE.CylinderGeometry(0.0345, 0.0305, 0.03, 28, 1, true);
+  const stripeDown = new THREE.CylinderGeometry(0.0305, 0.0345, 0.03, 28, 1, true);
+  const cup = (x: number, z: number, upside: boolean, y = 0): void => {
     const g = new THREE.Group();
-    const mat = new THREE.MeshPhysicalMaterial({ color: '#fdfdfd', roughness: 0.35, clearcoat: 0.4 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(upside ? 0.026 : 0.036, upside ? 0.036 : 0.026, 0.09, 32, 1, !upside), mat);
+    const body = new THREE.Mesh(upside ? cupDown : cupGeo, cupMat);
     body.position.y = 0.045;
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(upside ? 0.03 : 0.0335, upside ? 0.0335 : 0.03, 0.03, 32, 1, true), new THREE.MeshPhysicalMaterial({ color, roughness: 0.4 }));
+    const stripe = new THREE.Mesh(upside ? stripeDown : stripeGeo, stripeMats[Math.floor(rnd() * stripeMats.length)]);
     stripe.position.y = 0.045;
-    stripe.scale.setScalar(1.01);
     g.add(body, stripe);
-    g.position.set(x, 0, z);
-    g.userData.adv = upside ? 'shelter' : '';
+    g.position.set(x, y, z);
+    if (upside) g.userData.adv = 'shelter';
     group.add(g);
   };
-  const plateWith = (x: number, z: number): void => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.075, 0.008, 40), new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.5 }));
-    m.position.set(x, 0.004, z);
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const box = (w: number, h: number, d: number, color: string, x: number, z: number): void => {
+    const m = new THREE.Mesh(boxGeo, new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, sheen: 0.2 }));
+    m.scale.set(w, h, d);
+    m.position.set(x, h / 2, z);
+    m.rotation.y = rnd() * Math.PI;
     group.add(m);
   };
-  cup(-0.95, -0.38, '#e8323c');
-  cup(-0.5, -0.82, '#2f9fd4', true);
-  cup(0.55, -0.6, '#7ae582');
-  cup(1.15, -0.85, '#b388ff', true);
-  cup(-0.15, -1.35, '#ffd23f');
-  cup(0.35, -1.72, '#e8323c');
-  box(0.07, 0.016, 0.07, '#ffffff', -1.05, -0.12, 0.3);
-  box(0.07, 0.016, 0.07, '#ff9fc0', -0.75, -1.05, -0.4);
-  box(0.07, 0.016, 0.07, '#ffffff', 0.75, -1.22, 0.2);
-  box(0.07, 0.022, 0.07, '#ffd6e5', 0.62, -1.42, 0.5);
-  box(0.04, 0.1, 0.06, '#ff7a1a', 0.05, -0.98, 0.6);
-  box(0.04, 0.1, 0.06, '#3ec1f3', -1.2, -1.45, -0.2);
-  box(0.04, 0.1, 0.06, '#7ae582', 1.25, -0.25, 0.9);
-  plateWith(0.78, -0.28);
-  plateWith(-0.72, 0.02);
-  plateWith(-1.05, -0.95);
+  const plateGeo = new THREE.CylinderGeometry(0.09, 0.075, 0.008, 40);
+  const plateMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.5 });
+  const sodaMat = new THREE.MeshPhysicalMaterial({ color: '#4a1f0e', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.82 });
+  const placed: [number, number, number][] = [];
+  const free = (x: number, z: number, r: number): boolean =>
+    // Lejos del constructor (adelante al centro), de la torta y de lo ya puesto; adentro de la mesa.
+    !(Math.abs(x) < 0.5 && z > -0.7) && Math.hypot(x - 2.1, z + 3.7) > 0.4 && !(x < -2.4 && z > -0.3) && Math.abs(x) < t2.halfW - 0.12 && z > t2.zBack + 0.12 && z < t2.zFront - 0.1 && placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) > r + pr + 0.12);
+  const kinds = ['cup', 'cup', 'down', 'napkins', 'napkins', 'plate', 'juice', 'tower', 'soda', 'soda'] as const;
+  for (let tries = 0, n = 0; n < 85 && tries < 3000; tries++) {
+    const x = (rnd() * 2 - 1) * t2.halfW;
+    const z = t2.zBack + rnd() * (t2.zFront - t2.zBack);
+    const kind = kinds[Math.floor(rnd() * kinds.length)];
+    const r = kind === 'soda' ? 0.12 : kind === 'plate' ? 0.09 : 0.05;
+    if (!free(x, z, r)) continue;
+    placed.push([x, z, r]);
+    n++;
+    if (kind === 'cup') cup(x, z, false);
+    else if (kind === 'down') cup(x, z, true);
+    else if (kind === 'napkins') box(0.07, 0.012 + rnd() * 0.012, 0.07, rnd() < 0.5 ? '#ffffff' : '#ff9fc0', x, z);
+    else if (kind === 'juice') box(0.04, 0.1, 0.06, ['#ff7a1a', '#3ec1f3', '#7ae582'][Math.floor(rnd() * 3)], x, z);
+    else if (kind === 'plate') {
+      const m = new THREE.Mesh(plateGeo, plateMat);
+      m.position.set(x, 0.004, z);
+      group.add(m);
+    } else if (kind === 'tower') {
+      // Torre de vasos dados vuelta (no se sube).
+      cup(x - 0.04, z, true);
+      cup(x + 0.04, z, true);
+      cup(x, z, true, 0.09);
+    } else {
+      // Charco de gaseosa derramada: plano, brillante y pegajoso.
+      const m = new THREE.Mesh(new THREE.CircleGeometry(0.06 + rnd() * 0.05, 32), sodaMat);
+      m.rotation.x = -Math.PI / 2;
+      m.scale.set(1, 0.6 + rnd() * 0.5, 1);
+      m.position.set(x, 0.0009, z);
+      m.userData.adv = 'puddle';
+      group.add(m);
+    }
+  }
 
   // ── Serpentinas sobre el mantel ──
   const curls: [number, number, number, string][] = [

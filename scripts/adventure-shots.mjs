@@ -35,35 +35,36 @@ await shot('0-constructor');
 await page.evaluate(() => window.__adv.btn.click());
 await shot('1-historia-de-frente', 40);
 for (let i = 0; i < 3; i++) await key('Space');
+await page.evaluate(() => { window.__adv.state().hand.t = -99999; window.__adv.state().sweep.t = -99999; });
 await shot('2-arranca-camara-baja', 30);
-await page.evaluate(() => { window.__adv.state().hand.t = -99999; });
-await walk(['ArrowUp'], 50);
-await shot('3-caminando', 1);
-// Al lado de la torta, la mano avisa.
-await set({ x: 0.7, z: -1.2, heading: Math.atan2(0.25, 0.28) });
-await page.evaluate(() => { const h = window.__adv.state().hand; h.t = -1; });
-await walk(['ArrowUp'], 40);
-await shot('4-sombra-de-mano', 1);
-await page.evaluate(() => { window.__adv.state().hand.t = -99999; window.__adv.state().hand.phase = 'wait'; });
-// Trepando la torta (la historia que sale al llegar se pasa sola).
+await walk(['ArrowUp'], 24);
+await shot('3-caminando-con-las-piernas', 1);
+// Al lado de la torta (lejísimos del arranque).
 const skip = () => page.evaluate(() => window.__adv.step(0, { turn: 0, move: 0 }));
-await walk(['ArrowUp'], 20);
+await set({ x: 1.75, z: -3.3, heading: Math.atan2(0.35, -0.4) });
+await walk(['ArrowUp'], 30);
 await skip();
-await walk(['ArrowUp'], 100);
+await shot('4-torta', 1);
+await walk(['ArrowUp'], 90);
 await shot('5-trepando', 1);
-await walk(['ArrowUp'], 300);
+for (let i = 0; i < 6; i++) { await walk(['ArrowUp'], 120); await skip(); }
+await shot('6-arriba-con-la-vela', 20);
+// Con la vela en la mano, caminando por la mesa.
+await set({ x: -0.9, z: -1.2, y: 0, vy: 0, climb: -1, heading: 0.6 });
+await page.evaluate(() => { window.__adv.state().hand.t = -99999; window.__adv.state().hand.phase = 'wait'; });
+await walk(['ArrowUp'], 30);
+await shot('7-con-la-vela', 1);
+console.log(await page.evaluate(() => ({ step: window.__adv.state().step, carrying: window.__adv.state().carrying })));
+// La mano que barre.
+await page.evaluate(() => { const s = window.__adv.state(); s.sweep.t = -1; s.sweep.phase = 'wait'; });
+await walk([], 90);
+await shot('8-mano-que-barre', 1);
+// Se cae de la mesa: cámara lenta y se parte contra el piso.
+await page.evaluate(() => document.querySelector('#adv [data-a=again]').click());
 await skip();
-await walk(['ArrowUp'], 200);
-await shot('6-arriba', 1);
-await skip();
-// La vela y la vuelta: se teletransporta cerca del bowl con la vela.
-const st = await page.evaluate(() => ({ phase: window.__adv.state().phase, step: window.__adv.state().step, y: window.__adv.state().y }));
-console.log(st);
-await page.evaluate(() => { const s = window.__adv.state(); s.step = 2; s.carrying = true; });
-await set({ x: -0.2, z: -0.22, y: 0, heading: Math.PI });
-await walk(['ArrowUp'], 20);
-await shot('7-final-historia', 30);
-for (let i = 0; i < 3; i++) await key('Space');
-await shot('8-final-manos', 300);
-console.log(await page.evaluate(() => window.__adv.state().phase), errors);
+await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: -1.5, z: 0.22, heading: Math.PI }); s.hand.t = -99999; s.sweep.t = -99999; });
+await walk(['ArrowUp'], 25);
+await shot('9-cayendo', 60);
+await shot('10-se-parte', 400);
+console.log(errors);
 await browser.close();

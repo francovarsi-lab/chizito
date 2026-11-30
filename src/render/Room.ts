@@ -6,16 +6,16 @@ import { tableclothMaterial, woodMaterial } from '../assets/procedural/surfaces'
  * costados, piso de madera, tres paredes LISAS (fondo e izquierda/derecha) con zócalo blanco y techo. Las
  * guirnaldas se clavan en la pared del fondo (ver `Party`). Medidas reales (1 u = 1 m); la mesa está en y = 0.
  *
- *   x: −2,3 ……… pared izq.            mesa 2,9 × 2,2 m (x ±1,45, z −1,9 … +0,3), con el borde de atrás contra la pared           pared der. ……… +2,3
- *   y: −0,75 piso · 0 mesa · 1,6 techo                 z: −1,93 pared del fondo, pegada a la mesa
- *   (2026-11-30: la mesa creció para la AVENTURA; el constructor sigue en el mismo lugar, adelante al centro.)
+ *   x: −3,8 ……… pared izq.            mesa GIGANTE 6 × 4,7 m (x ±3, z −4,4 … +0,3), con el borde de atrás contra la pared           pared der. ……… +3,8
+ *   y: −0,75 piso · 0 mesa · 1,6 techo                 z: −4,43 pared del fondo, pegada a la mesa
+ *   (2026-11-30, pedido de Franco: mesa gigante para el trayecto de la AVENTURA; el constructor sigue adelante al centro.)
  */
 export const ROOM = {
-  table: { halfW: 1.45, zBack: -1.9, zFront: 0.3, legInset: 0.08 },
+  table: { halfW: 3, zBack: -4.4, zFront: 0.3, legInset: 0.08 },
   floorY: -0.75,
   ceilingY: 1.6,
-  backZ: -1.93, // la pared del fondo está pegada a la mesa (queda 3 cm: el mantel apenas la toca)
-  sideX: 2.3,
+  backZ: -4.43, // la pared del fondo está pegada a la mesa (queda 3 cm: el mantel apenas la toca)
+  sideX: 3.8,
   frontZ: 1.6,
   clothDrop: 0.3,
 };

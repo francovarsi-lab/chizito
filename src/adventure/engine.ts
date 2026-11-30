@@ -2,7 +2,9 @@
  * MODO AVENTURA "¡QUE NO TE COMAN!" (A2). Motor PURO y determinista a 60 Hz (como la pelea: sirve para repeticiones y ranking
  * por misión más adelante). Tu chizito anda por la mesa (x-z; 1 unidad = 1 m) con controles de tanque (girar / avanzar):
  * - Las cosas de la fiesta son CILINDROS con altura (`Plat`): se suben de un salto si son bajas, la torta se TREPA por la crema.
- * - Fuera de la mesa no hay piso: te caés (perdés una vida y volvés al último lugar seguro).
+ * - Fuera de la mesa no hay piso: te caés y se terminó (la caída y el golpe contra el piso los dibuja `mount.ts`).
+ * - Charcos de gaseosa: pegajosos (andás lento).
+ * - Otra mano BARRE la mesa de costado (aviso: su sombra en franja): hay que saltarla o te revolea.
  * - Una MANO de nene baja a agarrarte (sombra de aviso → baja → se cierra → sube); agarrado, te escapás apretando rápido.
  * - CONFITES ruedan por la mesa: te llevan puesto (se saltan o se esquivan).
  * - Cómo se mueve depende de las PIERNAS: sin piernas se arrastra, con una salta en saltitos, con dos camina inclinado adelante.
@@ -34,6 +36,8 @@ export interface Mission {
   plats: Plat[];
   /** Carriles por donde ruedan los confites (a lo largo de x). */
   lanes: { z: number; x0: number; x1: number }[];
+  /** Charcos de gaseosa (pegajosos). */
+  puddles: { x: number; z: number; r: number }[];
   steps: Step[];
   seed: number;
 }
@@ -52,6 +56,9 @@ export interface Hand {
 }
 
 export interface Confite { id: number; x: number; z: number; vx: number; r: number; spin: number; color: number }
+
+/** La mano que barre: avisa con una franja de sombra a lo largo de x en `z`, después pasa de un borde al otro a ras de la mesa. */
+export interface Sweep { phase: 'wait' | 'warn' | 'go'; t: number; z: number; x: number; dir: 1 | -1 }
 
 export interface AdvState {
   frame: number;
@@ -76,6 +83,7 @@ export interface AdvState {
   mash: number;
   mashLeft: number;
   hand: Hand;
+  sweep: Sweep;
   confites: Confite[];
   nextConfite: number;
   /** Paso de la misión en curso; `carrying` = ya agarró lo del paso 'take'. */
@@ -89,7 +97,7 @@ export interface AdvState {
 }
 
 export type AdvEvent =
-  | { type: 'warn' | 'slam' | 'miss' | 'grab' | 'escape' | 'eaten' | 'won' | 'jump' | 'land' | 'hop' | 'fall' | 'climb' | 'top' | 'respawn' }
+  | { type: 'warn' | 'slam' | 'miss' | 'grab' | 'escape' | 'eaten' | 'won' | 'jump' | 'land' | 'hop' | 'fall' | 'climb' | 'top' | 'sweepWarn' | 'swept' }
   | { type: 'bump'; x: number; z: number }
   | { type: 'step'; i: number; id: string };
 
@@ -101,8 +109,8 @@ export const ADV = {
   /** Según las piernas: velocidad, salto (m/s) y saltito automático al andar (sólo con una pierna). */
   gait: [
     { speed: 0.11, jump: 0.55, hop: 0 },
-    { speed: 0.3, jump: 0.85, hop: 0.42 },
-    { speed: 0.32, jump: 0.8, hop: 0 },
+    { speed: 0.34, jump: 0.85, hop: 0.42 },
+    { speed: 0.38, jump: 0.8, hop: 0 },
   ],
   stepUp: 0.005,
   climbSpeed: 0.055,
@@ -113,6 +121,8 @@ export const ADV = {
   mashTime: 2.6,
   safeAfter: 1.4,
   confite: { every: [2.2, 4.2], speed: [0.22, 0.38], r: 0.009, knock: 0.45, stun: 30 },
+  sticky: 0.4,
+  sweep: { first: 20, every: [7, 12], warn: 1.1, speed: 1.6, halfZ: 0.035, halfX: 0.03, height: 0.022, knock: 0.9, stun: 50 },
 } as const;
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -156,6 +166,7 @@ export function createAdventure(mi: Mission, legs = 2): AdvState {
     mash: 0,
     mashLeft: 0,
     hand: { phase: 'wait', t: 0, x: mi.start.x, z: mi.start.z, base: 0, h: ADV.hand.top, curl: 0 },
+    sweep: { phase: 'wait', t: -ADV.sweep.first * 60, z: 0, x: 0, dir: 1 },
     confites: [],
     nextConfite: 0,
     step: 0,
@@ -181,6 +192,7 @@ export function stepAdventure(s: AdvState, mi: Mission, inp: AdvInput): void {
     if (s.phase === 'play') mission(s, mi);
   }
   stepConfites(s, mi);
+  stepSweep(s, mi);
   stepHand(s, mi, inp);
 }
 
@@ -220,7 +232,8 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
   if (free) s.heading += inp.turn * ADV.turnSpeed * dt * (inp.move < 0 ? -1 : 1);
   const fx = Math.sin(s.heading);
   const fz = -Math.cos(s.heading);
-  const want = free ? inp.move * G.speed * (inp.move < 0 ? 0.55 : 1) : 0;
+  const sticky = s.y <= 0.001 && mi.puddles.some((p) => Math.hypot(s.x - p.x, s.z - p.z) < p.r);
+  const want = free ? inp.move * G.speed * (inp.move < 0 ? 0.55 : 1) * (sticky ? ADV.sticky : 1) : 0;
   const ground = groundAt(mi, s.x, s.z, s.y);
   s.grounded = s.y <= ground + 1e-6 && s.vy <= 0;
   // Con UNA pierna sólo avanza en el aire (saltitos); en el piso frena enseguida y, si quiere andar, salta otra vez.
@@ -285,18 +298,8 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
   } else s.y = g2;
   if (s.y < ADV.fallY) {
     s.falls++;
-    s.lives--;
+    s.phase = 'lost';
     s.events.push({ type: 'fall' });
-    if (s.lives <= 0) {
-      s.phase = 'lost';
-      s.events.push({ type: 'eaten' });
-      return;
-    }
-    // Vuelve al último lugar seguro mirando hacia el centro de la mesa (si no, con ↑ apretado se volvía a caer).
-    const cx = (mi.bounds.x0 + mi.bounds.x1) / 2 - s.checkpoint.x;
-    const cz = (mi.bounds.z0 + mi.bounds.z1) / 2 - s.checkpoint.z;
-    Object.assign(s, { x: s.checkpoint.x, z: s.checkpoint.z, y: s.checkpoint.y, vx: 0, vz: 0, vy: 0, stun: 40, safe: Math.round(ADV.safeAfter * 60), heading: Math.atan2(cx, -cz) });
-    s.events.push({ type: 'respawn' });
     return;
   }
   // Último lugar seguro: apoyado y lejos del borde.
@@ -346,6 +349,43 @@ function stepConfites(s: AdvState, mi: Mission): void {
       s.stun = C.stun;
       s.events.push({ type: 'bump', x: c.x, z: c.z });
     }
+  }
+}
+
+function stepSweep(s: AdvState, mi: Mission): void {
+  const W = ADV.sweep;
+  const w = s.sweep;
+  w.t++;
+  if (w.phase === 'wait') {
+    if (w.t >= 0 && s.phase === 'play' && s.climb < 0 && s.y < 0.004 && s.hand.phase === 'wait') {
+      w.z = s.z;
+      w.dir = s.x > (mi.bounds.x0 + mi.bounds.x1) / 2 ? -1 : 1;
+      w.x = w.dir > 0 ? mi.bounds.x0 - 0.1 : mi.bounds.x1 + 0.1;
+      w.phase = 'warn';
+      w.t = 0;
+      s.events.push({ type: 'sweepWarn' });
+    }
+    return;
+  }
+  if (w.phase === 'warn') {
+    if (w.t >= W.warn * 60) {
+      w.phase = 'go';
+      w.t = 0;
+    }
+    return;
+  }
+  w.x += w.dir * W.speed * ADV.dt;
+  const hit = s.phase === 'play' && s.climb < 0 && s.stun <= 0 && Math.abs(s.z - w.z) < W.halfZ && Math.abs(s.x - w.x) < W.halfX + ADV.radius && s.y < W.height;
+  if (hit) {
+    s.vx = w.dir * W.knock;
+    s.vz = 0;
+    s.vy = 0.55;
+    s.stun = W.stun;
+    s.events.push({ type: 'swept' });
+  }
+  if (w.x < mi.bounds.x0 - 0.2 || w.x > mi.bounds.x1 + 0.2) {
+    w.phase = 'wait';
+    w.t = -Math.round(range(s, W.every) * 60 * (s.carrying ? 0.7 : 1));
   }
 }
 

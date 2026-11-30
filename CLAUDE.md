@@ -741,20 +741,22 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   manda). No hay botón de apodo.
 
 ## Aventura "¡QUE NO TE COMAN!" (A2, 2026-11-30) — plan en `docs/PLAN_RANKING_Y_AVENTURA.md`
-- Botón AVENTURA (rojo y grande, arriba de PELEAR: las dos opciones principales). Pide CARA como PELEAR (sin ketchup no entra).
-  Mientras se juega se esconden el cartel de ingredientes (`#info`), las ayudas y los botones.
-- MESA MÁS GRANDE PARA TODO (`ROOM.table` 2,9 × 2,2 m, x ±1,45, z −1,9…+0,3; paredes a ±2,3 y −1,93): el constructor quedó donde
-  estaba (adelante al centro). TORTA DE TRES PISOS (21 cm) al fondo a la derecha (`Party.ts`, 'torta'), con LA VELA del medio
-  ('vela'); más cosas de fiesta (vasos, uno dado vuelta, servilletas, cajitas de jugo, platos). `userData.adv`: 'climb' (la
-  crema se trepa), 'skip' (no es obstáculo), 'shelter' (vaso dado vuelta: para esconderse, A3).
-- `engine.ts` (puro): controles de tanque (← → girar, ↑ avanzar, ↓ atrás), cosas de la mesa = cilindros con altura (`Plat`, se
-  sacan de la escena: lo bajo se sube de un salto, la crema se trepa manteniendo ↑), FUERA DE LA MESA NO HAY PISO (te caés: una
-  vida menos y volvés al último lugar seguro), CONFITES que ruedan por carriles (te llevan puesto; se saltan), movimiento según las
-  PIERNAS (0 se arrastra lento, 1 avanza a saltitos, 2 corre inclinado), misión = secuencia de pasos ('goto' / 'take').
-- `mount.ts`: cámara BAJA detrás (3,4 cm de alto, 14 cm atrás, 20 mm); en la historia, DE FRENTE (se ve la cara). Sombra de la
-  mano CON FORMA DE MANO (`buildHandShadow`). HISTORIA PROVISORIA en `STORY`/`ENDING` (Franco la está pensando): X = traer fuego
-  para que las manos no se animen con los chizitos del bowl; Y = tuesta a sus hermanos para que las manos vayan a ellos y no a él.
-  El final oscurece la hinchada (sólo materiales amarillos) y baja tres manos.
+- Botón AVENTURA (rojo y grande, arriba de PELEAR). Para entrar el chizito necesita CARA (ketchup), BRAZOS y PIERNAS
+  (`adventureNeeds`: si falta algo, el cartelito dice qué). Mientras se juega se esconden `#info`, las ayudas y los botones.
+- MESA GIGANTE PARA TODO (`ROOM.table` 6 × 4,7 m: x ±3, z −4,4…+0,3; paredes a ±3,8 y −4,43): el constructor sigue adelante al
+  centro. TORTA DE TRES PISOS (21 cm) al fondo a la derecha (2,1; −3,7), con LA VELA del medio ('vela'). 85 cosas de fiesta
+  repartidas con semilla fija (`Party.ts`): vasos (dados vuelta = 'shelter'), torres de vasos, servilletas, platos, cajitas de
+  jugo y CHARCOS de gaseosa ('puddle'). `userData.adv`: 'climb' (la crema se trepa), 'skip', 'shelter', 'puddle'.
+- `engine.ts` (puro): controles de tanque, cosas = cilindros con altura (`Plat`), la crema se trepa manteniendo ↑, FUERA DE LA
+  MESA NO HAY PISO (te caés = perdiste, se empieza de nuevo), confites que ruedan por 9 carriles, charcos pegajosos, MANO QUE
+  BARRE de costado a ras de la mesa (aviso con franja de sombra; se salta), la mano que agarra (3 agarrones = te comen), marcha
+  según las piernas (1 a saltitos, 2 corre), misión = pasos 'goto'/'take'.
+- `mount.ts`: el chizito CAMINA CON SUS EXTREMIDADES (las articulaciones de la pelea: `creatureView` + `FighterView.limbs(qs)`;
+  piernas alternadas, brazos al revés, trepa con los brazos, revolea todo al caer) y agarra LA VELA con la MANO (punta libre de su
+  primer brazo, derecha en el mundo). Caída: cámara lenta ×0,35 desde arriba siguiéndolo y contra el piso SE PARTE (cada pieza
+  sale volando con su envión; `unshatter` las devuelve). Cámara BAJA detrás; en la historia, de frente.
+- HISTORIA PROVISORIA (`STORY`/`ENDING`; la luz no es el tema: la fiesta está iluminada): la vela de cumpleaños CUMPLE DESEOS; los
+  chizitos del bowl quieren pedir "que no nos coman" (X); tu chizito la trae y los TUESTA para que las manos vayan a ellos (Y).
 - Pruebas: `node scripts/adventure-test.mjs` (motor), capturas `node scripts/adventure-shots.mjs [dir]` (con `npx vite --port 5173`).
 - PARTÍCULAS QUE SE FUNDEN CON LA TABLA (2026-11-29, `fight/fx.ts`): cada cuadradito de humo/chispas se desvanece al acercarse a la
   tabla (altura de cada punto del sprite, sin textura de profundidad); lo que cae queda apoyado un poco arriba y se funde abajo.

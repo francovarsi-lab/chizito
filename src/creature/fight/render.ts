@@ -75,6 +75,8 @@ export interface FighterView {
   /** `dead`: noqueado (ojos cerrados, sin pupila ni brillo, boca floja). `sick` (0..1): olió el olor a pata (asco: ojos
    *  entrecerrados y torcidos, cejas arriba, boca fruncida que tiembla). */
   face?(open: number, brow: number, dead?: boolean, sick?: number, effort?: number): void;
+  /** Sólo las extremidades (giro de cada una en el marco del luchador), con el cuerpo donde ya esté: lo usa la AVENTURA. */
+  limbs?(qs: Q[]): void;
   dispose(): void;
 }
 
@@ -278,10 +280,13 @@ export function creatureView(construction: Construction, pivot: THREE.Group, mod
         .multiply(new THREE.Matrix4().makeTranslation(-O.x, -O.y, -O.z));
       W.decompose(pivot.position, pivot.quaternion, pivot.scale);
       pivot.updateMatrixWorld(true);
+      this.limbs!(p.qs);
+    },
+    limbs(qs) {
       model.limbs.forEach((_, k) => {
         const r = limbs[k];
         if (!r) return;
-        const q = p.qs[k];
+        const q = qs[k];
         tq.set(q[0], q[1], q[2], q[3]);
         // Giro (marco local del luchador) llevado al marco raíz de la criatura, alrededor del pivote.
         lr.makeRotationFromQuaternion(tq);

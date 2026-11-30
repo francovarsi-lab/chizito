@@ -16,7 +16,7 @@ try {
       { x: -0.5, z: -0.5, r: 0.12, top: 0.08, climb: true }, // piso 1 de la torta
       { x: -0.5, z: -0.5, r: 0.07, top: 0.15, climb: true }, // piso 2
     ],
-    lanes: [], steps: [{ kind: 'goto', id: 'lejos', x: 0.9, z: -0.9, r: 0.02 }], seed: 7,
+    lanes: [], puddles: [], steps: [{ kind: 'goto', id: 'lejos', x: 0.9, z: -0.9, r: 0.02 }], seed: 7,
   });
   const run = (mi, bot, max = 60 * 60, legs = 2, prep) => {
     const s = createAdventure(mi, legs);
@@ -49,9 +49,17 @@ try {
   const climb = run(base(), (s) => ({ turn: 0, move: s.y >= 0.15 ? 0 : 1 }), 60 * 8, 2, (s) => { noHand(s); s.x = -0.5; s.z = -0.5 + 0.2; });
   ok(climb.ev.filter((e) => e[1] === 'top').length >= 2 && Math.abs(climb.s.y - 0.15) < 1e-6, `trepa los dos pisos de la torta (y ${climb.s.y.toFixed(3)})`);
   ok(groundAt(base(), -0.5, -0.5, 0.2) === 0.15 && groundAt(base(), 2, 0, 0) === -Infinity, 'piso: la torta arriba, nada fuera de la mesa');
-  // Fuera de la mesa: se cae, pierde una vida y vuelve al último lugar seguro.
+  // Fuera de la mesa: se cae y se terminó (hay que empezar de nuevo).
   const fall = run(base(), () => ({ turn: 0, move: -1 }), 180, 2, noHand);
-  ok(fall.ev.some((e) => e[1] === 'fall') && fall.s.lives === 2 && fall.s.z <= 0.3, `se cae por el borde y vuelve (vidas ${fall.s.lives})`);
+  ok(fall.ev.some((e) => e[1] === 'fall') && fall.s.phase === 'lost', `se cae por el borde y pierde (${fall.s.phase})`);
+  // La mano que barre: avisa, pasa a ras de la mesa y revolea al que no salta.
+  const sw = run({ ...base(), plats: [] }, () => idle, 60 * 30, 2, (s) => { noHand(s); s.sweep.t = -1; });
+  ok(sw.ev.some((e) => e[1] === 'sweepWarn') && sw.ev.some((e) => e[1] === 'swept'), 'la mano que barre lo revolea si no salta');
+  const swj = run({ ...base(), plats: [] }, (s) => ({ ...idle, jump: s.sweep.phase === 'go' && Math.abs(s.sweep.x - s.x) < 0.12 }), 60 * 3, 2, (s) => { noHand(s); s.sweep.t = -1; });
+  ok(!swj.ev.some((e) => e[1] === 'swept'), 'saltándola, pasa por abajo');
+  // Charco de gaseosa: pegajoso.
+  const slow = (pud) => run({ ...base(), plats: [], puddles: pud }, () => ({ turn: 0, move: 1 }), 30, 2, noHand).s.z;
+  ok(Math.abs(slow([{ x: 0, z: 0, r: 0.5 }])) < Math.abs(slow([])) * 0.6, 'el charco te hace lento');
   // Un confite lo lleva puesto; saltando por arriba no.
   const lane = { ...base(), plats: [], lanes: [{ z: 0, x0: -1, x1: 1 }] };
   const hit = run(lane, () => idle, 60 * 12, 2, (s) => { noHand(s); s.nextConfite = 1; });
