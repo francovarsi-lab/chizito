@@ -11,7 +11,7 @@ import type { Game } from '../creature/fight/mount';
 import { fighterFromSnapshot, type FighterModel } from '../creature/fight/fighter';
 import { creatureView, type FighterView } from '../creature/fight/render';
 import { qAxis, type Q } from '../creature/fight/quat';
-import { resolveSnapshot } from '../creature/resolve';
+import { ownMeshes, resolveSnapshot } from '../creature/resolve';
 import { ALL_DEFINITIONS } from '../pieces/definitions';
 import { PieceRegistry } from '../pieces/PieceRegistry';
 import { BUILDER_FACE, DEFAULT_COMBAT_UP } from '../model/Construction';
@@ -83,8 +83,14 @@ const advTag = (o: THREE.Object3D | null): string => {
 };
 
 /** Todo lo visible sobre la mesa más alto que 4 mm es un cilindro (`Plat`) con su altura; la crema de la torta se trepa. */
-function scenePlats(scene: THREE.Scene, skip: THREE.Object3D): { plats: Plat[]; puddles: { x: number; z: number; r: number }[] } {
+function scenePlats(scene: THREE.Scene, skip: THREE.Object3D, objs: { o: THREE.Object3D; pos: THREE.Vector3; rot: THREE.Euler }[]): { plats: Plat[]; puddles: { x: number; z: number; r: number }[] } {
   const plats: Plat[] = [];
+  // Lo que se empuja o donde uno se esconde es UN objeto entero (el vaso con su franja, la cajita con su sorbete): un cilindro.
+  const whole = new Map<THREE.Object3D, Plat>();
+  const tagged = (o: THREE.Object3D | null): THREE.Object3D | null => {
+    for (; o; o = o.parent) if (o.userData.adv === 'push' || o.userData.adv === 'shelter') return o;
+    return null;
+  };
   const puddles: { x: number; z: number; r: number }[] = [];
   const box = new THREE.Box3();
   const t = ROOM.table;
@@ -100,6 +106,19 @@ function scenePlats(scene: THREE.Scene, skip: THREE.Object3D): { plats: Plat[]; 
     const x = (box.min.x + box.max.x) / 2;
     const z = (box.min.z + box.max.z) / 2;
     if (tag === 'puddle') return void puddles.push({ x, z, r: Math.min(hx, hz) });
+    const owner = tagged(mesh);
+    if (owner) {
+      if (whole.has(owner)) return;
+      const b = new THREE.Box3().setFromObject(owner);
+      const c = b.getCenter(new THREE.Vector3());
+      const r = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+      const push = owner.userData.adv === 'push';
+      const p: Plat = { x: c.x, z: c.z, r: r * 0.92, top: b.max.y, push, shelter: !push, home: { x: c.x, z: c.z }, obj: objs.length };
+      objs.push({ o: owner, pos: owner.position.clone(), rot: owner.rotation.clone() });
+      whole.set(owner, p);
+      plats.push(p);
+      return;
+    }
     if (box.min.y > 0.1 && tag !== 'climb') return;
     if (box.max.y < 0.004 || box.max.y > 0.6) return;
     if (Math.max(hx, hz) > 0.25) return;
@@ -135,7 +154,7 @@ export function adventureNeeds(g: Game, pieces: PieceRegistry): { why: string | 
   return { why: miss.length ? `Para la aventura tu chizito necesita ${miss.join(', ')}.` : null, model };
 }
 
-export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open(): void; close(): void; state(): AdvState | null; step(n: number, inp: AdvInput): void } {
+export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; step(n: number, inp: AdvInput): void } {
   const st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
@@ -149,7 +168,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   ui.id = 'adv';
   ui.innerHTML = `<div class="top"><div class="lives"><i></i><i></i><i></i><b title="la vela">🕯️</b></div><div class="goal"><b>MISIÓN</b><span></span></div><div class="clock">0:00<small></small></div></div>
 <div class="big"></div><div class="story"><span></span><small>ESPACIO PARA SEGUIR</small></div>
-<div class="keys">← → girar · ↑ caminar (contra la torta: trepar) · ↓ atrás · ESPACIO saltar · Esc salir</div>
+<div class="keys">← → girar · ↑ caminar (contra la torta: trepar; contra un vaso o una cajita: empujar) · ↓ atrás · ESPACIO saltar · E esconderse bajo un vaso dado vuelta · Esc salir</div>
 <div class="end"><div class="card"><h2></h2><p></p><button data-a="again">EMPEZAR DE NUEVO</button><button class="alt" data-a="exit">VOLVER A ARMAR</button></div></div>`;
   document.body.append(btn, ui);
   const $ = <T extends HTMLElement>(s: string): T => ui.querySelector(s) as T;
@@ -162,13 +181,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let model: FighterModel | null = null;
   let view: FighterView | null = null;
   let hand: HandView | null = null;
-  let sweeper: HandView | null = null;
   let shadow: THREE.Mesh | null = null;
-  let strip: THREE.Mesh | null = null;
   let myBlob: THREE.Mesh | null = null;
   let goalRing: THREE.Mesh | null = null;
   let candle: THREE.Object3D | null = null;
   let confMeshes: THREE.Mesh[] = [];
+  /** Objetos de la mesa que se mueven (empujados) o se caen; vuelven a su lugar al empezar de nuevo o al salir. */
+  let objs: { o: THREE.Object3D; pos: THREE.Vector3; rot: THREE.Euler; vy?: number }[] = [];
   let extraHands: HandView[] = [];
   let saved: { pos: THREE.Vector3; quat: THREE.Quaternion; focal: number; enabled: boolean; shadow: boolean; band: number; fightOnly: boolean } | null = null;
   let foot = 0;
@@ -179,7 +198,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let story: { lines: string[]; back?: boolean; then?: () => void } | null = null;
   let finale: { t: number } | null = null;
   /** Caída de la mesa: cámara lenta hasta el piso y, al golpear, las piezas se separan. */
-  let fall: { t: number; hit?: boolean; p: THREE.Vector3; v: THREE.Vector3; spin: THREE.Vector3; rot: THREE.Euler; broke: boolean; parts: { o: THREE.Object3D; parent: THREE.Object3D; m: THREE.Matrix4; v: THREE.Vector3; w: THREE.Vector3 }[] } | null = null;
+  let fall: { t: number; hit?: boolean; p: THREE.Vector3; v: THREE.Vector3; broke: boolean; parts: { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3 }[]; hidden: THREE.Object3D[] } | null = null;
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
   let camYaw = 0;
@@ -221,6 +240,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       turn: ((h('ArrowRight', 'KeyD') ? 1 : 0) - (h('ArrowLeft', 'KeyA') ? 1 : 0)) as -1 | 0 | 1,
       move: ((h('ArrowUp', 'KeyW') ? 1 : 0) - (h('ArrowDown', 'KeyS') ? 1 : 0)) as -1 | 0 | 1,
       jump: e('Space'),
+      act: e('KeyE'),
       mash: e('Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyS', 'KeyD', 'KeyW'),
     };
     edges.clear();
@@ -262,6 +282,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (l.role === 'leg') {
         const side = legI++ % 2 ? -1 : 1;
         if (climbing) return toward(d, F3, 0.35 * Math.sin(gaitPh + side * 1.6));
+        // Agachado para saltar o amortiguando la caída: las piernas se doblan hacia adelante.
+        if (s!.squat > 0 || s!.land > 0) return toward(d, F3, side * 0.15 + 0.55);
         if (s!.legs === 1) return toward(d, F3, s!.vy > 0 ? -0.5 : 0.35);
         if (s!.y > 0.001 && s!.vy !== 0) return toward(d, F3, side * 0.4);
         return toward(d, F3, side * 0.65 * walk * Math.sin(gaitPh));
@@ -279,10 +301,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     const a = game().audio;
     for (const e of s.events) {
       if (e.type === 'warn' && warned++ < 2) say('¡CUIDADO!<small>¡una mano! salí de su sombra</small>', 1.2);
-      if (e.type === 'sweepWarn') say('¡VIENE UNA MANO DE COSTADO!<small>saltala con ESPACIO</small>', 1.2);
-      if (e.type === 'swept') {
-        a.play('golpe-pesado', 0.9);
-        say('¡PAF!', 0.8);
+      if (e.type === 'hide') say('ESCONDIDO<small>la mano no te ve · E o moverte para salir</small>', 1.4);
+      if (e.type === 'pushed') a.play('drop', 0.2);
+      if (e.type === 'toppled') {
+        a.play('crack', 0.8);
+        say('¡AL PISO!', 0.9);
       }
       if (e.type === 'slam') a.play('crack', 0.6);
       if (e.type === 'grab') {
@@ -360,10 +383,14 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const startFall = (): void => {
     if (!s) return;
     game().audio.play('zumbido', 0.8);
-    fall = { t: 0, p: new THREE.Vector3(s.x, s.y, s.z), v: new THREE.Vector3(s.vx, Math.min(0, s.vy), s.vz), spin: new THREE.Vector3(2.2, 0.8, 1.4), rot: new THREE.Euler(), broke: false, parts: [] };
+    fall = { t: 0, p: new THREE.Vector3(s.x, s.y, s.z), v: new THREE.Vector3(s.vx, Math.min(0, s.vy), s.vz), broke: false, parts: [], hidden: [] };
     say('¡NOOO!', 1.5);
   };
-  /** Contra el piso: cada pieza se separa con su propio envión. */
+  /**
+   * Contra el piso SE ROMPE: cada pieza (no el chizito, que queda entero con su cara) se parte según su forma. Un palo (palito,
+   * escarbadientes, palito de la selva, el palito del chupetín) se QUIEBRA en 2 o 3 tramos del mismo palo; algo redondo (la bola
+   * del chupetín, la aceituna) estalla en cascos. Los pedazos son la MISMA malla cortada por triángulos (no piezas inventadas).
+   */
   const shatter = (): void => {
     if (!fall) return;
     const g = game();
@@ -372,23 +399,35 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     g.stage.renderer.localClippingEnabled = false;
     const scene = g.stage.scene;
     const root = g.construction.root;
+    const center = g.pivot.getWorldPosition(new THREE.Vector3());
     for (const node of g.construction.nodes.values()) {
-      if (node === root || !node.object.parent) continue;
-      const o = node.object;
-      fall.parts.push({ o, parent: o.parent!, m: o.matrix.clone(), v: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.35, (Math.random() - 0.5) * 0.6), w: new THREE.Vector3(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5) });
-      scene.attach(o);
+      if (node === root || node.data.type === 'ketchup' || !node.object.visible) continue;
+      for (const mesh of ownMeshes(node)) {
+        mesh.updateWorldMatrix(true, false);
+        for (const geo of breakGeometry(mesh.geometry)) {
+          const frag = new THREE.Mesh(geo, mesh.material);
+          mesh.matrixWorld.decompose(frag.position, frag.quaternion, frag.scale);
+          geo.computeBoundingBox();
+          const fc = geo.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+          const out = fc.clone().sub(center).setY(0).normalize();
+          fall.parts.push({ o: frag, v: out.multiplyScalar(0.12 + Math.random() * 0.2).add(new THREE.Vector3(0, 0.25 + Math.random() * 0.3, 0)), w: new THREE.Vector3(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6) });
+          scene.add(frag);
+        }
+      }
+      fall.hidden.push(node.object);
     }
+    for (const o of fall.hidden) o.visible = false;
     fall.broke = true;
     say('¡CRAC!', 1.2);
   };
-  /** Vuelve a juntar las piezas (empezar de nuevo o salir). */
+  /** Vuelve a dejar las piezas enteras (empezar de nuevo o salir). */
   const unshatter = (): void => {
     if (!fall) return;
-    for (const p of [...fall.parts].reverse()) {
-      p.parent.add(p.o);
-      p.m.decompose(p.o.position, p.o.quaternion, p.o.scale);
+    for (const p of fall.parts) {
+      p.o.removeFromParent();
+      (p.o as THREE.Mesh).geometry.dispose();
     }
-    fall.parts = [];
+    for (const o of fall.hidden) o.visible = true;
     game().stage.renderer.localClippingEnabled = true;
     fall = null;
   };
@@ -437,6 +476,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const restoreScene = (): void => {
     const g = game();
     unshatter();
+    for (const o of objs) {
+      o.o.position.copy(o.pos);
+      o.o.rotation.copy(o.rot);
+      o.vy = 0;
+    }
     const v = g.stage.scene.getObjectByName('vela');
     if (v) v.visible = true;
     candle?.removeFromParent();
@@ -478,15 +522,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       pitch = -0.12;
       roll = Math.sin(gaitPh) * 0.1;
     }
-    // ── Caída de la mesa (cámara lenta ×0,35) y contra el piso, se parte. ──
+    // ── Caída de la mesa: CÁMARA LENTA de verdad (×0,15: ~2,6 s hasta el piso) y contra el piso se rompe. ──
     if (fall) {
-      const k = dt * 0.35;
+      const k = dt * (fall.broke ? 0.4 : 0.15);
       fall.t += k;
       if (!fall.broke) {
         fall.v.y -= 9.8 * k;
         fall.p.addScaledVector(fall.v, k);
-        fall.rot.x += fall.spin.x * k;
-        fall.rot.z += fall.spin.z * k;
         if (fall.p.y + foot * 0.4 <= ROOM.floorY) {
           fall.p.y = ROOM.floorY - foot * 0.55;
           fall.hit = true;
@@ -504,10 +546,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
           p.o.rotateY(p.w.y * k);
           p.o.rotateZ(p.w.z * k);
         }
-        if (fall.t > 1.3 && !$('.end').classList.contains('on')) end('¡TE PARTISTE!', 'Te caíste de la mesa y te hiciste pedazos. Fuera de la mesa no hay piso: hay que empezar de nuevo.');
+        if (fall.t > 0.9 && !$('.end').classList.contains('on')) end('¡TE PARTISTE!', 'Te caíste de la mesa y te hiciste pedazos. Fuera de la mesa no hay piso: hay que empezar de nuevo.');
       }
       // El cuerpo (sin las piezas, si ya se partió) queda donde cayó: si no se lo posa, el juego lo devuelve al constructor.
-      g.pivot.quaternion.copy(standing(heading, fall.broke ? 1.4 : fall.rot.z, fall.broke ? 0.3 : fall.rot.x));
+      // Cae DE CARA a la cámara, apenas echado adelante y bamboleándose; en el piso queda boca arriba (se le ve la cara).
+      g.pivot.quaternion.copy(fall.broke ? standing(heading, 0.15, -1.45) : standing(heading, Math.sin(fall.t * 9) * 0.25, 0.3 + Math.sin(fall.t * 6) * 0.15));
       g.pivot.position.set(fall.p.x, fall.p.y + foot, fall.p.z);
       g.pivot.updateMatrixWorld(true);
       if (!fall.broke) view.limbs!(limbPose(dt));
@@ -515,11 +558,24 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (fall.hit && !fall.broke) shatter();
     } else {
       g.pivot.quaternion.copy(standing(heading, roll, pitch));
-      g.pivot.position.set(s.x, s.y + foot + (s.legs >= 2 ? Math.abs(Math.sin(gaitPh)) * 0.003 * Math.min(1, sp / 0.1) : 0), s.z);
+      const crouch = s.squat > 0 ? 1 : s.land / ADV.landFrames;
+      g.pivot.position.set(s.x, s.y + foot - crouch * 0.006 + (s.legs >= 2 ? Math.abs(Math.sin(gaitPh)) * 0.003 * Math.min(1, sp / 0.1) : 0), s.z);
       g.pivot.updateMatrixWorld(true);
       view.limbs!(limbPose(dt));
     }
     holdCandle();
+    // Lo empujado se mueve con su cilindro; lo que salió de la mesa se cae al piso y queda volcado.
+    for (const p of mi.plats) {
+      if (p.obj === undefined || !p.home) continue;
+      const o = objs[p.obj];
+      o.o.position.x = o.pos.x + (p.x - p.home.x);
+      o.o.position.z = o.pos.z + (p.z - p.home.z);
+      if (p.gone && o.o.position.y > ROOM.floorY) {
+        o.vy = (o.vy ?? 0) - 9.8 * dt;
+        o.o.position.y = Math.max(ROOM.floorY, o.o.position.y + o.vy * dt);
+        o.o.rotation.x = Math.min(Math.PI / 2, o.o.rotation.x + dt * 5);
+      }
+    }
     // ── La mano y su sombra con forma de mano. ──
     const H = s.hand;
     const sec = H.t / 60;
@@ -531,14 +587,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     (shadow!.material as THREE.MeshBasicMaterial).opacity = shown ? 0.1 + 0.55 * k : 0;
     shadow!.scale.setScalar(H.phase === 'warn' ? 0.11 - 0.04 * k : 0.07 + (H.h / ADV.hand.top) * 0.04);
     shadow!.position.set(H.x, H.base + 0.0015, H.z + 0.01);
-    // ── La mano que barre: franja de sombra y la mano de canto pasando a ras de la mesa. ──
-    const W = s.sweep;
-    strip!.visible = W.phase === 'warn' || W.phase === 'go';
-    strip!.position.set((mi.bounds.x0 + mi.bounds.x1) / 2, 0.0014, W.z);
-    (strip!.material as THREE.MeshBasicMaterial).opacity = W.phase === 'warn' ? 0.12 + 0.3 * Math.min(1, W.t / (ADV.sweep.warn * 60)) : 0.35;
-    sweeper!.root.visible = W.phase === 'go';
-    sweeper!.root.position.set(W.x, 0.012, W.z);
-    sweeper!.root.rotation.set(0, W.dir > 0 ? Math.PI / 2 : -Math.PI / 2, W.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
     myBlob!.position.set(s.x, Math.max(0, s.y - 0.001) + 0.0012, s.z);
     myBlob!.visible = s.climb < 0 && !fall;
     (myBlob!.material as THREE.MeshBasicMaterial).opacity = 0.4;
@@ -569,9 +617,16 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     let tp: THREE.Vector3;
     let tl: THREE.Vector3;
     if (fall) {
-      const at = fall.broke ? new THREE.Vector3(fall.p.x, ROOM.floorY, fall.p.z) : fall.p.clone().add(new THREE.Vector3(0, foot, 0));
-      tp = at.clone().add(new THREE.Vector3(0.06, fall.broke ? 0.26 : 0.2, 0.1));
-      tl = at;
+      // Cayendo: la cámara va ADELANTE y un poco abajo de la cara, mirándola (no la espalda); en el piso, desde arriba.
+      const ff = new THREE.Vector3(Math.sin(heading), 0, -Math.cos(heading));
+      const face = fall.p.clone().add(new THREE.Vector3(0, foot + tall * 0.6, 0));
+      if (fall.broke) {
+        tl = new THREE.Vector3(fall.p.x, ROOM.floorY, fall.p.z);
+        tp = tl.clone().add(new THREE.Vector3(0, 0.3, 0)).addScaledVector(ff, 0.1);
+      } else {
+        tl = face;
+        tp = face.clone().addScaledVector(ff, 0.16).add(new THREE.Vector3(0, -0.03, 0));
+      }
     } else if (front) {
       tp = new THREE.Vector3(s.x, s.y + tall * 0.6, s.z).addScaledVector(f, 0.15).add(new THREE.Vector3(0, 0.012, 0));
       tl = new THREE.Vector3(s.x, s.y + tall * 0.55, s.z);
@@ -682,7 +737,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       foot = -bb.min.y;
       tall = bb.max.y - bb.min.y;
       const scene = g.stage.scene;
-      const { plats, puddles } = scenePlats(scene, g.pivot);
+      objs = [];
+      const { plats, puddles } = scenePlats(scene, g.pivot, objs);
       const cakeObj = scene.getObjectByName('torta')!;
       const cb = new THREE.Box3().setFromObject(cakeObj);
       const cc = cb.getCenter(new THREE.Vector3());
@@ -707,14 +763,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         seed: 7,
       };
       hand = buildHand();
-      sweeper = buildHand();
-      scene.add(hand.root, sweeper.root);
+      scene.add(hand.root);
       shadow = buildHandShadow();
       myBlob = buildHandShadow();
       (myBlob.material as THREE.MeshBasicMaterial).alphaMap = blobTex();
       myBlob.scale.setScalar(0.016);
-      strip = new THREE.Mesh(new THREE.PlaneGeometry(t.halfW * 2, 0.07), new THREE.MeshBasicMaterial({ color: '#1b1030', alphaMap: blobTex(), transparent: true, depthWrite: false, opacity: 0 }));
-      strip.rotation.x = -Math.PI / 2;
       goalRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.08, 64), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.85, depthWrite: false }));
       goalRing.rotation.x = -Math.PI / 2;
       confMeshes = Array.from({ length: 12 }, () => {
@@ -725,7 +778,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         scene.add(m);
         return m;
       });
-      scene.add(shadow, myBlob, goalRing, strip);
+      scene.add(shadow, myBlob, goalRing);
       cam.setFocalLength(20);
       g.stage.dof.focusBand = 4;
       open = true;
@@ -748,14 +801,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       view?.dispose();
       view = null;
       hand?.dispose();
-      sweeper?.dispose();
-      for (const m of [shadow, myBlob, goalRing, strip, ...confMeshes]) {
+      for (const m of [shadow, myBlob, goalRing, ...confMeshes]) {
         if (!m) continue;
         m.removeFromParent();
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
       }
-      hand = sweeper = shadow = myBlob = goalRing = strip = null;
+      hand = shadow = myBlob = goalRing = null;
       confMeshes = [];
       if (saved) {
         const cam = g.stage.camera;
@@ -781,6 +833,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       big.classList.remove('on');
     },
     state: () => s,
+    mission: () => mi,
     /** Para pruebas: avanza `n` pasos con una entrada fija (sin dibujar); también pasa la historia. */
     step(n: number, inp: AdvInput): void {
       while (story) advanceStory();
@@ -829,4 +882,54 @@ function blobTex(): THREE.Texture {
   x.fillStyle = gr;
   x.fillRect(0, 0, 64, 64);
   return (blob = new THREE.CanvasTexture(c));
+}
+
+/**
+ * Rompe una malla en pedazos de SU PROPIA geometría (por triángulos, según dónde cae el centro de cada uno). Si es alargada
+ * (un palo: el lado largo más de 2,5 veces el que le sigue) se quiebra en 2 o 3 tramos a lo largo; si no (una bola), en cascos
+ * por octantes alrededor de su centro. Exportada para la prueba.
+ */
+export function breakGeometry(src: THREE.BufferGeometry, seed = Math.random()): THREE.BufferGeometry[] {
+  const g = src.index ? src.toNonIndexed() : src.clone();
+  g.computeBoundingBox();
+  const bb = g.boundingBox!;
+  const size = bb.getSize(new THREE.Vector3()).toArray();
+  const mid = bb.getCenter(new THREE.Vector3()).toArray();
+  const order = [0, 1, 2].sort((a, b) => size[b] - size[a]);
+  const rod = size[order[0]] > 2.5 * size[order[1]];
+  const ax = order[0];
+  // Dónde se quiebra el palo: 1 o 2 cortes, nunca en las puntas.
+  const cuts = rod ? (seed < 0.5 ? [0.35 + seed * 0.3] : [0.28 + seed * 0.1, 0.6 + seed * 0.1]) : [];
+  const pos = g.getAttribute('position');
+  const tris = pos.count / 3;
+  const bucketOf = (t: number): number => {
+    const c = [0, 0, 0];
+    for (let v = 0; v < 3; v++) for (let k = 0; k < 3; k++) c[k] += pos.getComponent(t * 3 + v, k) / 3;
+    if (rod) {
+      const u = (c[ax] - bb.min.getComponent(ax)) / (size[ax] || 1);
+      return cuts.filter((x) => u > x).length;
+    }
+    return (c[0] > mid[0] ? 1 : 0) + (c[1] > mid[1] ? 2 : 0) + (c[2] > mid[2] ? 4 : 0);
+  };
+  const lists = new Map<number, number[]>();
+  for (let t = 0; t < tris; t++) {
+    const b = bucketOf(t);
+    if (!lists.has(b)) lists.set(b, []);
+    lists.get(b)!.push(t);
+  }
+  const out: THREE.BufferGeometry[] = [];
+  for (const list of lists.values()) {
+    const ng = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(g.attributes)) {
+      const a = attr as THREE.BufferAttribute;
+      const arr = new Float32Array(list.length * 3 * a.itemSize);
+      list.forEach((t, i) => {
+        for (let v = 0; v < 3; v++) for (let k = 0; k < a.itemSize; k++) arr[(i * 3 + v) * a.itemSize + k] = a.getComponent(t * 3 + v, k);
+      });
+      ng.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+    out.push(ng);
+  }
+  g.dispose();
+  return out;
 }

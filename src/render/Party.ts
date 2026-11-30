@@ -216,16 +216,61 @@ export function buildParty(): Party {
     stripe.position.y = 0.045;
     g.add(body, stripe);
     g.position.set(x, y, z);
-    if (upside) g.userData.adv = 'shelter';
+    g.userData.adv = upside ? 'shelter' : y > 0 ? '' : 'push';
     group.add(g);
   };
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const box = (w: number, h: number, d: number, color: string, x: number, z: number): void => {
-    const m = new THREE.Mesh(boxGeo, new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, sheen: 0.2 }));
-    m.scale.set(w, h, d);
-    m.position.set(x, h / 2, z);
-    m.rotation.y = rnd() * Math.PI;
-    group.add(m);
+  // Servilletas de cumpleaños: pila de cuadrados finitos, cada uno un poco girado, con borde de color y confeti impreso.
+  const napC = document.createElement('canvas');
+  napC.width = napC.height = 128;
+  const nx = napC.getContext('2d')!;
+  nx.fillStyle = '#ffffff';
+  nx.fillRect(0, 0, 128, 128);
+  nx.strokeStyle = '#ff4d8d';
+  nx.lineWidth = 10;
+  nx.strokeRect(9, 9, 110, 110);
+  for (let i = 0; i < 40; i++) {
+    nx.fillStyle = ['#ffd23f', '#3ec1f3', '#7ae582', '#ff8a3d', '#b388ff'][i % 5];
+    nx.beginPath();
+    nx.arc(20 + rnd() * 88, 20 + rnd() * 88, 2 + rnd() * 3, 0, Math.PI * 2);
+    nx.fill();
+  }
+  const napTex = new THREE.CanvasTexture(napC);
+  napTex.colorSpace = THREE.SRGBColorSpace;
+  const napTop = new THREE.MeshStandardMaterial({ map: napTex, roughness: 0.95 });
+  const napSide = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.95 });
+  const napGeo = new THREE.BoxGeometry(0.068, 0.0022, 0.068);
+  const napkins = (x: number, z: number): void => {
+    const g = new THREE.Group();
+    const n = 5 + Math.floor(rnd() * 6);
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(napGeo, [napSide, napSide, napTop, napSide, napSide, napSide]);
+      m.position.set((rnd() - 0.5) * 0.004, 0.0011 + i * 0.0022, (rnd() - 0.5) * 0.004);
+      m.rotation.y = (rnd() - 0.5) * 0.18;
+      g.add(m);
+    }
+    g.position.set(x, 0, z);
+    g.rotation.y = rnd() * Math.PI;
+    group.add(g);
+  };
+  // Cajita de jugo con su sorbete doblado (si no, eran prismas de colores que no se entendían).
+  const strawMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+  const juice = (x: number, z: number, color: string): void => {
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(boxGeo, new THREE.MeshPhysicalMaterial({ color, roughness: 0.5, clearcoat: 0.3 }));
+    b.scale.set(0.04, 0.1, 0.06);
+    b.position.y = 0.05;
+    const label = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: '#fff6d8', roughness: 0.6 }));
+    label.scale.set(0.0405, 0.04, 0.045);
+    label.position.y = 0.055;
+    const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.045, 10), strawMat);
+    straw.position.set(0.008, 0.12, 0.012);
+    straw.rotation.z = -0.25;
+    g.add(b, label, straw);
+    g.userData.adv = 'push';
+    g.position.set(x, 0, z);
+    g.rotation.y = rnd() * Math.PI;
+    group.add(g);
   };
   const plateGeo = new THREE.CylinderGeometry(0.09, 0.075, 0.008, 40);
   const plateMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.5 });
@@ -245,8 +290,8 @@ export function buildParty(): Party {
     n++;
     if (kind === 'cup') cup(x, z, false);
     else if (kind === 'down') cup(x, z, true);
-    else if (kind === 'napkins') box(0.07, 0.012 + rnd() * 0.012, 0.07, rnd() < 0.5 ? '#ffffff' : '#ff9fc0', x, z);
-    else if (kind === 'juice') box(0.04, 0.1, 0.06, ['#ff7a1a', '#3ec1f3', '#7ae582'][Math.floor(rnd() * 3)], x, z);
+    else if (kind === 'napkins') napkins(x, z);
+    else if (kind === 'juice') juice(x, z, ['#ff7a1a', '#3ec1f3', '#7ae582'][Math.floor(rnd() * 3)]);
     else if (kind === 'plate') {
       const m = new THREE.Mesh(plateGeo, plateMat);
       m.position.set(x, 0.004, z);

@@ -740,24 +740,29 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - El NOMBRE se pide sólo al TERMINAR una corrida o un desafío ("¿TE ANOTÁS?", con el último ya escrito; "NO, GRACIAS" = no se
   manda). No hay botón de apodo.
 
-## Aventura "¡QUE NO TE COMAN!" (A2, 2026-11-30) — plan en `docs/PLAN_RANKING_Y_AVENTURA.md`
+## Aventura "¡QUE NO TE COMAN!" (A2, 2026-11-30) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`
 - Botón AVENTURA (rojo y grande, arriba de PELEAR). Para entrar el chizito necesita CARA (ketchup), BRAZOS y PIERNAS
   (`adventureNeeds`: si falta algo, el cartelito dice qué). Mientras se juega se esconden `#info`, las ayudas y los botones.
 - MESA GIGANTE PARA TODO (`ROOM.table` 6 × 4,7 m: x ±3, z −4,4…+0,3; paredes a ±3,8 y −4,43): el constructor sigue adelante al
   centro. TORTA DE TRES PISOS (21 cm) al fondo a la derecha (2,1; −3,7), con LA VELA del medio ('vela'). 85 cosas de fiesta
-  repartidas con semilla fija (`Party.ts`): vasos (dados vuelta = 'shelter'), torres de vasos, servilletas, platos, cajitas de
-  jugo y CHARCOS de gaseosa ('puddle'). `userData.adv`: 'climb' (la crema se trepa), 'skip', 'shelter', 'puddle'.
-- `engine.ts` (puro): controles de tanque, cosas = cilindros con altura (`Plat`), la crema se trepa manteniendo ↑, FUERA DE LA
-  MESA NO HAY PISO (te caés = perdiste, se empieza de nuevo), confites que ruedan por 9 carriles, charcos pegajosos, MANO QUE
-  BARRE de costado a ras de la mesa (aviso con franja de sombra; se salta), la mano que agarra (3 agarrones = te comen), marcha
-  según las piernas (1 a saltitos, 2 corre), misión = pasos 'goto'/'take'.
-- `mount.ts`: el chizito CAMINA CON SUS EXTREMIDADES (las articulaciones de la pelea: `creatureView` + `FighterView.limbs(qs)`;
-  piernas alternadas, brazos al revés, trepa con los brazos, revolea todo al caer) y agarra LA VELA con la MANO (punta libre de su
-  primer brazo, derecha en el mundo). Caída: cámara lenta ×0,35 desde arriba siguiéndolo y contra el piso SE PARTE (cada pieza
-  sale volando con su envión; `unshatter` las devuelve). Cámara BAJA detrás; en la historia, de frente.
-- HISTORIA PROVISORIA (`STORY`/`ENDING`; la luz no es el tema: la fiesta está iluminada): la vela de cumpleaños CUMPLE DESEOS; los
-  chizitos del bowl quieren pedir "que no nos coman" (X); tu chizito la trae y los TUESTA para que las manos vayan a ellos (Y).
-- Pruebas: `node scripts/adventure-test.mjs` (motor), capturas `node scripts/adventure-shots.mjs [dir]` (con `npx vite --port 5173`).
+  con semilla fija (`Party.ts`): vasos parados ('push': se empujan), vasos dados vuelta y torres ('shelter': esconderse con E),
+  pilas de servilletas impresas, platos, cajitas de jugo con sorbete ('push') y CHARCOS de cola ('puddle', pegajosos). La
+  gaseosa del fondo (`makeBottle`) es una COLA genérica (líquido oscuro, etiqueta roja con onda blanca, sin marca).
+  `userData.adv`: 'climb' (la crema se trepa), 'skip', 'shelter', 'push', 'puddle'.
+- `engine.ts` (puro): tanque, cosas = cilindros con altura (`Plat`; lo de ≤ 1 cm se pisa), la crema se trepa manteniendo ↑,
+  SALTO con lógica (se agacha `squat` cuadros, despega con la velocidad que traía + envión de las piernas, en el aire casi no se
+  corrige `airControl`, al caer amortigua `land` y frena), EMPUJAR (caminando contra lo 'push': se corre más lento; fuera de la
+  mesa se cae y queda `gone`; vuelve a su lugar al empezar de nuevo), ESCONDERSE (E junto a un 'shelter': la mano no apunta ni
+  agarra; E o moverse para salir), FUERA DE LA MESA NO HAY PISO (perdés), confites, charcos, la mano que agarra (3 agarrones =
+  te comen). La MANO QUE BARRE se SACÓ (pedido de Franco). Misión = pasos 'goto'/'take'.
+- `mount.ts`: camina con sus extremidades (`creatureView` + `FighterView.limbs(qs)`: piernas alternadas, brazos al revés, se
+  agacha al saltar, trepa con los brazos) y agarra LA VELA con la mano. CAÍDA: cámara lenta ×0,15, la cámara ADELANTE mirándole
+  la CARA (no la espalda); en el piso queda boca arriba y las piezas SE ROMPEN según su forma (`breakGeometry`: los palos se
+  quiebran en 2–3 tramos de su propia malla; lo redondo, como la bola del chupetín, estalla en cascos; el ketchup y el chizito
+  quedan enteros). Cámara BAJA detrás; en la historia, de frente.
+- HISTORIA PROVISORIA (`STORY`/`ENDING`; la luz no es el tema): la vela de cumpleaños CUMPLE DESEOS; los chizitos del bowl
+  quieren pedir "que no nos coman" (X); tu chizito la trae y los TUESTA para que las manos vayan a ellos (Y).
+- Pruebas: `node scripts/adventure-test.mjs` (motor, 18 OK), capturas `node scripts/adventure-shots.mjs [dir]`.
 - PARTÍCULAS QUE SE FUNDEN CON LA TABLA (2026-11-29, `fight/fx.ts`): cada cuadradito de humo/chispas se desvanece al acercarse a la
   tabla (altura de cada punto del sprite, sin textura de profundidad); lo que cae queda apoyado un poco arriba y se funde abajo.
 - ESCARBADIENTES CONTRA LA QUINOA: se hunde igual pero no se traba y desgrana (sangrado). Ver BALANCE.md.

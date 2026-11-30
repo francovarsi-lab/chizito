@@ -423,17 +423,21 @@ function makeBottle(x: number, z: number): THREE.Group {
   const pts = prof.map(([r, y]) => new THREE.Vector2(r, y));
   const body = new THREE.Mesh(
     new THREE.LatheGeometry(pts, 48),
-    new THREE.MeshPhysicalMaterial({ color: '#f6e3a6', roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, ior: 1.5, specularIntensity: 1 }), // limonada
+    new THREE.MeshPhysicalMaterial({ color: '#2a1006', roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.04, ior: 1.5, specularIntensity: 1 }), // cola (genérica, sin marca)
   );
   g.add(body);
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 64;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#f5f2ea';
+  // Etiqueta roja con una onda blanca (sin letras ni logo).
+  ctx.fillStyle = '#d8141e';
   ctx.fillRect(0, 0, 256, 64);
-  ctx.fillStyle = '#f7b6c6';
-  ctx.fillRect(0, 22, 256, 20);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  for (let x = 0; x <= 256; x += 4) ctx.lineTo(x, 34 + Math.sin((x / 256) * Math.PI * 4) * 9);
+  ctx.stroke();
   const labelTex = new THREE.CanvasTexture(c);
   labelTex.colorSpace = THREE.SRGBColorSpace;
   const label = new THREE.Mesh(
@@ -442,7 +446,7 @@ function makeBottle(x: number, z: number): THREE.Group {
   );
   label.position.y = 0.13;
   g.add(label);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 24), new THREE.MeshPhysicalMaterial({ color: '#bfe6d6', roughness: 0.4 }));
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.018, 24), new THREE.MeshPhysicalMaterial({ color: '#d8141e', roughness: 0.35 }));
   cap.position.y = 0.32;
   g.add(cap);
   g.position.set(x, 0, z);

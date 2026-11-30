@@ -55,10 +55,18 @@ await page.evaluate(() => { window.__adv.state().hand.t = -99999; window.__adv.s
 await walk(['ArrowUp'], 30);
 await shot('7-con-la-vela', 1);
 console.log(await page.evaluate(() => ({ step: window.__adv.state().step, carrying: window.__adv.state().carrying })));
-// La mano que barre.
-await page.evaluate(() => { const s = window.__adv.state(); s.sweep.t = -1; s.sweep.phase = 'wait'; });
-await walk([], 90);
-await shot('8-mano-que-barre', 1);
+// Empujar un vaso: se para detrás del vaso empujable más cercano al centro y camina contra él.
+const cup = await page.evaluate(() => { const m = window.__adv.mission(); const p = m.plats.filter((q) => q.push).sort((a, b) => Math.hypot(a.x + 1, a.z + 1) - Math.hypot(b.x + 1, b.z + 1))[0]; return { x: p.x, z: p.z, r: p.r }; });
+await set({ x: cup.x, z: cup.z + cup.r + 0.03, y: 0, vy: 0, heading: 0 });
+await walk(['ArrowUp'], 50);
+await shot('8-empujando-un-vaso', 1);
+// Esconderse debajo de un vaso dado vuelta.
+const sh = await page.evaluate(() => { const m = window.__adv.mission(); const p = m.plats.filter((q) => q.shelter && q.top < 0.1)[0]; return { x: p.x, z: p.z, r: p.r }; });
+await set({ x: sh.x, z: sh.z + sh.r + 0.02, y: 0, vy: 0, heading: 0 });
+await walk([], 10);
+await key('KeyE');
+await shot('8b-escondido', 30);
+await key('KeyE');
 // Se cae de la mesa: cámara lenta y se parte contra el piso.
 await page.evaluate(() => document.querySelector('#adv [data-a=again]').click());
 await skip();

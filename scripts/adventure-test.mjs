@@ -43,8 +43,10 @@ try {
   const cup = run(base(), () => ({ turn: 0, move: 1 }), 120, 2, noHand);
   ok(cup.s.z > -0.3 + 0.05 && cup.s.y === 0, `el vaso alto no se atraviesa ni se sube (z ${cup.s.z.toFixed(3)})`);
   // Las servilletas (1,6 cm) se suben de un salto.
-  const nap = run(base(), (s, i) => ({ turn: 0, move: i < 30 ? 1 : 0, jump: i === 20 }), 70, 2, (s) => { noHand(s); s.x = 0.4; s.z = 0.12; });
-  ok(Math.abs(nap.s.y - 0.016) < 1e-6, `salta arriba de las servilletas (y ${nap.s.y.toFixed(3)})`);
+  // Las servilletas (1,6 cm) se suben de un salto con carrera (saltando desde el lugar justo).
+  const naps = [];
+  for (let at = 4; at <= 20; at++) naps.push(run(base(), (s, i) => ({ turn: 0, move: s.y > 0.01 && s.vy === 0 ? 0 : 1, jump: i === at }), 70, 2, (s) => { noHand(s); s.x = 0.4; s.z = 0.12; }).s.y);
+  ok(naps.some((y) => Math.abs(y - 0.016) < 1e-6), `saltando con carrera sube a las servilletas (${naps.map((y) => y.toFixed(3)).join(' ')})`);
   // La torta se trepa (dos pisos) manteniendo ↑ contra la crema.
   const climb = run(base(), (s) => ({ turn: 0, move: s.y >= 0.15 ? 0 : 1 }), 60 * 8, 2, (s) => { noHand(s); s.x = -0.5; s.z = -0.5 + 0.2; });
   ok(climb.ev.filter((e) => e[1] === 'top').length >= 2 && Math.abs(climb.s.y - 0.15) < 1e-6, `trepa los dos pisos de la torta (y ${climb.s.y.toFixed(3)})`);
@@ -52,11 +54,23 @@ try {
   // Fuera de la mesa: se cae y se terminó (hay que empezar de nuevo).
   const fall = run(base(), () => ({ turn: 0, move: -1 }), 180, 2, noHand);
   ok(fall.ev.some((e) => e[1] === 'fall') && fall.s.phase === 'lost', `se cae por el borde y pierde (${fall.s.phase})`);
-  // La mano que barre: avisa, pasa a ras de la mesa y revolea al que no salta.
-  const sw = run({ ...base(), plats: [] }, () => idle, 60 * 30, 2, (s) => { noHand(s); s.sweep.t = -1; });
-  ok(sw.ev.some((e) => e[1] === 'sweepWarn') && sw.ev.some((e) => e[1] === 'swept'), 'la mano que barre lo revolea si no salta');
-  const swj = run({ ...base(), plats: [] }, (s) => ({ ...idle, jump: s.sweep.phase === 'go' && Math.abs(s.sweep.x - s.x) < 0.12 }), 60 * 3, 2, (s) => { noHand(s); s.sweep.t = -1; });
-  ok(!swj.ev.some((e) => e[1] === 'swept'), 'saltándola, pasa por abajo');
+  // Empujar: un vaso parado se corre caminando contra él; tirado de la mesa, se cae.
+  const cupMi = () => ({ ...base(), plats: [{ x: 0, z: -0.1, r: 0.035, top: 0.09, push: true, home: { x: 0, z: -0.1 } }] });
+  const pm = cupMi();
+  run(pm, () => ({ turn: 0, move: 1 }), 120, 2, noHand);
+  ok(pm.plats[0].z < -0.15, `empuja el vaso (z ${pm.plats[0].z.toFixed(3)})`);
+  const pe = { ...cupMi(), bounds: { x0: -1, x1: 1, z0: -0.2, z1: 0.3 } };
+  const pr = run(pe, (s) => ({ turn: 0, move: pe.plats[0].gone ? 0 : 1 }), 240, 2, noHand);
+  ok(pe.plats[0].gone && pr.ev.some((e) => e[1] === 'toppled'), 'lo tira de la mesa');
+  ok(createAdventure(pe, 2) && pe.plats[0].z === -0.1 && !pe.plats[0].gone, 'al empezar de nuevo, el vaso vuelve a su lugar');
+  // Esconderse debajo de un vaso dado vuelta: la mano no lo agarra.
+  const sh = { ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true }] };
+  const hid = run(sh, (s, i) => ({ turn: 0, move: 0, act: i === 2 }), 60 * 20, 2);
+  ok(hid.s.hidden === 0 && hid.s.grabs === 0 && hid.s.phase === 'play', `escondido no lo agarran (${hid.s.grabs} agarrones)`);
+  // Salto con lógica: primero se agacha, despega después.
+  const jp = run({ ...base(), plats: [] }, (s, i) => ({ turn: 0, move: 0, jump: i === 0 }), 30, 2, noHand);
+  const j0 = jp.ev.find((e) => e[1] === 'jump');
+  ok(j0 && j0[0] >= ADV.squat[2], `se agacha ${ADV.squat[2]} cuadros antes de despegar (salta en el ${j0?.[0]})`);
   // Charco de gaseosa: pegajoso.
   const slow = (pud) => run({ ...base(), plats: [], puddles: pud }, () => ({ turn: 0, move: 1 }), 30, 2, noHand).s.z;
   ok(Math.abs(slow([{ x: 0, z: 0, r: 0.5 }])) < Math.abs(slow([])) * 0.6, 'el charco te hace lento');

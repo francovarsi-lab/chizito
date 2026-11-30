@@ -4,7 +4,10 @@
  * - Las cosas de la fiesta son CILINDROS con altura (`Plat`): se suben de un salto si son bajas, la torta se TREPA por la crema.
  * - Fuera de la mesa no hay piso: te caés y se terminó (la caída y el golpe contra el piso los dibuja `mount.ts`).
  * - Charcos de gaseosa: pegajosos (andás lento).
- * - Otra mano BARRE la mesa de costado (aviso: su sombra en franja): hay que saltarla o te revolea.
+ * - INTERACTUAR: los vasos parados y las cajitas de jugo se EMPUJAN (caminando contra ellos; si se los tira de la mesa, se
+ *   caen) y debajo de un vaso dado vuelta uno se ESCONDE (E): la mano no lo ve.
+ * - SALTO con lógica: se agacha antes de despegar (más con piernas lentas), el envión sale de las piernas y en el aire se
+ *   conserva la inercia (casi no se puede corregir); al caer, amortigua.
  * - Una MANO de nene baja a agarrarte (sombra de aviso → baja → se cierra → sube); agarrado, te escapás apretando rápido.
  * - CONFITES ruedan por la mesa: te llevan puesto (se saltan o se esquivan).
  * - Cómo se mueve depende de las PIERNAS: sin piernas se arrastra, con una salta en saltitos, con dos camina inclinado adelante.
@@ -16,12 +19,28 @@ export interface AdvInput {
   move: -1 | 0 | 1;
   /** Salto (flanco). Colgado de la torta: se suelta. */
   jump?: boolean;
+  /** Interactuar (flanco, E): meterse debajo de un vaso dado vuelta o salir. */
+  act?: boolean;
   /** Un toque para escaparse de la mano (flanco). */
   mash?: boolean;
 }
 
 /** Cilindro de la mesa: plato, vaso, piso de la torta… `top` = altura de arriba; `climb` = se trepa (la crema de la torta). */
-export interface Plat { x: number; z: number; r: number; top: number; climb?: boolean }
+export interface Plat {
+  x: number;
+  z: number;
+  r: number;
+  top: number;
+  climb?: boolean;
+  /** Se empuja caminando contra eso (vasos parados, cajitas). `home` = donde arranca; `gone` = se cayó de la mesa. */
+  push?: boolean;
+  home?: { x: number; z: number };
+  gone?: boolean;
+  /** Vaso dado vuelta: se puede esconder debajo (E). */
+  shelter?: boolean;
+  /** Id del objeto de la escena (para moverlo en el dibujo). */
+  obj?: number;
+}
 
 export type Step =
   | { kind: 'goto'; id: string; x: number; z: number; r: number }
@@ -58,8 +77,6 @@ export interface Hand {
 export interface Confite { id: number; x: number; z: number; vx: number; r: number; spin: number; color: number }
 
 /** La mano que barre: avisa con una franja de sombra a lo largo de x en `z`, después pasa de un borde al otro a ras de la mesa. */
-export interface Sweep { phase: 'wait' | 'warn' | 'go'; t: number; z: number; x: number; dir: 1 | -1 }
-
 export interface AdvState {
   frame: number;
   phase: 'play' | 'grabbed' | 'won' | 'lost';
@@ -83,7 +100,11 @@ export interface AdvState {
   mash: number;
   mashLeft: number;
   hand: Hand;
-  sweep: Sweep;
+  /** Escondido debajo de este vaso (índice de `plats`) o −1. */
+  hidden: number;
+  /** Agachado antes de saltar (cuadros que faltan) y amortiguando la caída (cuadros). */
+  squat: number;
+  land: number;
   confites: Confite[];
   nextConfite: number;
   /** Paso de la misión en curso; `carrying` = ya agarró lo del paso 'take'. */
@@ -97,7 +118,8 @@ export interface AdvState {
 }
 
 export type AdvEvent =
-  | { type: 'warn' | 'slam' | 'miss' | 'grab' | 'escape' | 'eaten' | 'won' | 'jump' | 'land' | 'hop' | 'fall' | 'climb' | 'top' | 'sweepWarn' | 'swept' }
+  | { type: 'warn' | 'slam' | 'miss' | 'grab' | 'escape' | 'eaten' | 'won' | 'jump' | 'land' | 'hop' | 'fall' | 'climb' | 'top' | 'hide' | 'unhide' }
+  | { type: 'pushed' | 'toppled'; i: number }
   | { type: 'bump'; x: number; z: number }
   | { type: 'step'; i: number; id: string };
 
@@ -123,7 +145,12 @@ export const ADV = {
   safeAfter: 1.4,
   confite: { every: [2.2, 4.2], speed: [0.22, 0.38], r: 0.009, knock: 0.45, stun: 30 },
   sticky: 0.4,
-  sweep: { first: 20, every: [7, 12], warn: 1.1, speed: 1.6, halfZ: 0.035, halfX: 0.03, height: 0.022, knock: 0.9, stun: 50 },
+  /** Empujar: qué tan rápido se mueve lo que se empuja (fracción de la marcha). */
+  push: 0.45,
+  /** Agacharse antes de saltar (cuadros) y control en el aire (casi nada: la inercia manda). */
+  squat: [10, 7, 6],
+  airControl: 1.2,
+  landFrames: 7,
 } as const;
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -142,7 +169,7 @@ const onTable = (mi: Mission, x: number, z: number): boolean => x >= mi.bounds.x
 /** Altura del piso bajo (x, z) para algo que está a la altura `y`: lo más alto que no le queda por encima. Sin mesa: −∞. */
 export function groundAt(mi: Mission, x: number, z: number, y: number): number {
   let g = onTable(mi, x, z) ? 0 : -Infinity;
-  for (const p of mi.plats) if (p.top <= y + ADV.stepUp && p.top > g && Math.hypot(x - p.x, z - p.z) < p.r + ADV.radius * 0.6) g = p.top;
+  for (const p of mi.plats) if (!p.gone && p.top <= y + ADV.stepUp && p.top > g && Math.hypot(x - p.x, z - p.z) < p.r + ADV.radius * 0.6) g = p.top;
   return g;
 }
 
@@ -167,7 +194,9 @@ export function createAdventure(mi: Mission, legs = 2): AdvState {
     mash: 0,
     mashLeft: 0,
     hand: { phase: 'wait', t: 0, x: mi.start.x, z: mi.start.z, base: 0, h: ADV.hand.top, curl: 0 },
-    sweep: { phase: 'wait', t: -ADV.sweep.first * 60, z: 0, x: 0, dir: 1 },
+    hidden: -1,
+    squat: 0,
+    land: 0,
     confites: [],
     nextConfite: 0,
     step: 0,
@@ -178,6 +207,11 @@ export function createAdventure(mi: Mission, legs = 2): AdvState {
     seed: mi.seed | 0,
     events: [],
   };
+  // Lo empujado vuelve a su lugar (la misión es la misma mesa en cada intento).
+  for (const p of mi.plats) {
+    if (p.home) Object.assign(p, p.home);
+    p.gone = false;
+  }
   // La primera mano tarda: primero se aprende a caminar.
   s.hand.t = -Math.round(range(s, ADV.hand.wait) * 60) - 240;
   s.nextConfite = 120 + Math.round(range(s, ADV.confite.every) * 60);
@@ -193,7 +227,6 @@ export function stepAdventure(s: AdvState, mi: Mission, inp: AdvInput): void {
     if (s.phase === 'play') mission(s, mi);
   }
   stepConfites(s, mi);
-  stepSweep(s, mi);
   stepHand(s, mi, inp);
 }
 
@@ -229,6 +262,31 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
       return;
     }
   }
+  // ── Escondido debajo de un vaso: la mano no lo ve. E o moverse = sale por donde mira. ──
+  if (s.hidden >= 0) {
+    const p = mi.plats[s.hidden];
+    if (inp.act || inp.move) {
+      s.hidden = -1;
+      const d = p.r + ADV.radius + 0.004;
+      s.x = p.x + Math.sin(s.heading) * d;
+      s.z = p.z - Math.cos(s.heading) * d;
+      s.events.push({ type: 'unhide' });
+    } else {
+      s.heading += inp.turn * ADV.turnSpeed * dt;
+      return;
+    }
+  } else if (inp.act && s.grounded && s.y < 0.001) {
+    const i = mi.plats.findIndex((p) => p.shelter && !p.gone && Math.hypot(s.x - p.x, s.z - p.z) < p.r + ADV.radius + 0.03);
+    if (i >= 0) {
+      s.hidden = i;
+      s.x = mi.plats[i].x;
+      s.z = mi.plats[i].z;
+      s.vx = s.vz = 0;
+      s.events.push({ type: 'hide' });
+      return;
+    }
+  }
+  if (s.land > 0) s.land--;
   // ── Girar y avanzar (tanque). ──
   if (free) s.heading += inp.turn * ADV.turnSpeed * dt * (inp.move < 0 ? -1 : 1);
   const fx = Math.sin(s.heading);
@@ -239,10 +297,12 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
   s.grounded = s.y <= ground + 1e-6 && s.vy <= 0;
   // Con UNA pierna sólo avanza en el aire (saltitos); en el piso frena enseguida y, si quiere andar, salta otra vez.
   const canPush = G.hop > 0 ? !s.grounded : true;
-  const k = Math.min(1, dt * (s.grounded ? 10 : 7));
+  // En el piso manda lo que pide; en el aire, la inercia (sólo un poquito de control).
+  const k = Math.min(1, dt * (s.grounded ? (s.squat > 0 ? 18 : 10) : ADV.airControl));
   if (canPush || want === 0) {
-    s.vx += (fx * want - s.vx) * k;
-    s.vz += (fz * want - s.vz) * k;
+    const w2 = s.squat > 0 ? want * 0.2 : want;
+    s.vx += (fx * w2 - s.vx) * k;
+    s.vz += (fz * w2 - s.vz) * k;
   }
   if (G.hop > 0 && s.grounded) {
     s.vx *= 0.6;
@@ -254,8 +314,13 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
       s.events.push({ type: 'hop' });
     }
   }
-  if (free && inp.jump && s.grounded) {
+  // Salto: primero se agacha (las piernas cargan), después despega con la velocidad que llevaba + un envión adelante.
+  if (free && inp.jump && s.grounded && s.squat <= 0) s.squat = ADV.squat[s.legs];
+  if (s.squat > 0 && --s.squat === 0 && s.grounded) {
     s.vy = G.jump;
+    const lead = inp.move > 0 ? G.speed * 0.35 : 0;
+    s.vx += fx * lead;
+    s.vz += fz * lead;
     s.events.push({ type: 'jump' });
   }
   s.x += s.vx * dt;
@@ -264,7 +329,7 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
   // ── Cosas de la mesa: lo que queda más alto que los pies frena; lo trepable, si se empuja contra eso, se trepa. ──
   for (let i = 0; i < mi.plats.length; i++) {
     const p = mi.plats[i];
-    if (s.y >= p.top - ADV.stepUp) continue;
+    if (p.gone || s.y >= p.top - ADV.stepUp) continue;
     const dx = s.x - p.x;
     const dz = s.z - p.z;
     const d = Math.hypot(dx, dz);
@@ -275,9 +340,26 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
     s.x = p.x + nx * min;
     s.z = p.z + nz * min;
     const vn = s.vx * nx + s.vz * nz;
+    // Empujar: lo liviano se corre (más lento que caminar) si no choca con otra cosa; fuera de la mesa, se cae.
+    if (p.push && free && vn < -0.02 && s.grounded) {
+      const step = Math.min(-vn, G.speed * ADV.push) * dt;
+      const px = p.x - nx * step;
+      const pz = p.z - nz * step;
+      const blocked = mi.plats.some((q) => q !== p && !q.gone && q.top > 0.004 && Math.hypot(px - q.x, pz - q.z) < p.r + q.r * 0.9);
+      if (!blocked) {
+        p.x = px;
+        p.z = pz;
+        if (s.frame % 20 === 0) s.events.push({ type: 'pushed', i });
+        const b = mi.bounds;
+        if (p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1) {
+          p.gone = true;
+          s.events.push({ type: 'toppled', i });
+        }
+      }
+    }
     if (vn < 0) {
-      s.vx -= vn * nx;
-      s.vz -= vn * nz;
+      s.vx -= vn * nx * (p.push ? 0.6 : 1);
+      s.vz -= vn * nz * (p.push ? 0.6 : 1);
     }
     if (p.climb && free && inp.move > 0 && fx * -nx + fz * -nz > 0.6) {
       s.climb = i;
@@ -294,6 +376,10 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
     if (s.y <= g2) {
       s.y = g2;
       s.vy = 0;
+      s.land = ADV.landFrames;
+      // Al caer, la fricción frena (no sigue patinando con la velocidad del salto).
+      s.vx *= 0.5;
+      s.vz *= 0.5;
       s.events.push({ type: 'land' });
     }
   } else s.y = g2;
@@ -337,7 +423,7 @@ function stepConfites(s: AdvState, mi: Mission): void {
     c.x += c.vx * ADV.dt;
     c.spin += (c.vx * ADV.dt) / c.r;
     // Choca con lo que está en la mesa y vuelve.
-    for (const p of mi.plats) if (p.top > c.r && Math.hypot(c.x - p.x, c.z - p.z) < p.r + c.r) c.vx = -c.vx;
+    for (const p of mi.plats) if (!p.gone && p.top > c.r && Math.hypot(c.x - p.x, c.z - p.z) < p.r + c.r) c.vx = -c.vx;
     if (c.x < mi.bounds.x0 - 0.05 || c.x > mi.bounds.x1 + 0.05) {
       s.confites.splice(i, 1);
       continue;
@@ -353,43 +439,6 @@ function stepConfites(s: AdvState, mi: Mission): void {
   }
 }
 
-function stepSweep(s: AdvState, mi: Mission): void {
-  const W = ADV.sweep;
-  const w = s.sweep;
-  w.t++;
-  if (w.phase === 'wait') {
-    if (w.t >= 0 && s.phase === 'play' && s.climb < 0 && s.y < 0.004 && s.hand.phase === 'wait') {
-      w.z = s.z;
-      w.dir = s.x > (mi.bounds.x0 + mi.bounds.x1) / 2 ? -1 : 1;
-      w.x = w.dir > 0 ? mi.bounds.x0 - 0.1 : mi.bounds.x1 + 0.1;
-      w.phase = 'warn';
-      w.t = 0;
-      s.events.push({ type: 'sweepWarn' });
-    }
-    return;
-  }
-  if (w.phase === 'warn') {
-    if (w.t >= W.warn * 60) {
-      w.phase = 'go';
-      w.t = 0;
-    }
-    return;
-  }
-  w.x += w.dir * W.speed * ADV.dt;
-  const hit = s.phase === 'play' && s.climb < 0 && s.stun <= 0 && Math.abs(s.z - w.z) < W.halfZ && Math.abs(s.x - w.x) < W.halfX + ADV.radius && s.y < W.height;
-  if (hit) {
-    s.vx = w.dir * W.knock;
-    s.vz = 0;
-    s.vy = 0.55;
-    s.stun = W.stun;
-    s.events.push({ type: 'swept' });
-  }
-  if (w.x < mi.bounds.x0 - 0.2 || w.x > mi.bounds.x1 + 0.2) {
-    w.phase = 'wait';
-    w.t = -Math.round(range(s, W.every) * 60 * (s.carrying ? 0.7 : 1));
-  }
-}
-
 function stepHand(s: AdvState, mi: Mission, inp: AdvInput): void {
   const H = ADV.hand;
   const h = s.hand;
@@ -399,7 +448,7 @@ function stepHand(s: AdvState, mi: Mission, inp: AdvInput): void {
     case 'wait':
       h.h = H.top;
       h.curl = 0;
-      if (h.t >= 0 && s.phase === 'play' && s.climb < 0) {
+      if (h.t >= 0 && s.phase === 'play' && s.climb < 0 && s.hidden < 0) {
         // Apunta adonde VA a estar: ir derecho es peligroso; cambiar de rumbo salva.
         h.x = clamp(s.x + s.vx * H.lead, mi.bounds.x0, mi.bounds.x1);
         h.z = clamp(s.z + s.vz * H.lead, mi.bounds.z0, mi.bounds.z1);
@@ -423,7 +472,7 @@ function stepHand(s: AdvState, mi: Mission, inp: AdvInput): void {
       h.curl = Math.min(1, sec / H.close);
       if (sec >= H.close) {
         const near = Math.hypot(s.x - h.x, s.z - h.z) < H.grab && Math.abs(s.y - h.base) < H.reach;
-        if (near && s.phase === 'play' && s.safe <= 0 && s.climb < 0) {
+        if (near && s.phase === 'play' && s.safe <= 0 && s.climb < 0 && s.hidden < 0) {
           s.grabs++;
           s.lives--;
           s.vx = s.vz = s.vy = 0;
