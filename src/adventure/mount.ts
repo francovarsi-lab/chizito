@@ -624,8 +624,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         tl = new THREE.Vector3(fall.p.x, ROOM.floorY, fall.p.z);
         tp = tl.clone().add(new THREE.Vector3(0, 0.3, 0)).addScaledVector(ff, 0.1);
       } else {
-        tl = face;
-        tp = face.clone().addScaledVector(ff, 0.16).add(new THREE.Vector3(0, -0.03, 0));
+        // Mira un poco por debajo de la cara: cayendo, la cámara llega apenas tarde y si no la cara queda al pie del cuadro.
+        tl = face.clone().add(new THREE.Vector3(0, -0.05, 0));
+        tp = face.clone().addScaledVector(ff, 0.16).add(new THREE.Vector3(0, -0.05, 0));
       }
     } else if (front) {
       tp = new THREE.Vector3(s.x, s.y + tall * 0.6, s.z).addScaledVector(f, 0.15).add(new THREE.Vector3(0, 0.012, 0));
