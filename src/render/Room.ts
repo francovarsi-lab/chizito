@@ -6,15 +6,16 @@ import { tableclothMaterial, woodMaterial } from '../assets/procedural/surfaces'
  * costados, piso de madera, tres paredes LISAS (fondo e izquierda/derecha) con zócalo blanco y techo. Las
  * guirnaldas se clavan en la pared del fondo (ver `Party`). Medidas reales (1 u = 1 m); la mesa está en y = 0.
  *
- *   x: −1,7 ……… pared izq.            mesa 1,9 × 1,5 m (x ±0,95, z −1,2 … +0,3), con el borde de atrás contra la pared           pared der. ……… +1,7
- *   y: −0,75 piso · 0 mesa · 1,6 techo                 z: −1,23 pared del fondo, pegada a la mesa
+ *   x: −2,3 ……… pared izq.            mesa 2,9 × 2,2 m (x ±1,45, z −1,9 … +0,3), con el borde de atrás contra la pared           pared der. ……… +2,3
+ *   y: −0,75 piso · 0 mesa · 1,6 techo                 z: −1,93 pared del fondo, pegada a la mesa
+ *   (2026-11-30: la mesa creció para la AVENTURA; el constructor sigue en el mismo lugar, adelante al centro.)
  */
 export const ROOM = {
-  table: { halfW: 0.95, zBack: -1.2, zFront: 0.3, legInset: 0.08 },
+  table: { halfW: 1.45, zBack: -1.9, zFront: 0.3, legInset: 0.08 },
   floorY: -0.75,
   ceilingY: 1.6,
-  backZ: -1.23, // la pared del fondo está pegada a la mesa (queda 3 cm: el mantel apenas la toca)
-  sideX: 1.7,
+  backZ: -1.93, // la pared del fondo está pegada a la mesa (queda 3 cm: el mantel apenas la toca)
+  sideX: 2.3,
   frontZ: 1.6,
   clothDrop: 0.3,
 };

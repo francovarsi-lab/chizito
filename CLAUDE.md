@@ -674,7 +674,8 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   Retratos: encuadran la CARA (ojos/boca de los rivales; los trazos de ketchup de tu chizito). Rival con cara de ASCO al oler el
   olor a pata (`face(…, sick)`); la boca de los rivales se estira poco y los dientes nunca (`mouthStretch`: en el huevo, estirados,
   parecían pestañas despegadas).
-- MÚSICA: fundido cruzado de 2,2 s al cambiar de canción; `musica-huevo.mp3` ya está.
+- MÚSICA: fundido cruzado de 2,2 s al cambiar de canción; `musica-brocoloco.mp3`, `musica-huevo.mp3` y `musica-quinoa.mp3` ("El Monstruo de
+  la Quinoa", de Franco) ya están.
 - Ketchup del constructor: PLATITO PLAYO (`makePlate`) con dos sobres acostados, cada uno apoyado en lo de abajo.
 - TANDA 2026-11-28 (pedidos de Franco):
   - "ATAJADA" no va: el cartel dice ¡BLOQUEADO!. ¡TUKI! se turna con ¡JAPISH! en golpes fuertes al cuerpo (sonido `tuki`).
@@ -736,14 +737,24 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   dependencias); `api/_lib/sim.js` es el motor empaquetado (`npm run sim`). NO cambiar el motor sin regenerarlo: las repeticiones
   viejas dejan de dar lo mismo (por eso cuenta sólo la semana).
 - Las teclas del juego y del constructor se ignoran mientras se escribe en un `<input>` (el apodo).
+- El NOMBRE se pide sólo al TERMINAR una corrida o un desafío ("¿TE ANOTÁS?", con el último ya escrito; "NO, GRACIAS" = no se
+  manda). No hay botón de apodo.
 
-## Aventura "¡QUE NO TE COMAN!" (prototipo A1, 2026-11-29) — plan en `docs/PLAN_RANKING_Y_AVENTURA.md`
-- Botón AVENTURA (rojo, abajo, a la izquierda de INVITAR). `src/adventure/engine.ts` PURO y determinista a 60 Hz (chizito en x-z,
-  salto, choque con círculos, UNA mano: espera → aviso con sombra 1 s → baja → se cierra → sube; apunta adonde VAS a estar en
-  1,35 s, así ir derecho es peligroso y cambiar de rumbo salva). Agarrado: 10 toques en 2,6 s para escaparse; 3 vidas.
-- `mount.ts`: tu chizito real (el `pivot`) parado mirando adonde camina, cámara de seguimiento atrás y arriba (26 mm), obstáculos
-  sacados de la escena (todo lo visible sobre la mesa más alto que 1,2 cm), meta = la torta (`Party.ts`, nombre 'torta').
-  `hand3d.ts`: mano de nene con primitivas (uñas rosadas, curita, pulserita), la palma baja hasta la cabeza del chizito.
+## Aventura "¡QUE NO TE COMAN!" (A2, 2026-11-30) — plan en `docs/PLAN_RANKING_Y_AVENTURA.md`
+- Botón AVENTURA (rojo y grande, arriba de PELEAR: las dos opciones principales). Pide CARA como PELEAR (sin ketchup no entra).
+  Mientras se juega se esconden el cartel de ingredientes (`#info`), las ayudas y los botones.
+- MESA MÁS GRANDE PARA TODO (`ROOM.table` 2,9 × 2,2 m, x ±1,45, z −1,9…+0,3; paredes a ±2,3 y −1,93): el constructor quedó donde
+  estaba (adelante al centro). TORTA DE TRES PISOS (21 cm) al fondo a la derecha (`Party.ts`, 'torta'), con LA VELA del medio
+  ('vela'); más cosas de fiesta (vasos, uno dado vuelta, servilletas, cajitas de jugo, platos). `userData.adv`: 'climb' (la
+  crema se trepa), 'skip' (no es obstáculo), 'shelter' (vaso dado vuelta: para esconderse, A3).
+- `engine.ts` (puro): controles de tanque (← → girar, ↑ avanzar, ↓ atrás), cosas de la mesa = cilindros con altura (`Plat`, se
+  sacan de la escena: lo bajo se sube de un salto, la crema se trepa manteniendo ↑), FUERA DE LA MESA NO HAY PISO (te caés: una
+  vida menos y volvés al último lugar seguro), CONFITES que ruedan por carriles (te llevan puesto; se saltan), movimiento según las
+  PIERNAS (0 se arrastra lento, 1 avanza a saltitos, 2 corre inclinado), misión = secuencia de pasos ('goto' / 'take').
+- `mount.ts`: cámara BAJA detrás (3,4 cm de alto, 14 cm atrás, 20 mm); en la historia, DE FRENTE (se ve la cara). Sombra de la
+  mano CON FORMA DE MANO (`buildHandShadow`). HISTORIA PROVISORIA en `STORY`/`ENDING` (Franco la está pensando): X = traer fuego
+  para que las manos no se animen con los chizitos del bowl; Y = tuesta a sus hermanos para que las manos vayan a ellos y no a él.
+  El final oscurece la hinchada (sólo materiales amarillos) y baja tres manos.
 - Pruebas: `node scripts/adventure-test.mjs` (motor), capturas `node scripts/adventure-shots.mjs [dir]` (con `npx vite --port 5173`).
 - PARTÍCULAS QUE SE FUNDEN CON LA TABLA (2026-11-29, `fight/fx.ts`): cada cuadradito de humo/chispas se desvanece al acercarse a la
   tabla (altura de cada punto del sprite, sin textura de profundidad); lo que cae queda apoyado un poco arriba y se funde abajo.

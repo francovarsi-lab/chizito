@@ -121,3 +121,37 @@ export function buildBlob(color = '#1b1030'): THREE.Mesh {
   m.renderOrder = 2;
   return m;
 }
+
+/** Sombra con FORMA DE MANO (palma, cuatro dedos y el pulgar), difusa. Dedos hacia +Z y el pulgar hacia +X, como `buildHand`. */
+export function buildHandShadow(): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d')!;
+  x.filter = 'blur(7px)';
+  x.fillStyle = '#fff';
+  x.beginPath();
+  x.ellipse(128, 96, 50, 56, 0, 0, Math.PI * 2);
+  x.fill();
+  x.lineCap = 'round';
+  // Dedos (hacia abajo del lienzo = hacia la cámara en la mesa) y el pulgar a la derecha.
+  const fingers: [number, number, number, number, number][] = [
+    [84, 130, 78, 196, 22],
+    [110, 140, 108, 222, 24],
+    [140, 140, 144, 220, 24],
+    [168, 128, 176, 192, 21],
+    [168, 92, 226, 126, 24],
+  ];
+  x.strokeStyle = '#fff';
+  for (const [a, b, cc, d, w] of fingers) {
+    x.lineWidth = w;
+    x.beginPath();
+    x.moveTo(a, b);
+    x.lineTo(cc, d);
+    x.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: '#1b1030', alphaMap: tex, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 2;
+  return m;
+}

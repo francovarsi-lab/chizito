@@ -1,4 +1,4 @@
-// Capturas del modo AVENTURA (A1) con el HUD. Uso (con `npx vite --port 5173`): node scripts/adventure-shots.mjs [dir]
+// Capturas del modo AVENTURA con el HUD. Uso (con `npx vite --port 5173`): node scripts/adventure-shots.mjs [dir]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const out = process.argv[2] ?? 'docs/capturas/aventura';
@@ -24,22 +24,40 @@ const shot = async (name, frames = 1) => {
   await page.screenshot({ path: `${out}/${name}.png` });
   console.log('captura', name);
 };
-await shot('0-constructor-boton');
-await page.evaluate(() => window.__adv.open());
-await shot('1-arranca', 40);
-// Juega con el teclado de verdad (simulación y cámara avanzan juntas): camina hacia la torta hasta que avisa la mano.
+const key = async (k) => { await page.keyboard.down(k); await page.keyboard.up(k); };
 const walk = async (keys, frames) => {
   for (const k of keys) await page.keyboard.down(k);
   await page.evaluate((n) => window.__chizito.renderFrames(n), frames);
   for (const k of keys) await page.keyboard.up(k);
 };
-for (let i = 0; i < 30 && (await page.evaluate(() => window.__adv.state().hand.phase)) !== 'warn'; i++) await walk(['ArrowRight', 'ArrowUp'], 10);
-await walk(['ArrowRight', 'ArrowUp'], 30);
-await shot('2-sombra-de-aviso', 1);
-for (let i = 0; i < 20 && (await page.evaluate(() => window.__adv.state().hand.phase)) !== 'close'; i++) await walk(['ArrowRight', 'ArrowUp'], 4);
-await shot('3-mano-baja', 1);
-await walk([], 24);
-await shot('4-agarrado', 1);
-const st = await page.evaluate(() => ({ phase: window.__adv.state().phase, lives: window.__adv.state().lives }));
-console.log(st, errors);
+const set = (o) => page.evaluate((o) => Object.assign(window.__adv.state(), o), o);
+await shot('0-constructor');
+await page.evaluate(() => window.__adv.btn.click());
+await shot('1-historia-de-frente', 40);
+for (let i = 0; i < 3; i++) await key('Space');
+await shot('2-arranca-camara-baja', 30);
+await page.evaluate(() => { window.__adv.state().hand.t = -99999; });
+await walk(['ArrowUp'], 50);
+await shot('3-caminando', 1);
+// Al lado de la torta, la mano avisa.
+await set({ x: 0.7, z: -1.2, heading: Math.atan2(0.25, 0.28) });
+await page.evaluate(() => { const h = window.__adv.state().hand; h.t = -1; });
+await walk(['ArrowUp'], 40);
+await shot('4-sombra-de-mano', 1);
+await page.evaluate(() => { window.__adv.state().hand.t = -99999; window.__adv.state().hand.phase = 'wait'; });
+// Trepando la torta.
+await walk(['ArrowUp'], 120);
+await shot('5-trepando', 1);
+await walk(['ArrowUp'], 300);
+await shot('6-arriba', 1);
+// La vela y la vuelta: se teletransporta cerca del bowl con la vela.
+const st = await page.evaluate(() => ({ phase: window.__adv.state().phase, step: window.__adv.state().step, y: window.__adv.state().y }));
+console.log(st);
+await page.evaluate(() => { const s = window.__adv.state(); s.step = 2; s.carrying = true; });
+await set({ x: -0.2, z: -0.22, y: 0, heading: Math.PI });
+await walk(['ArrowUp'], 20);
+await shot('7-final-historia', 30);
+for (let i = 0; i < 3; i++) await key('Space');
+await shot('8-final-manos', 300);
+console.log(await page.evaluate(() => window.__adv.state().phase), errors);
 await browser.close();

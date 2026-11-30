@@ -24,8 +24,8 @@ export function buildParty(): Party {
   //    pegadas a la pared (unos centímetros delante). ──
   const wz = ROOM.backZ + 0.02;
   const garlands: [THREE.Vector3, THREE.Vector3, number][] = [
-    [new THREE.Vector3(-1.05, 0.98, wz), new THREE.Vector3(1.05, 0.94, wz), 0.22],
-    [new THREE.Vector3(-0.75, 0.74, wz + 0.01), new THREE.Vector3(0.85, 0.78, wz + 0.01), 0.15],
+    [new THREE.Vector3(-1.6, 0.98, wz), new THREE.Vector3(1.6, 0.94, wz), 0.3],
+    [new THREE.Vector3(-1.15, 0.74, wz + 0.01), new THREE.Vector3(1.25, 0.78, wz + 0.01), 0.2],
   ];
   const pinMat = new THREE.MeshPhysicalMaterial({ color: '#e8476a', roughness: 0.3, clearcoat: 0.8 });
   const pinGeo = new THREE.SphereGeometry(0.009, 16, 12);
@@ -76,9 +76,15 @@ export function buildParty(): Party {
   balloonGeo.scale(1, 1.18, 1);
   // Dos racimos atados a las esquinas del fondo de la mesa, con los globos separados entre sí (la
   // distancia entre centros siempre supera la suma de los radios, aun cuando flotan).
-  const clusters: { base: THREE.Vector3; tops: [number, number, number][] }[] = [
-    { base: new THREE.Vector3(-0.78, 0, -1.04), tops: [[-0.93, 0.42, -1.04], [-0.79, 0.55, -1.08], [-0.65, 0.41, -1.0]] },
-    { base: new THREE.Vector3(0.8, 0, -1.04), tops: [[0.66, 0.43, -1.02], [0.8, 0.56, -1.07], [0.94, 0.42, -0.99]] },
+  // Atados cerca de las esquinas del fondo (se calculan de la mesa: si la mesa cambia, los globos la siguen).
+  const t = ROOM.table;
+  const corner = (sx: number, tops: [number, number, number][]): { base: THREE.Vector3; tops: [number, number, number][] } => {
+    const base = new THREE.Vector3(sx * (t.halfW - 0.17), 0, t.zBack + 0.16);
+    return { base, tops: tops.map(([x, y, z]) => [base.x + x, y, base.z + z]) };
+  };
+  const clusters = [
+    corner(-1, [[-0.15, 0.42, 0], [-0.01, 0.55, -0.04], [0.13, 0.41, 0.04]]),
+    corner(1, [[-0.14, 0.43, 0.02], [0, 0.56, -0.03], [0.14, 0.42, 0.05]]),
   ];
   const colorsLeft = [PASTEL[2], PASTEL[1], PASTEL[0]];
   const colorsRight = [PASTEL[4], PASTEL[3], PASTEL[0]];
@@ -114,45 +120,75 @@ export function buildParty(): Party {
     });
   });
 
-  // ── Torta con velitas ──
+  // ── Torta de TRES PISOS, alta (21 cm: cuatro chizitos): al fondo a la derecha, lejos de donde se arma. En la AVENTURA se
+  //    trepa por la crema (`userData.adv = 'climb'`) y en la cima está LA VELA que hay que robar (la del medio, 'vela'). ──
   const cake = new THREE.Group();
   cake.name = 'torta';
-  cake.position.set(0.34, 0, -0.78);
+  cake.position.set(0.95, 0, -1.48);
   const sponge = new THREE.MeshPhysicalMaterial({ color: '#ffd1dc', roughness: 0.55, sheen: 0.5, sheenColor: new THREE.Color('#fff0f4') });
   const cream = new THREE.MeshPhysicalMaterial({ color: '#fffaf3', roughness: 0.4, clearcoat: 0.3 });
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.095, 0.006, 48), cream);
+  const choco = new THREE.MeshPhysicalMaterial({ color: '#7a4630', roughness: 0.35, clearcoat: 0.6 });
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.165, 0.006, 64), cream);
   plate.position.y = 0.003;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 48), sponge);
-  body.position.y = 0.041;
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.077, 0.077, 0.012, 48), cream);
-  top.position.y = 0.079;
-  cake.add(plate, body, top);
-  // Gotitas de crema por el borde.
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2;
-    const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.01 + rnd() * 0.012, 4, 8), cream);
-    drip.position.set(Math.cos(a) * 0.076, 0.068, Math.sin(a) * 0.076);
-    cake.add(drip);
+  plate.userData.adv = 'plate';
+  cake.add(plate);
+  const tiers: [number, number, THREE.Material][] = [[0.13, 0.085, sponge], [0.095, 0.07, choco], [0.062, 0.055, sponge]];
+  let y0 = 0.006;
+  for (const [r, h, mat] of tiers) {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64), mat);
+    body.position.y = y0 + h / 2;
+    body.userData.adv = 'climb';
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.002, r + 0.002, 0.008, 64), cream);
+    lid.position.y = y0 + h + 0.002;
+    lid.userData.adv = 'climb';
+    cake.add(body, lid);
+    // Gotitas de crema por el borde (sirven de agarre para trepar).
+    const n = Math.round(r * 220);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.01 + rnd() * 0.016, 4, 8), cream);
+      drip.position.set(Math.cos(a) * r, y0 + h - 0.008 - rnd() * 0.006, Math.sin(a) * r);
+      drip.userData.adv = 'skip';
+      cake.add(drip);
+    }
+    y0 += h + 0.006;
   }
-  // Granitos de colores.
+  // Granitos de colores en el borde de cada piso.
   const sprinkleGeo = new THREE.CapsuleGeometry(0.0012, 0.004, 2, 4);
-  for (let i = 0; i < 70; i++) {
-    const a = rnd() * Math.PI * 2;
-    const rr = Math.sqrt(rnd()) * 0.068;
-    const s = new THREE.Mesh(sprinkleGeo, flagMats[i % flagMats.length]);
-    s.position.set(Math.cos(a) * rr, 0.0855, Math.sin(a) * rr);
-    s.rotation.set(Math.PI / 2, 0, rnd() * Math.PI);
-    cake.add(s);
-  }
+  let ty = 0.006;
+  tiers.forEach(([r, h], k) => {
+    ty += h + 0.006;
+    const inner = k < tiers.length - 1 ? tiers[k + 1][0] : 0;
+    for (let i = 0; i < 90; i++) {
+      const a = rnd() * Math.PI * 2;
+      const rr = inner + 0.006 + Math.sqrt(rnd()) * (r - inner - 0.01);
+      const s = new THREE.Mesh(sprinkleGeo, flagMats[i % flagMats.length]);
+      s.position.set(Math.cos(a) * rr, ty + 0.0002, Math.sin(a) * rr);
+      s.rotation.set(Math.PI / 2, 0, rnd() * Math.PI);
+      s.userData.adv = 'skip';
+      cake.add(s);
+    }
+  });
   const flameMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false });
-  for (let i = 0; i < 5; i++) {
+  const topY = y0;
+  for (let i = 0; i < 6; i++) {
+    const center = i === 5;
     const a = (i / 5) * Math.PI * 2 + 0.3;
-    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.04, 12), flagMats[i % flagMats.length]);
-    candle.position.set(Math.cos(a) * 0.04, 0.105, Math.sin(a) * 0.04);
+    const [cx, cz, h, rad] = center ? [0, 0, 0.05, 0.0045] : [Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0.04, 0.0035];
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, h, 12), flagMats[i % flagMats.length]);
+    candle.position.set(cx, topY + h / 2, cz);
+    candle.userData.adv = 'skip';
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 12, 8), flameMat);
     flame.scale.set(1, 1.8, 1);
-    flame.position.set(candle.position.x, 0.131, candle.position.z);
-    cake.add(candle, flame);
+    flame.position.set(cx, topY + h + 0.007, cz);
+    flame.userData.adv = 'skip';
+    if (center) {
+      // LA vela (la de la aventura): se puede esconder cuando el chizito se la lleva.
+      const g = new THREE.Group();
+      g.name = 'vela';
+      g.add(candle, flame);
+      cake.add(g);
+    } else cake.add(candle, flame);
     const ph = rnd() * 6;
     animated.push((time) => {
       const k = 1 + 0.12 * Math.sin(time * 17 + ph) + 0.08 * Math.sin(time * 29 + ph * 2);
@@ -160,6 +196,50 @@ export function buildParty(): Party {
     });
   }
   group.add(cake);
+
+  // ── Más cosas de la fiesta sobre la mesa grande (lejos de donde se arma el chizito): vasos (uno dado vuelta), pilas de
+  //    servilletas y platos descartables con restos (se suben de un salto), cajitas de jugo paradas. En la aventura son el mapa. ──
+  const box = (w: number, h: number, d: number, color: string, x: number, z: number, yaw = 0, kind = ''): void => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshPhysicalMaterial({ color, roughness: 0.6, sheen: 0.2 }));
+    m.position.set(x, h / 2, z);
+    m.rotation.y = yaw;
+    if (kind) m.userData.adv = kind;
+    group.add(m);
+  };
+  const cup = (x: number, z: number, color: string, upside = false): void => {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshPhysicalMaterial({ color: '#fdfdfd', roughness: 0.35, clearcoat: 0.4 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(upside ? 0.026 : 0.036, upside ? 0.036 : 0.026, 0.09, 32, 1, !upside), mat);
+    body.position.y = 0.045;
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(upside ? 0.03 : 0.0335, upside ? 0.0335 : 0.03, 0.03, 32, 1, true), new THREE.MeshPhysicalMaterial({ color, roughness: 0.4 }));
+    stripe.position.y = 0.045;
+    stripe.scale.setScalar(1.01);
+    g.add(body, stripe);
+    g.position.set(x, 0, z);
+    g.userData.adv = upside ? 'shelter' : '';
+    group.add(g);
+  };
+  const plateWith = (x: number, z: number): void => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.075, 0.008, 40), new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.5 }));
+    m.position.set(x, 0.004, z);
+    group.add(m);
+  };
+  cup(-0.95, -0.38, '#e8323c');
+  cup(-0.5, -0.82, '#2f9fd4', true);
+  cup(0.55, -0.6, '#7ae582');
+  cup(1.15, -0.85, '#b388ff', true);
+  cup(-0.15, -1.35, '#ffd23f');
+  cup(0.35, -1.72, '#e8323c');
+  box(0.07, 0.016, 0.07, '#ffffff', -1.05, -0.12, 0.3);
+  box(0.07, 0.016, 0.07, '#ff9fc0', -0.75, -1.05, -0.4);
+  box(0.07, 0.016, 0.07, '#ffffff', 0.75, -1.22, 0.2);
+  box(0.07, 0.022, 0.07, '#ffd6e5', 0.62, -1.42, 0.5);
+  box(0.04, 0.1, 0.06, '#ff7a1a', 0.05, -0.98, 0.6);
+  box(0.04, 0.1, 0.06, '#3ec1f3', -1.2, -1.45, -0.2);
+  box(0.04, 0.1, 0.06, '#7ae582', 1.25, -0.25, 0.9);
+  plateWith(0.78, -0.28);
+  plateWith(-0.72, 0.02);
+  plateWith(-1.05, -0.95);
 
   // ── Serpentinas sobre el mantel ──
   const curls: [number, number, number, string][] = [

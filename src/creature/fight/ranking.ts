@@ -74,9 +74,9 @@ let askNick: (() => Promise<string | null>) | null = null;
 /** Manda la corrida terminada. Devuelve una línea para mostrar (o null si no hay servidor). */
 export async function submitRun(replay: RunReplay, localTotal: number): Promise<string | null> {
   if (!localTotal) return null;
-  let nick = nickname();
-  if (!nick && askNick) nick = await askNick();
-  if (!nick) return 'Poné un apodo en RANKING para que tus corridas cuenten.';
+  // El nombre se pide AL FINAL, sólo si quiere anotarse (con el último que usó ya escrito).
+  const nick = askNick ? await askNick() : nickname();
+  if (!nick) return 'Tu corrida no se anotó en el ranking.';
   const res = await call<RunAnswer>('corrida', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nick, device: deviceId(), replay }) });
   if (!res) return null;
   if (!res.ok) return res.data.error ?? 'El ranking no pudo guardar la corrida.';
@@ -88,9 +88,8 @@ interface DuelAnswer { pending?: boolean; won?: boolean; points?: number; capped
 
 /** Manda el desafío contra un amigo (lo mandan los dos lados; cuenta cuando llegan las dos repeticiones iguales). */
 export async function submitDuel(replay: DuelReplay): Promise<string | null> {
-  let nick = nickname();
-  if (!nick && askNick) nick = await askNick();
-  if (!nick) return 'Poné un apodo en RANKING para que los desafíos cuenten.';
+  const nick = askNick ? await askNick() : nickname();
+  if (!nick) return 'El desafío no se anotó en el ranking.';
   const me = deviceId();
   const res = await call<DuelAnswer>('desafio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nick, device: me, replay }) });
   if (!res) return null;
@@ -128,7 +127,7 @@ export function mountRanking(host: HTMLElement): { btn: HTMLButtonElement } {
   };
   const table = (rows: Row[]): string => `<table>${rows.map((r) => `<tr class="${r.me ? 'me' : ''}"><td>${r.pos}.</td><td>${esc(r.nick)}</td><td>${r.total}</td></tr>`).join('')}</table>`;
   const nickForm = (then: (n: string | null) => void): void => {
-    card.innerHTML = `<h2>TU APODO</h2><p class="sub">Así aparecés en el ranking. De 3 a 16 letras.</p><input maxlength="16" value="${esc(nickname() ?? '')}"><div><button>LISTO</button><button class="alt">CANCELAR</button></div><p class="sub err"></p>`;
+    card.innerHTML = `<h2>¿TE ANOTÁS?</h2><p class="sub">Escribí tu nombre para que esta corrida entre al ranking de la semana (de 3 a 16 letras).</p><input maxlength="16" value="${esc(nickname() ?? '')}"><div><button>ANOTARME</button><button class="alt">NO, GRACIAS</button></div><p class="sub err"></p>`;
     wrap.classList.add('on');
     const input = card.querySelector('input')!;
     input.focus();
@@ -160,9 +159,8 @@ export function mountRanking(host: HTMLElement): { btn: HTMLButtonElement } {
     card.innerHTML = '<h2>RANKING</h2><p class="sub">Cargando…</p>';
     wrap.classList.add('on');
     const res = await call<Board>(`ranking?device=${deviceId()}`);
-    const nick = nickname();
     const head = `<h2>RANKING</h2><p class="sub">Tu MEJOR corrida de la semana contra los 3 rivales (perder uno la termina). Cierra en ${left(res?.data.endsInMs ?? msToWeekEnd())}.</p>`;
-    const foot = `<div><button class="alt" data-a="nick">${nick ? `APODO: ${esc(nick)}` : 'ELEGÍ TU APODO'}</button><button data-a="close">CERRAR</button></div>`;
+    const foot = `<div><button data-a="close">CERRAR</button></div>`;
     if (!res || !res.ok) {
       let mine = '';
       try {
@@ -177,7 +175,6 @@ export function mountRanking(host: HTMLElement): { btn: HTMLButtonElement } {
       card.innerHTML = `${head}${d.top.length ? table(d.top) : '<p class="sub">Nadie jugó todavía esta semana. ¡Sé el primero!</p>'}${d.me && !d.top.some((r) => r.me) ? `<p class="sub">Vos: puesto ${d.me.pos} con ${d.me.total}.</p>` : ''}${d.challenges?.length ? `<h3>DESAFÍOS DE LA SEMANA</h3>${table(d.challenges)}` : ''}${d.podio?.top?.length ? `<h3>PODIO DE LA SEMANA PASADA</h3>${table(d.podio.top)}` : ''}${foot}`;
     }
     card.querySelector('[data-a=close]')?.addEventListener('click', close);
-    card.querySelector('[data-a=nick]')?.addEventListener('click', () => nickForm(() => void show()));
   };
   btn.addEventListener('click', () => void show());
   return { btn };
