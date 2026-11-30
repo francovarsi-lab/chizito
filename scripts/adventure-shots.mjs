@@ -35,7 +35,7 @@ await shot('0-constructor');
 await page.evaluate(() => window.__adv.btn.click());
 await shot('1-historia-de-frente', 40);
 for (let i = 0; i < 3; i++) await key('Space');
-await page.evaluate(() => { window.__adv.state().hand.t = -99999; window.__adv.state().sweep.t = -99999; });
+await page.evaluate(() => { window.__adv.state().hand.t = -99999; });
 await shot('2-arranca-camara-baja', 30);
 await walk(['ArrowUp'], 24);
 await shot('3-caminando-con-las-piernas', 1);
@@ -70,7 +70,7 @@ await key('KeyE');
 // Se cae de la mesa: cámara lenta y se parte contra el piso.
 await page.evaluate(() => document.querySelector('#adv [data-a=again]').click());
 await skip();
-await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: -1.5, z: 0.22, heading: Math.PI }); s.hand.t = -99999; s.sweep.t = -99999; });
+await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: -1.5, z: 0.22, heading: Math.PI }); s.hand.t = -99999; });
 await walk(['ArrowUp'], 25);
 await shot('9-cayendo', 60);
 await shot('10-se-parte', 400);
