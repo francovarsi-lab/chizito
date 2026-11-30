@@ -41,7 +41,7 @@ await walk(['ArrowUp'], 24);
 await shot('3-caminando-con-las-piernas', 1);
 // Al lado de la torta (lejísimos del arranque).
 const skip = () => page.evaluate(() => window.__adv.step(0, { turn: 0, move: 0 }));
-await set({ x: 1.75, z: -3.3, heading: Math.atan2(0.35, -0.4) });
+await set({ x: 1.75, z: -3.3, heading: Math.atan2(0.35, 0.4) }); // hacia la torta (2,1; −3,7): atan2(dx, −dz)
 await walk(['ArrowUp'], 30);
 await skip();
 await shot('4-torta', 1);

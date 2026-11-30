@@ -375,7 +375,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     for (const node of g.construction.nodes.values()) {
       if (node === root || !node.object.parent) continue;
       const o = node.object;
-      fall.parts.push({ o, parent: o.parent!, m: o.matrix.clone(), v: new THREE.Vector3((Math.random() - 0.5) * 0.9, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 0.9), w: new THREE.Vector3(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7) });
+      fall.parts.push({ o, parent: o.parent!, m: o.matrix.clone(), v: new THREE.Vector3((Math.random() - 0.5) * 0.35, 0.2 + Math.random() * 0.3, (Math.random() - 0.5) * 0.35), w: new THREE.Vector3(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5) });
       scene.attach(o);
     }
     fall.broke = true;
@@ -488,7 +488,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         fall.rot.x += fall.spin.x * k;
         fall.rot.z += fall.spin.z * k;
         if (fall.p.y + foot * 0.4 <= ROOM.floorY) {
-          fall.p.y = ROOM.floorY - foot * 0.4;
+          fall.p.y = ROOM.floorY - foot * 0.55;
           shatter();
         }
       } else {
@@ -506,12 +506,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         }
         if (fall.t > 1.3 && !$('.end').classList.contains('on')) end('¡TE PARTISTE!', 'Te caíste de la mesa y te hiciste pedazos. Fuera de la mesa no hay piso: hay que empezar de nuevo.');
       }
-      if (!fall.broke) {
-        g.pivot.quaternion.copy(standing(heading, fall.rot.z, fall.rot.x));
-        g.pivot.position.set(fall.p.x, fall.p.y + foot, fall.p.z);
-        g.pivot.updateMatrixWorld(true);
-        view.limbs!(limbPose(dt));
-      }
+      // El cuerpo (sin las piezas, si ya se partió) queda donde cayó: si no se lo posa, el juego lo devuelve al constructor.
+      g.pivot.quaternion.copy(standing(heading, fall.broke ? 1.4 : fall.rot.z, fall.broke ? 0.3 : fall.rot.x));
+      g.pivot.position.set(fall.p.x, fall.p.y + foot, fall.p.z);
+      g.pivot.updateMatrixWorld(true);
+      if (!fall.broke) view.limbs!(limbPose(dt));
     } else {
       g.pivot.quaternion.copy(standing(heading, roll, pitch));
       g.pivot.position.set(s.x, s.y + foot + (s.legs >= 2 ? Math.abs(Math.sin(gaitPh)) * 0.003 * Math.min(1, sp / 0.1) : 0), s.z);
@@ -569,7 +568,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     let tl: THREE.Vector3;
     if (fall) {
       const at = fall.broke ? new THREE.Vector3(fall.p.x, ROOM.floorY, fall.p.z) : fall.p.clone().add(new THREE.Vector3(0, foot, 0));
-      tp = at.clone().add(new THREE.Vector3(0, fall.broke ? 0.32 : 0.22, 0.05));
+      tp = at.clone().add(new THREE.Vector3(0.06, fall.broke ? 0.26 : 0.2, 0.1));
       tl = at;
     } else if (front) {
       tp = new THREE.Vector3(s.x, s.y + tall * 0.6, s.z).addScaledVector(f, 0.15).add(new THREE.Vector3(0, 0.012, 0));
@@ -599,7 +598,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       camLook.copy(tl);
       camInit = true;
     }
-    const a = 1 - Math.exp(-dt * (fall ? 5 : front ? 3 : 6));
+    const a = 1 - Math.exp(-dt * (fall ? 14 : front ? 3 : 6));
     camPos.lerp(tp, a);
     camLook.lerp(tl, a);
     const cam = g.stage.camera;
