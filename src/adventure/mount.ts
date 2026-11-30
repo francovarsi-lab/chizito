@@ -349,11 +349,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     candle.quaternion.copy(pq.invert());
     const tip = candle.userData.tip as THREE.Vector3;
     const ws = parent.getWorldScale(new THREE.Vector3()).x || 1;
-    candle.scale.setScalar(1 / ws);
+    candle.scale.setScalar(0.7 / ws);
     candle.position.copy(tip);
     // El grupo de la vela tiene su origen en la torta: se compensa la altura de su primer hijo (la vela) para que la base quede en la mano.
     const c0 = candle.children[0];
-    if (c0) candle.position.add(new THREE.Vector3(-c0.position.x, -c0.position.y + 0.02, -c0.position.z).applyQuaternion(candle.quaternion).multiplyScalar(1 / ws));
+    if (c0) candle.position.add(new THREE.Vector3(-c0.position.x, -c0.position.y + 0.02, -c0.position.z).applyQuaternion(candle.quaternion).multiplyScalar(0.7 / ws));
   };
 
   /** Se cae de la mesa: desde ahí sigue en cámara lenta (lo maneja `update`). */
