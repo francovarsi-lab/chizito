@@ -24,7 +24,7 @@ import { buildHand, buildHandShadow, type HandView } from './hand3d';
  * CUMPLEAÑOS, que cumple deseos. X (lo que parece): llevarles la vela a los chizitos del bowl para que pidan "que no nos coman".
  * Y (la traición): el deseo es para uno solo; tu chizito los TUESTA con la vela para que las manos vayan a ellos y no a él.
  */
-const STORY: Record<string, { lines: string[]; goal?: string }> = {
+const STORY: Record<string, { lines: string[]; goal?: string; back?: boolean }> = {
   intro: {
     lines: [
       'En el bowl, los chizitos tiemblan: cada tanto baja una MANO y se lleva a uno a la boca de un nene.',
@@ -33,7 +33,7 @@ const STORY: Record<string, { lines: string[]; goal?: string }> = {
     ],
     goal: 'Cruzá la mesa hasta la TORTA (al fondo, a la derecha)',
   },
-  torta: { lines: ['¡La torta! Es altísima. Trepá por la crema: mantené ↑ contra la pared de cada piso.'], goal: 'Trepá la torta y agarrá LA VELA de arriba' },
+  torta: { back: true, lines: ['¡La torta! Es altísima. Trepá por la crema: mantené ↑ contra la pared de cada piso.'], goal: 'Trepá la torta y agarrá LA VELA de arriba' },
   vela: {
     lines: ['Tu chizito arranca LA VELA con la mano. Todavía está prendida.', '¡Los nenes te vieron! Ahora las manos bajan más seguido.'],
     goal: 'Llevá la vela al BOWL de los chizitos',
@@ -176,10 +176,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let acc = 0;
   let bigT = 0;
   let warned = 0;
-  let story: { lines: string[]; then?: () => void } | null = null;
+  let story: { lines: string[]; back?: boolean; then?: () => void } | null = null;
   let finale: { t: number } | null = null;
   /** Caída de la mesa: cámara lenta hasta el piso y, al golpear, las piezas se separan. */
-  let fall: { t: number; p: THREE.Vector3; v: THREE.Vector3; spin: THREE.Vector3; rot: THREE.Euler; broke: boolean; parts: { o: THREE.Object3D; parent: THREE.Object3D; m: THREE.Matrix4; v: THREE.Vector3; w: THREE.Vector3 }[] } | null = null;
+  let fall: { t: number; hit?: boolean; p: THREE.Vector3; v: THREE.Vector3; spin: THREE.Vector3; rot: THREE.Euler; broke: boolean; parts: { o: THREE.Object3D; parent: THREE.Object3D; m: THREE.Matrix4; v: THREE.Vector3; w: THREE.Vector3 }[] } | null = null;
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
   let camYaw = 0;
@@ -197,7 +197,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     const sc = STORY[id];
     if (!sc) return then?.();
     if (sc.goal) $('.goal span').textContent = sc.goal;
-    story = { lines: [...sc.lines], then };
+    story = { lines: [...sc.lines], back: sc.back, then };
     storyEl.querySelector('span')!.textContent = story.lines[0];
     storyEl.classList.add('on');
   };
@@ -375,7 +375,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     for (const node of g.construction.nodes.values()) {
       if (node === root || !node.object.parent) continue;
       const o = node.object;
-      fall.parts.push({ o, parent: o.parent!, m: o.matrix.clone(), v: new THREE.Vector3((Math.random() - 0.5) * 0.35, 0.2 + Math.random() * 0.3, (Math.random() - 0.5) * 0.35), w: new THREE.Vector3(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5) });
+      fall.parts.push({ o, parent: o.parent!, m: o.matrix.clone(), v: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.35, (Math.random() - 0.5) * 0.6), w: new THREE.Vector3(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5) });
       scene.attach(o);
     }
     fall.broke = true;
@@ -489,7 +489,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         fall.rot.z += fall.spin.z * k;
         if (fall.p.y + foot * 0.4 <= ROOM.floorY) {
           fall.p.y = ROOM.floorY - foot * 0.55;
-          shatter();
+          fall.hit = true;
         }
       } else {
         for (const p of fall.parts) {
@@ -511,6 +511,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       g.pivot.position.set(fall.p.x, fall.p.y + foot, fall.p.z);
       g.pivot.updateMatrixWorld(true);
       if (!fall.broke) view.limbs!(limbPose(dt));
+      // Se parte DESPUÉS de posar el cuerpo: las piezas se sueltan desde donde están de verdad.
+      if (fall.hit && !fall.broke) shatter();
     } else {
       g.pivot.quaternion.copy(standing(heading, roll, pitch));
       g.pivot.position.set(s.x, s.y + foot + (s.legs >= 2 ? Math.abs(Math.sin(gaitPh)) * 0.003 * Math.min(1, sp / 0.1) : 0), s.z);
@@ -558,7 +560,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       $('.clock small').textContent = `${Math.hypot(stp.x - s.x, stp.z - s.z).toFixed(1).replace('.', ',')} m`;
     }
     // ── Cámara: BAJA detrás del chizito; en la historia, de frente; cayendo, desde arriba siguiéndolo. ──
-    const front = !!story || !!finale;
+    const front = (!!story && !story.back) || !!finale;
     let dy = heading - camYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     camYaw += dy * Math.min(1, dt * (s.climb >= 0 ? 2 : 4));

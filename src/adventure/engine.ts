@@ -112,7 +112,8 @@ export const ADV = {
     { speed: 0.34, jump: 0.85, hop: 0.42 },
     { speed: 0.38, jump: 0.8, hop: 0 },
   ],
-  stepUp: 0.005,
+  /** Lo que mide hasta 1 cm se pisa sin saltar (platos, el plato de la torta). */
+  stepUp: 0.01,
   climbSpeed: 0.055,
   lives: 3,
   fallY: -0.12,
