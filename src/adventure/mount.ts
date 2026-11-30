@@ -233,7 +233,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       }
       if (e.type === 'eaten') {
         a.play('ko', 1);
-        end('¡TE COMIERON!', s.lives <= 0 ? 'Se te acabaron las vidas. Zigzagueá: la mano apunta adonde vas.' : 'No te escapaste a tiempo: apretá más rápido.');
+        const fell = s.events.some((x) => x.type === 'fall');
+        end(fell ? '¡TE CAÍSTE!' : '¡TE COMIERON!', fell ? 'Se te acabaron las vidas: fuera de la mesa no hay piso. Mirá el borde.' : s.lives <= 0 ? 'Se te acabaron las vidas. Zigzagueá: la mano apunta adonde vas.' : 'No te escapaste a tiempo: apretá más rápido.');
       }
     }
   };

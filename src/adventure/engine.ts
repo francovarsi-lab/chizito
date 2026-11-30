@@ -292,7 +292,10 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
       s.events.push({ type: 'eaten' });
       return;
     }
-    Object.assign(s, { x: s.checkpoint.x, z: s.checkpoint.z, y: s.checkpoint.y, vx: 0, vz: 0, vy: 0, stun: 20, safe: Math.round(ADV.safeAfter * 60) });
+    // Vuelve al último lugar seguro mirando hacia el centro de la mesa (si no, con ↑ apretado se volvía a caer).
+    const cx = (mi.bounds.x0 + mi.bounds.x1) / 2 - s.checkpoint.x;
+    const cz = (mi.bounds.z0 + mi.bounds.z1) / 2 - s.checkpoint.z;
+    Object.assign(s, { x: s.checkpoint.x, z: s.checkpoint.z, y: s.checkpoint.y, vx: 0, vz: 0, vy: 0, stun: 40, safe: Math.round(ADV.safeAfter * 60), heading: Math.atan2(cx, -cz) });
     s.events.push({ type: 'respawn' });
     return;
   }
