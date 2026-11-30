@@ -47,7 +47,7 @@ await skip();
 await shot('4-torta', 1);
 await walk(['ArrowUp'], 90);
 await shot('5-trepando', 1);
-for (let i = 0; i < 6; i++) { await walk(['ArrowUp'], 120); await skip(); }
+for (let i = 0; i < 12 && (await page.evaluate(() => window.__adv.state().step)) < 2; i++) { await walk(['ArrowUp'], 60); await skip(); }
 await shot('6-arriba-con-la-vela', 20);
 // Con la vela en la mano, caminando por la mesa.
 await set({ x: -0.9, z: -1.2, y: 0, vy: 0, climb: -1, heading: 0.6 });
