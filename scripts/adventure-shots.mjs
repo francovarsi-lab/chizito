@@ -45,11 +45,17 @@ await page.evaluate(() => { const h = window.__adv.state().hand; h.t = -1; });
 await walk(['ArrowUp'], 40);
 await shot('4-sombra-de-mano', 1);
 await page.evaluate(() => { window.__adv.state().hand.t = -99999; window.__adv.state().hand.phase = 'wait'; });
-// Trepando la torta.
-await walk(['ArrowUp'], 120);
+// Trepando la torta (la historia que sale al llegar se pasa sola).
+const skip = () => page.evaluate(() => window.__adv.step(0, { turn: 0, move: 0 }));
+await walk(['ArrowUp'], 20);
+await skip();
+await walk(['ArrowUp'], 100);
 await shot('5-trepando', 1);
 await walk(['ArrowUp'], 300);
+await skip();
+await walk(['ArrowUp'], 200);
 await shot('6-arriba', 1);
+await skip();
 // La vela y la vuelta: se teletransporta cerca del bowl con la vela.
 const st = await page.evaluate(() => ({ phase: window.__adv.state().phase, step: window.__adv.state().step, y: window.__adv.state().y }));
 console.log(st);
