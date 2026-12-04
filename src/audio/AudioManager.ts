@@ -17,9 +17,12 @@ import { probeFile } from '../assets/probe';
  *  (se enciende la vela), rugido (EL BROCOLOCO ruge), brocoloco-frase1/2/3, huevo-frase1/2/3,
  *  quinoa-frase1/2/3 (la voz de cada rival en su presentación: ver los subtítulos en `RIVALS` de mount.ts),
  *  poder-carga (carga un poder), poder-queso, poder-rodada, poder-metralla
+ *
+ * Aventura: caida (suena justo cuando el chizito se cae de la mesa, en cámara súper lenta; si el archivo existe, la cámara lenta
+ *  dura lo mismo que el audio, entre 3 y 14 s).
  */
-export type SoundId = 'pick' | 'drop' | 'crack' | 'crunch' | 'out' | 'golpe' | 'golpe-pesado' | 'bloqueo' | 'zumbido' | 'pifio' | 'escudo' | 'ko' | 'round' | 'pelea' | 'combo' | 'japish' | 'tuki' | 'pimba' | 'soplamoco' | 'risa' | 'musica-pelea' | 'apagon' | 'vela' | 'rugido' | 'brocoloco-frase1' | 'brocoloco-frase2' | 'brocoloco-frase3' | 'huevo-frase1' | 'huevo-frase2' | 'huevo-frase3' | 'quinoa-frase1' | 'quinoa-frase2' | 'quinoa-frase3' | 'poder-carga' | 'poder-queso' | 'poder-rodada' | 'poder-metralla' | 'atajada' | 'guardia-rota' | 'barrida' | 'pasito' | 'poder-nube' | 'poder-trompo' | 'poder-carozo' | 'poder-acupuntura' | 'poder-muralla' | 'poder-olor' | 'poder-arbolitos' | 'poder-raices' | 'poder-cascaras' | 'poder-avalancha' | 'poder-rearme' | 'musica-brocoloco' | 'musica-huevo' | 'musica-quinoa';
-const IDS: SoundId[] = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa'];
+export type SoundId = 'pick' | 'drop' | 'crack' | 'crunch' | 'out' | 'golpe' | 'golpe-pesado' | 'bloqueo' | 'zumbido' | 'pifio' | 'escudo' | 'ko' | 'round' | 'pelea' | 'combo' | 'japish' | 'tuki' | 'pimba' | 'soplamoco' | 'risa' | 'musica-pelea' | 'apagon' | 'vela' | 'rugido' | 'brocoloco-frase1' | 'brocoloco-frase2' | 'brocoloco-frase3' | 'huevo-frase1' | 'huevo-frase2' | 'huevo-frase3' | 'quinoa-frase1' | 'quinoa-frase2' | 'quinoa-frase3' | 'poder-carga' | 'poder-queso' | 'poder-rodada' | 'poder-metralla' | 'atajada' | 'guardia-rota' | 'barrida' | 'pasito' | 'poder-nube' | 'poder-trompo' | 'poder-carozo' | 'poder-acupuntura' | 'poder-muralla' | 'poder-olor' | 'poder-arbolitos' | 'poder-raices' | 'poder-cascaras' | 'poder-avalancha' | 'poder-rearme' | 'musica-brocoloco' | 'musica-huevo' | 'musica-quinoa' | 'caida';
+const IDS: SoundId[] = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida'];
 
 const EXTENSIONS: [string, number[]][] = [
   ['ogg', [0x4f, 0x67, 0x67, 0x53]], // OggS
@@ -69,21 +72,42 @@ export class AudioManager {
     return this.ctx;
   }
 
+  /** Los efectos se cargan al primer gesto; las CANCIONES no (decodificadas ocupan ~50 MB cada una): ver `loadSong`. */
   private async loadFiles(): Promise<void> {
-    await Promise.all(
-      IDS.map(async (id) => {
-        for (const [ext, magic] of EXTENSIONS) {
-          const buf = await probeFile(`${import.meta.env.BASE_URL}assets/sounds/${id}.${ext}`, magic);
-          if (!buf) continue;
-          try {
-            this.files.set(id, await this.ctx!.decodeAudioData(buf));
-            return;
-          } catch {
-            /* formato no soportado: probar el siguiente */
-          }
-        }
-      }),
-    );
+    await Promise.all(IDS.filter((id) => !id.startsWith('musica-')).map((id) => this.loadFile(id)));
+  }
+
+  private async loadFile(id: SoundId): Promise<void> {
+    for (const [ext, magic] of EXTENSIONS) {
+      const buf = await probeFile(`${import.meta.env.BASE_URL}assets/sounds/${id}.${ext}`, magic);
+      if (!buf) continue;
+      try {
+        this.files.set(id, await this.ctx!.decodeAudioData(buf));
+        return;
+      } catch {
+        /* formato no soportado: probar el siguiente */
+      }
+    }
+  }
+
+  private songs = new Map<SoundId, Promise<void>>();
+  /** Baja y decodifica UNA canción (y la de respaldo `musica-pelea`) recién cuando hace falta; suelta las otras. */
+  private loadSong(song: SoundId): Promise<void> {
+    for (const id of [...this.files.keys()]) if (id.startsWith('musica-') && id !== song && id !== 'musica-pelea') {
+      this.files.delete(id);
+      this.songs.delete(id);
+    }
+    const one = (id: SoundId): Promise<void> => {
+      if (!this.songs.has(id)) this.songs.set(id, this.loadFile(id));
+      return this.songs.get(id)!;
+    };
+    return one(song).then(() => (this.files.has(song) ? undefined : one('musica-pelea')));
+  }
+  private musicReq = 0;
+
+  /** Duración (s) del archivo propio de un sonido, o null si no hay archivo (suena el sintetizado). */
+  duration(id: SoundId): number | null {
+    return this.files.get(id)?.duration ?? null;
   }
 
   /** `intensity` 0..1 modula volumen y brillo del sonido (p. ej. profundidad o velocidad). */
@@ -120,7 +144,7 @@ export class AudioManager {
       return;
     }
     // Sin archivo propio: suenan como el más parecido (ids listos para grabar).
-    const alias: Partial<Record<SoundId, SoundId>> = { tuki: 'japish', atajada: 'bloqueo', 'guardia-rota': 'escudo', barrida: 'golpe-pesado', pasito: 'drop', 'poder-nube': 'poder-queso', 'poder-trompo': 'zumbido', 'poder-carozo': 'golpe-pesado', 'poder-acupuntura': 'golpe', 'poder-muralla': 'escudo', 'poder-olor': 'poder-queso', 'poder-arbolitos': 'poder-metralla', 'poder-cascaras': 'poder-metralla', 'poder-avalancha': 'poder-metralla', 'poder-rearme': 'poder-carga' };
+    const alias: Partial<Record<SoundId, SoundId>> = { tuki: 'japish', atajada: 'bloqueo', 'guardia-rota': 'escudo', barrida: 'golpe-pesado', pasito: 'drop', 'poder-nube': 'poder-queso', 'poder-trompo': 'zumbido', 'poder-carozo': 'golpe-pesado', 'poder-acupuntura': 'golpe', 'poder-muralla': 'escudo', 'poder-olor': 'poder-queso', 'poder-arbolitos': 'poder-metralla', 'poder-cascaras': 'poder-metralla', 'poder-avalancha': 'poder-metralla', 'poder-rearme': 'poder-carga', caida: 'zumbido' };
     if (alias[id]) return this.play(alias[id]!, intensity);
     switch (id) {
       case 'crack':
@@ -343,12 +367,21 @@ export class AudioManager {
    */
   musicOn(on: boolean, song: SoundId = 'musica-pelea'): void {
     const ctx = this.ctx;
+    const req = ++this.musicReq;
     if (!on || !ctx || ctx.state !== 'running') {
       this.music?.stop();
       this.music = null;
       return;
     }
     if (this.music) return;
+    // La canción se baja recién ahora (unos cientos de ms); si mientras tanto se apagó o se pidió otra, no arranca.
+    void this.loadSong(song).then(() => {
+      if (req === this.musicReq && !this.music) this.startMusic(song);
+    });
+  }
+
+  private startMusic(song: SoundId): void {
+    const ctx = this.ctx!;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0, ctx.currentTime);
     out.gain.linearRampToValueAtTime(this.musicHush ? 0 : 0.32, ctx.currentTime + 2.2);

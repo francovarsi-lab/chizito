@@ -6,6 +6,9 @@
  */
 export async function probeFile(url: string, magic: string | number[]): Promise<ArrayBuffer | null> {
   try {
+    // Primero sólo la cabecera: un archivo que no existe no baja nada (antes se bajaba index.html por cada sonido probado).
+    const hd = await fetch(url, { method: 'HEAD', cache: 'no-cache' });
+    if (!hd.ok || (hd.headers.get('content-type') ?? '').includes('text/html')) return null;
     const res = await fetch(url, { cache: 'no-cache' });
     if (!res.ok) return null;
     const buf = await res.arrayBuffer();

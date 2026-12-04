@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { tableclothMaterial, woodMaterial } from '../assets/procedural/surfaces';
+import { tableclothMaterial } from '../assets/procedural/surfaces';
+import { mulberry32 } from '../util/noise';
 
 /**
  * Habitación simple y lógica para la fiesta: una mesa de cumpleaños con patas y el mantel cayendo por los
- * costados, piso de madera, tres paredes LISAS (fondo e izquierda/derecha) con zócalo blanco y techo. Las
+ * costados, piso de madera, cuatro paredes LISAS (cerrada: ningún fondo pintado se ve desde ningún lado) con zócalo blanco y techo. Las
  * guirnaldas se clavan en la pared del fondo (ver `Party`). Medidas reales (1 u = 1 m); la mesa está en y = 0.
  *
  *   x: −3,8 ……… pared izq.            mesa GIGANTE 6 × 4,7 m (x ±3, z −4,4 … +0,3), con el borde de atrás contra la pared           pared der. ……… +3,8
@@ -40,7 +41,8 @@ export function buildRoom(): Room {
   const tcz = (t.zFront + t.zBack) / 2;
 
   // Mesa: tapa de madera y cuatro patas.
-  const wood = woodMaterial();
+  // La tapa queda tapada por el mantel y las patas se ven de lejos: color liso (la veta procedural costaba ~370 ms al abrir).
+  const wood = new THREE.MeshStandardMaterial({ name: 'madera', color: '#d9b98f', roughness: 0.55 });
   const top = new THREE.Mesh(new THREE.BoxGeometry(tw, 0.03, td), wood);
   top.position.set(0, -0.015, tcz);
   top.receiveShadow = true;
@@ -79,8 +81,10 @@ export function buildRoom(): Room {
     g.add(skirt);
   }
 
-  // Piso de madera clara.
-  const floorMat = new THREE.MeshStandardMaterial({ name: 'piso', color: '#e2c29a', roughness: 0.62 });
+  // Piso de tablas de madera clara: da la escala y, en la caída de la aventura, se lo ve acercarse.
+  const planks = floorTexture();
+  planks.repeat.set((sideX * 2) / 0.48, (frontZ - backZ) / 0.96);
+  const floorMat = new THREE.MeshStandardMaterial({ name: 'piso', map: planks, roughness: 0.62 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(sideX * 2, frontZ - backZ), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, floorY, (frontZ + backZ) / 2);
@@ -98,10 +102,15 @@ export function buildRoom(): Room {
   const right = left.clone();
   right.rotation.y = -Math.PI / 2;
   right.position.x = sideX;
+  // Pared de ADELANTE (detrás de la cámara del constructor): la habitación queda cerrada. Sin ella, al mirar hacia atrás en la
+  // aventura se veía el fondo (un living pintado "al infinito") deslizarse con la cámara.
+  const front = back.clone();
+  front.rotation.y = Math.PI;
+  front.position.z = frontZ;
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(sideX * 2, frontZ - backZ), new THREE.MeshStandardMaterial({ color: '#fbf1ea', roughness: 0.95 }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(0, ceilingY, (frontZ + backZ) / 2);
-  for (const w of [back, left, right, ceiling]) {
+  for (const w of [back, front, left, right, ceiling]) {
     w.receiveShadow = true;
     g.add(w);
   }
@@ -128,6 +137,40 @@ export function buildRoom(): Room {
 }
 
 /** Plano horizontal con UV en metros / `tile`. */
+/** Cuatro tablas de 12 cm × 96 cm (canvas, barato), con la junta corrida y vetas finas. */
+function floorTexture(): THREE.CanvasTexture {
+  const W = 512, H = 1024, N = 4, pw = W / N;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const x = cv.getContext('2d')!;
+  const rnd = mulberry32(11);
+  for (let i = 0; i < N; i++) {
+    const x0 = i * pw;
+    const j = H * (0.15 + 0.7 * rnd());
+    for (const [y0, y1] of [[0, j], [j, H]]) {
+      x.fillStyle = `hsl(${30 + rnd() * 6}, ${38 + rnd() * 10}%, ${70 + rnd() * 8}%)`;
+      x.fillRect(x0, y0, pw, y1 - y0);
+      for (let k = 0; k < 16; k++) {
+        const gx = x0 + 4 + rnd() * (pw - 8);
+        x.strokeStyle = `rgba(120, 72, 30, ${0.06 + rnd() * 0.1})`;
+        x.lineWidth = 0.6 + rnd() * 1.4;
+        x.beginPath();
+        for (let y = y0; y <= y1; y += 16) x.lineTo(gx + Math.sin(y * 0.01 + k) * 3, y);
+        x.stroke();
+      }
+      x.fillStyle = 'rgba(90, 52, 20, 0.55)';
+      x.fillRect(x0, y0, pw, 2); // junta entre tablas a lo largo
+    }
+    x.fillRect(x0, 0, 2, H); // ranura entre columnas
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 function planeXZ(w: number, d: number, tile: number): THREE.BufferGeometry {
   const geo = new THREE.PlaneGeometry(w, d, 1, 1);
   geo.rotateX(-Math.PI / 2);

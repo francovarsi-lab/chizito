@@ -138,7 +138,8 @@ export const ADV = {
   stepUp: 0.01,
   climbSpeed: 0.055,
   lives: 3,
-  fallY: -0.12,
+  /** Apenas pasa el borde (2 cm abajo de la mesa) ya cuenta como caída: el resto lo hace `mount.ts` en cámara súper lenta. */
+  fallY: -0.02,
   hand: { wait: [1.2, 2.6], warn: 1.0, down: 0.28, close: 0.16, up: 0.7, top: 0.45, grab: 0.05, lead: 1.35, reach: 0.03, angry: 0.6 },
   mashNeed: 10,
   mashTime: 2.6,

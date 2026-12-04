@@ -18,7 +18,7 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
   Meshy (30).
 - Sonidos: los va a grabar él; dejar ids de sonido listos para reemplazar por archivos.
 - SIEMPRE, al terminar cada tanda, pasarle el LINK PARA JUGAR (y para pasarle a sus amigos). El link fijo de la rama es
-  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-stoic-newton-87biy2-el-mejor-lugar`):
+  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-determined-bardeen-ciacxz-el-mejor-lugar`; la anterior era `claude-stoic-newton-87biy2`):
   siempre muestra el último deploy de la rama. Vercel: proyecto `chizito`, equipo `team_JOLVbkkbKQEXlwexy9OhUAzu`; la protección
   "Vercel Authentication" está APAGADA (2026-11-21, pedido del usuario) para que cualquiera abra el link sin pedir permiso.
 
@@ -740,29 +740,43 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - El NOMBRE se pide sólo al TERMINAR una corrida o un desafío ("¿TE ANOTÁS?", con el último ya escrito; "NO, GRACIAS" = no se
   manda). No hay botón de apodo.
 
-## Aventura "¡QUE NO TE COMAN!" (A2, 2026-11-30) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`
-- Botón AVENTURA (rojo y grande, arriba de PELEAR). Para entrar el chizito necesita CARA (ketchup), BRAZOS y PIERNAS
-  (`adventureNeeds`: si falta algo, el cartelito dice qué). Mientras se juega se esconden `#info`, las ayudas y los botones.
-- MESA GIGANTE PARA TODO (`ROOM.table` 6 × 4,7 m: x ±3, z −4,4…+0,3; paredes a ±3,8 y −4,43): el constructor sigue adelante al
-  centro. TORTA DE TRES PISOS (21 cm) al fondo a la derecha (2,1; −3,7), con LA VELA del medio ('vela'). 85 cosas de fiesta
-  con semilla fija (`Party.ts`): vasos parados ('push': se empujan), vasos dados vuelta y torres ('shelter': esconderse con E),
-  pilas de servilletas impresas, platos, cajitas de jugo con sorbete ('push') y CHARCOS de cola ('puddle', pegajosos). La
-  gaseosa del fondo (`makeBottle`) es una COLA genérica (líquido oscuro, etiqueta roja con onda blanca, sin marca).
-  `userData.adv`: 'climb' (la crema se trepa), 'skip', 'shelter', 'push', 'puddle'.
-- `engine.ts` (puro): tanque, cosas = cilindros con altura (`Plat`; lo de ≤ 1 cm se pisa), la crema se trepa manteniendo ↑,
-  SALTO con lógica (se agacha `squat` cuadros, despega con la velocidad que traía + envión de las piernas, en el aire casi no se
-  corrige `airControl`, al caer amortigua `land` y frena), EMPUJAR (caminando contra lo 'push': se corre más lento; fuera de la
-  mesa se cae y queda `gone`; vuelve a su lugar al empezar de nuevo), ESCONDERSE (E junto a un 'shelter': la mano no apunta ni
-  agarra; E o moverse para salir), FUERA DE LA MESA NO HAY PISO (perdés), confites, charcos, la mano que agarra (3 agarrones =
-  te comen). La MANO QUE BARRE se SACÓ (pedido de Franco). Misión = pasos 'goto'/'take'.
-- `mount.ts`: camina con sus extremidades (`creatureView` + `FighterView.limbs(qs)`: piernas alternadas, brazos al revés, se
-  agacha al saltar, trepa con los brazos) y agarra LA VELA con la mano. CAÍDA: cámara lenta ×0,15, la cámara ADELANTE mirándole
-  la CARA (no la espalda); en el piso queda boca arriba y las piezas SE ROMPEN según su forma (`breakGeometry`: los palos se
-  quiebran en 2–3 tramos de su propia malla; lo redondo, como la bola del chupetín, estalla en cascos; el ketchup y el chizito
-  quedan enteros). Cámara BAJA detrás; en la historia, de frente.
-- HISTORIA PROVISORIA (`STORY`/`ENDING`; la luz no es el tema): la vela de cumpleaños CUMPLE DESEOS; los chizitos del bowl
-  quieren pedir "que no nos coman" (X); tu chizito la trae y los TUESTA para que las manos vayan a ellos (Y).
-- Pruebas: `node scripts/adventure-test.mjs` (motor, 18 OK), capturas `node scripts/adventure-shots.mjs [dir]`.
+## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`
+- EL JUEGO ARRANCA POR LA AVENTURA: después de la intro no sale el cartel de ingredientes (tecla I) sino el CARTEL DE MISIÓN
+  (`#adv-mission`, arriba a la izquierda): misión 1 "¡A CORRER!" pide DOS PIERNAS (cuenta en vivo 0/2 → ✔; se recuenta sólo
+  cuando cambia la construcción). El botón rojo ¡A CORRER! late cuando está listo. PELEAR sigue disponible directo.
+  Requisito de la aventura: sólo 2 piernas (`adventureNeeds`); cara y brazos son opcionales. Lógica "armar y rearmar": cada
+  etapa pide piezas nuevas (misión 2 "¡A TREPAR!": brazos; la escalada todavía NO existe, el botón dice CORRER DE NUEVO).
+- Recorrido de la misión 1: arranca adelante a la izquierda y corre hasta la TORTA (al fondo a la derecha) esquivando la mano,
+  confites y charcos (empujar vasos y esconderse siguen). Al llegar: cámara que se aleja y mira la torta de abajo hacia arriba
+  (lente 20 → 14 mm), "Para trepar vas a necesitar BRAZOS" y cartel ¡LLEGASTE! (VOLVER A ARMAR / CORRER DE NUEVO).
+- TORTA SANA Y EXAGERADAMENTE ALTA (`render/Party.ts`, `CAKE`): cumpleañito del hijo de padres hippies. Diez pisos de bizcochuelo
+  de ZANAHORIA con nueces (textura de miga en canvas) y capas de YOGUR, ≈ 1,15 m (el chizito mide 5 cm), apenas torcida; frutillas,
+  arándanos con menta y rodajas de kiwi en el borde de cada piso; una vela de cera de abejas. Frutas y gotas = `InstancedMesh`.
+  El piso de abajo (r 0,24) es el que choca; NO se trepa (no tiene 'climb'). Se ve desde la intro como la meta.
+- CAÍDA DE LA MESA (cuenta apenas pasa el borde, `ADV.fallY` −2 cm): PLANO CENITAL que cae CON el chizito, en cámara SÚPER LENTA
+  (~6,5 s hasta el piso; si existe `public/assets/sounds/caida.(mp3|ogg|wav)`, suena al empezar y la caída dura lo que el audio,
+  entre 3 y 14 s). Se da vuelta BOCA ARRIBA con la cara (la que dibujó) mirando a la cámara, la cabeza hacia la mesa, PATALEA
+  (en tiempo real, se ve aun en cámara lenta; si tiene brazos, los agita) y pone CARA DE PREOCUPADO (`adventure/face.ts`). La cámara
+  frena 30 cm antes del piso y él se parte (`breakGeometry`, como antes). Franjas negras de cine durante la caída y la llegada.
+  Al empezar, el envión lo saca 4,5 cm del borde a velocidad real (`fall.clear`): si no, caía escondido detrás del faldón del mantel.
+  PISO DE TABLAS (canvas en `Room.ts`): da la escala y se lo ve acercarse en la caída (antes era liso: no se sentía caer).
+- CARA DE PREOCUPADO (`face.ts`, `planFace` puro): interpreta los trazos de ketchup sobre el chizito raíz en el plano de la cara:
+  BOCA = el trazo más bajo con lo que tenga adentro (comisuras abajo; línea → además ondulada; abierta → más angosta y alta),
+  CEJAS = trazos alargados (hasta ~65°) con un ojo debajo: quedan en "/ \" en un ángulo ABSOLUTO (unas cejas enojadas se dan
+  vuelta), una sola ceja sobre los dos ojos sube al medio; PELO = lo alargado arriba de las cejas (no se toca); OJOS = el resto de
+  arriba AGRUPADO EN RASGOS (un ojo de varios trazos se agranda entero, ×1,2); nariz igual. Sin cejas y con dos ojos: agrega dos
+  cejas preocupadas durante la caída. Prueba: `node scripts/face-test.mjs`. Se rehace cada trazo con `createKetchupStroke` en 3 pasos (geometrías armadas al entrar; mismo
+  material, no compila nada). Límite: pensado para la cara clásica; un dibujo raro se deforma igual pero puede leerse menos.
+- HABITACIÓN CERRADA: pared de adelante en `Room.ts` y SIN fondo pintado (`scene.background` = color de la pared). Antes el fondo
+  era un cubo del living procedural "al infinito": no hacía paralaje y en la aventura se veía deslizarse (y ocupaba ~70 MB de video).
+- `engine.ts` (puro): igual que A2 (tanque, cilindros, salto con lógica, empujar, esconderse, confites, charcos, la mano que agarra).
+  `mount.ts`: misión = un paso 'goto' a la torta. Se sacaron la vela en la mano, el bowl, el final de los chizitos tostados.
+- Pruebas: `node scripts/adventure-test.mjs` (motor, 18 OK), capturas `node scripts/adventure-shots.mjs [dir]` (recorrido nuevo:
+  misión, carrera, llegada, caída cenital).
+- RENDIMIENTO (2026-12-04): las canciones se bajan y decodifican recién al entrar a la pelea (antes, al primer clic: ~150 MB y un
+  tirón); `probeFile` pregunta con HEAD antes de bajar (no baja index.html por cada sonido que no existe); hilos de los globos sin
+  rehacer mallas por cuadro; servilletas = una malla por pila con un material (antes ~800 llamadas de dibujo); la tapa y las patas de
+  la mesa sin la veta procedural de 1024² (estaba tapada por el mantel y costaba ~370 ms al abrir).
 - PARTÍCULAS QUE SE FUNDEN CON LA TABLA (2026-11-29, `fight/fx.ts`): cada cuadradito de humo/chispas se desvanece al acercarse a la
   tabla (altura de cada punto del sprite, sin textura de profundidad); lo que cae queda apoyado un poco arriba y se funde abajo.
 - ESCARBADIENTES CONTRA LA QUINOA: se hunde igual pero no se traba y desgrana (sangrado). Ver BALANCE.md.

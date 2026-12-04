@@ -37,15 +37,9 @@ export async function setupEnvironment(renderer: THREE.WebGLRenderer, scene: THR
   const room = buildRoom();
   scene.environment = pmrem.fromScene(room, 0.02, 0.05, 30).texture;
   scene.environmentIntensity = env.proceduralIntensity;
-  // Fondo nítido aparte (la profundidad de campo se encarga del desenfoque).
-  const rt = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const cubeCam = new THREE.CubeCamera(0.05, 30, rt);
-  cubeCam.position.copy(CONFIG.camera.position);
-  room.add(cubeCam);
-  cubeCam.update(renderer, room);
-  scene.background = rt.texture;
-  scene.backgroundBlurriness = 0;
-  scene.backgroundIntensity = 1;
+  // Sin fondo pintado: la habitación (Room.ts) está cerrada y lo tapa todo. El cubo del living "al infinito" no hacía paralaje
+  // (se deslizaba con la cámara en la aventura) y ocupaba ~70 MB de la placa de video. Color de la pared por si asoma algo.
+  scene.background = new THREE.Color('#f7dcd2');
   pmrem.dispose();
   return 'procedural';
 }

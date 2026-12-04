@@ -212,7 +212,7 @@ async function main() {
       // Al llegar, el chizito "salta" a escena y se muestra dónde está su frente.
       shake.intro(0.03);
       interaction.showFront();
-      infoCard.show(true);
+      // El juego arranca por la AVENTURA: el cartel de misión (adventure/mount.ts) dice qué armar. Ingredientes: tecla I.
     });
   };
   const wantsIntro = params.has('capture') ? params.has('intro') : !params.has('sinintro');
@@ -250,7 +250,6 @@ async function main() {
     window.addEventListener('keydown', go, true);
   } else {
     shake.intro(0.045);
-    infoCard.show(true);
   }
   // Shaders del constructor compilados en paralelo (KHR_parallel_shader_compile) mientras se ve el cargador,
   // así el primer cuadro no se traba. Tope de 4 s por si el driver nunca avisa.

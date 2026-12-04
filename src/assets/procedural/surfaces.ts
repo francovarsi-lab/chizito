@@ -1,53 +1,8 @@
 import * as THREE from 'three';
-import { Simplex3, mulberry32 } from '../../util/noise';
-import { HeightField, Profiles, dataTexture } from './HeightField';
+import { mulberry32 } from '../../util/noise';
+import { HeightField, Profiles } from './HeightField';
 
-/** Texturas de superficies del set: madera de la mesa, mantel de cumpleaños, cartón/papel. */
-
-export function woodMaterial(): THREE.MeshPhysicalMaterial {
-  const size = 1024;
-  const n = new Simplex3(42);
-  const col = new Uint8Array(size * size * 4);
-  const rough = new Uint8Array(size * size * 4);
-  const hf = new HeightField(size);
-  const light = new THREE.Color('#e6cfae'); // madera clara (look suave)
-  const dark = new THREE.Color('#c9a77f');
-  const c = new THREE.Color();
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const v = y / size;
-      // Vetas: anillos estirados a lo largo de U, perturbados.
-      const warp = n.fbm(u * 2, v * 6, 0.5, 3) * 1.8;
-      const ring = Math.sin((v * 34 + warp) * Math.PI);
-      const fiber = n.noise(u * 60, v * 900, 3.3) * 0.5 + 0.5;
-      let t = 0.5 + 0.35 * ring + 0.25 * (fiber - 0.5);
-      t = THREE.MathUtils.clamp(t + n.fbm(u * 3, v * 3, 9, 2) * 0.25, 0, 1);
-      c.copy(dark).lerp(light, t);
-      const i = (y * size + x) * 4;
-      col[i] = c.r * 255;
-      col[i + 1] = c.g * 255;
-      col[i + 2] = c.b * 255;
-      col[i + 3] = 255;
-      const r = 0.42 + (1 - t) * 0.18 + fiber * 0.08;
-      rough[i] = rough[i + 1] = rough[i + 2] = r * 255;
-      rough[i + 3] = 255;
-      hf.data[y * size + x] = ring * 0.2 + fiber * 0.35;
-    }
-  }
-  const map = dataTexture(col, size, THREE.SRGBColorSpace);
-  const roughnessMap = dataTexture(rough, size, THREE.NoColorSpace);
-  const normalMap = hf.toNormalMap(1.5);
-  return new THREE.MeshPhysicalMaterial({
-    name: 'wood',
-    map,
-    roughnessMap,
-    normalMap,
-    roughness: 1,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.35,
-  });
-}
+/** Texturas de superficies del set: mantel de cumpleaños, cartón/papel. */
 
 /**
  * Mantel de cumpleaños de plástico CELESTE con confeti impreso y arrugas suaves (el celeste hace resaltar
