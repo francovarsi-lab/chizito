@@ -33,30 +33,53 @@ const walk = async (keys, frames, dt) => {
 const set = (o) => page.evaluate((o) => Object.assign(window.__adv.state(), o), o);
 const skip = () => page.evaluate(() => window.__adv.step(0, { turn: 0, move: 0 }));
 await page.waitForTimeout(600); // el cartel de misión se actualiza cada 250 ms
+const kid = (o) => page.evaluate((o) => Object.assign(window.__adv.state().kid, o), o);
+/** El nene mirando fijo al chizito (barriendo sin moverse). */
+const stare = (meter = 0) => page.evaluate((m) => { const s = window.__adv.state(), K = window.__adv.mission().kid; const y = Math.atan2(s.z - K.z, s.x - K.x); Object.assign(s.kid, { phase: 'scan', t: 0, dur: 1e9, yaw: y, a0: y, a1: y, meter: m }); }, meter);
+const eatLong = () => kid({ phase: 'eat', t: 0, dur: 1e9, meter: 0 });
 await shot('0-constructor-mision');
 await page.evaluate(() => window.__adv.btn.click());
 await shot('1-historia-de-frente', 40);
-for (let i = 0; i < 2; i++) await key('Space');
-await page.evaluate(() => { window.__adv.state().hand.t = -99999; });
+for (let i = 0; i < 3; i++) await key('Space');
+await eatLong();
 await shot('2-arranca-camara-baja', 30);
-await walk(['ArrowUp'], 24);
-await shot('3-corriendo', 1);
-// Cerca de la torta (lejísimos del arranque): llega y la cámara la mira de abajo hacia arriba.
-await set({ x: 1.8, z: -3.35, heading: Math.atan2(0.3, 0.35) });
-await walk(['ArrowUp'], 30);
-await shot('4-llegando-a-la-torta', 1);
-for (let i = 0; i < 6 && !(await page.evaluate(() => window.__adv.state().events.some((e) => e.type === 'step'))); i++) await walk(['ArrowUp'], 20);
-await shot('5-torta-de-abajo-arriba', 120, 1 / 30);
-for (let i = 0; i < 2; i++) await key('Space');
-await shot('6-llegaste', 2);
-// Se cae de la mesa: plano cenital que cae con él, en cámara súper lenta, con cara de preocupado.
+await walk(['ArrowUp'], 14);
+await shot('3-caminando', 1);
+await walk(['ArrowUp', 'ShiftLeft'], 10);
+await shot('4-corriendo', 1);
+await key('Space');
+await shot('5-salto', 14);
+// Cubrirse detrás de lo más cercano al nene que sirva (alto, no trepable): la cámara sobre el hombro, se lo ve comer.
+await page.evaluate(() => {
+  const mi = window.__adv.mission(), K = mi.kid, s = window.__adv.state();
+  const c = mi.plats.filter((p) => !p.climb && !p.shelter && p.top > 0.03 && p.r < 0.3 && Math.hypot(p.x - K.x, p.z - K.z) > 0.5).sort((a, b) => Math.hypot(a.x - K.x, a.z - K.z) - Math.hypot(b.x - K.x, b.z - K.z))[0];
+  const u = Math.atan2(c.z - K.z, c.x - K.x);
+  Object.assign(s, { x: c.x + Math.cos(u) * (c.r + 0.03), z: c.z + Math.sin(u) * (c.r + 0.03), vx: 0, vz: 0, y: 0 });
+});
+await walk([], 4);
+await key('KeyE');
+await shot('6-cubierto-sobre-el-hombro', 40);
+// A la vista del nene: sospecha (?) → te ve (!) con asco → te agarra → te tira al piso.
+await key('ArrowUp');
+await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: 2.35, z: -2.45, cover: -1 }); });
+await eatLong();
+await walk([], 40); // que la cámara llegue (el salto de lugar es de la prueba)
+await stare(0.32);
+await shot('7-sospecha', 10);
+await stare(0.995);
+await shot('8-te-vio-asco', 24);
+await shot('9-te-agarra', 50);
+await shot('10-te-revolea', 56);
+await shot('11-cae-del-nene', 30, 1 / 20);
+await shot('12-cae-cerca-del-piso', 60, 1 / 10);
+await shot('13-tirado', 40, 1 / 10);
+// Llega a la torta: la cámara la mira de abajo hacia arriba; para treparla hacen falta brazos.
 await page.evaluate(() => document.querySelector('#adv [data-a=again]').click());
 await skip();
-await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: -1.5, z: 0.24, heading: Math.PI }); s.hand.t = -99999; });
-await walk(['ArrowUp'], 12);
-await shot('7-cae-arranca', 20);
-await shot('8-cae-boca-arriba', 40, 1 / 20);
-await shot('9-cae-cerca-del-piso', 40, 1 / 10);
-await shot('10-se-parte', 40, 1 / 10);
+await eatLong();
+await set({ x: 1.8, z: -3.35, heading: Math.atan2(0.3, 0.35) });
+await walk(['ArrowUp'], 30);
+for (let i = 0; i < 6 && !(await page.evaluate(() => window.__adv.state().events.some((e) => e.type === 'step'))); i++) await walk(['ArrowUp'], 20);
+await shot('14-torta-de-abajo-arriba', 120, 1 / 30);
 console.log(errors);
 await browser.close();

@@ -1,4 +1,4 @@
-# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-04)
+# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-05)
 
 ## PROMPT PARA PEGAR EN EL CHAT NUEVO
 > Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/determined-bardeen-ciacxz` (sigue a `claude/stoic-newton-87biy2`; nunca main, sin pull
@@ -18,6 +18,29 @@
 - DESCARTADO, no volver a poner: barra de aire, "NIVEL N", "¡MAREADO!", "trastabilla"/"se está estabilizando"/"atajada"
   (se dice ¡BLOQUEADO!), pasteles, granitos flotando en la quinoa, la bola de quinoa, "arboletes" (son ARBOLITOS), la mano que
   barre de costado en la aventura, la historia de "se cortó la luz" (la fiesta está iluminada: no tiene sentido).
+
+## Hecho el 2026-12-05 (detalle en CLAUDE.md, sección Aventura A3)
+- SIGILO CON EL NENE GORDO JIPI (`adventure/kid.ts`, por partes en código; referencia de personaje de Franco: nene gordito de
+  dibujito, no el estilo gráfico): parado al lado de la mesa (derecha, cerca de la torta), remera batik, vincha con margarita,
+  medias rayadas, sandalias; COME bastones de zanahoria de su plato mirando para abajo (ve sólo cerca del plato), cada tanto
+  LEVANTA LA CABEZA (aviso) y BARRE la mesa con la mirada. Si te ve el tiempo suficiente (medidor del OJO arriba a la izquierda;
+  quieto se ve poco, caminando más, corriendo muchísimo): "?" (sospecha) → "!" → cara de ASCO en primer plano ("¡IUUU, UN
+  CHIZITO! ¡QUÉ ASCO!") → la mano te agarra → te REVOLEA AL PISO al lado de él (la caída cenital lo muestra).
+  Se sacó la mano que bajaba del cielo y las vidas.
+- ESCONDERSE (E): de espaldas a algo alto (vaso, cajita, botella), del lado contrario al nene; la cámara pasa a SOBRE EL HOMBRO
+  y se lo ve comer; ← → espía por el otro lado; ↑ o E sale. Debajo de un vaso dado vuelta sigue valiendo. La mirada es una línea
+  de visión de verdad: lo alto tapa sólo si estás pegado. DISTRAER: empujar un vaso fuera de la mesa → el nene mira el ruido.
+- SHIFT = correr (más rápido, se ve más). Las DOS piernas PISAN (IK de dos apoyos, cualquier largo: con una más larga el cuerpo se
+  ladea); paso con arco, uno por vez; agachado abre los pies; en el aire las recoge y las estira para caer; estirar y aplastar.
+- La torta ya no termina el juego: "para treparla vas a necesitar BRAZOS: volvé a la ZONA DE ARMADO" (el centro de la mesa,
+  donde empezás) → al llegar, al constructor con la misión 2 (BRAZOS) → ¡A LA TORTA! → cartel "CARROT CAKE en obra".
+- CARA OBLIGATORIA también para la aventura (cartel de misión con dos casillas: cara y piernas).
+- SOMBRAS en la aventura: el sol sigue al chizito con un mapa chico (nítido) y proyectan el chizito, los recipientes, todo lo
+  de la mesa, los confites y el nene.
+- GLOBOS sueltos de helio contra el TECHO (hilos colgando; dos medio desinflados más abajo; uno cerca de la vela de la torta,
+  para la historia). Antes estaban atados a la mesa.
+- TORTA más alta y épica: 15 pisos (~1,5 m con la vela), se llama CARROT CAKE.
+- El palito del CHUPETÍN no se parte nunca: se separa entero; sólo estalla la bola.
 
 ## Hecho el 2026-12-04 (detalle en CLAUDE.md, sección Aventura A3)
 - El juego ARRANCA POR LA AVENTURA: cartel de MISIÓN después de la intro ("¡A CORRER!: ponele DOS PIERNAS", 0/2 → ✔) y botón
@@ -47,20 +70,32 @@
 - AVENTURA "¡QUE NO TE COMAN!" (A1 → A2): ver abajo.
 
 ## Aventura: cómo está hoy (`src/adventure/`)
-- Botón AVENTURA (rojo, arriba de PELEAR). Exige CARA (ketchup), BRAZOS y PIERNAS; si falta algo, el cartelito dice qué.
-- Motor puro `engine.ts` (determinista, 60 Hz; prueba `node scripts/adventure-test.mjs`, 18 OK): tanque (← → girar, ↑ caminar,
-  ↓ atrás), cosas de la mesa = cilindros con altura (lo de ≤ 1 cm se pisa, lo bajo se sube saltando con carrera, la crema de la
-  torta se trepa manteniendo ↑), SALTO con lógica (se agacha antes, despega con la velocidad que traía + envión de las piernas, en
-  el aire casi no se corrige, al caer amortigua y frena), confites que ruedan, charcos de cola pegajosos, la mano que agarra (sombra
-  CON FORMA DE MANO, apunta adonde vas, 3 agarrones = te comen), EMPUJAR vasos parados y cajitas caminando contra ellos (si se los
-  tira de la mesa, se caen al piso), ESCONDERSE debajo de un vaso dado vuelta (E: la mano no te ve), caerse de la mesa = perder.
-- `mount.ts`: camina con sus extremidades (las articulaciones de la pelea, `FighterView.limbs`): piernas alternadas, brazos al
-  revés, se agacha al saltar, trepa con los brazos; agarra LA VELA con la mano del primer brazo. Cámara baja detrás; en la
-  historia, de frente. CAÍDA: cámara lenta ×0,15 con la cámara ADELANTE mirándole la CARA; contra el piso queda boca arriba y
-  las piezas SE ROMPEN según su forma (`breakGeometry`: cada palo se quiebra en 2–3 tramos de su propia malla, lo redondo como
-  la bola del chupetín o la aceituna estalla en cascos); el chizito queda entero con su cara. Hay que empezar de nuevo.
-- Historia PROVISORIA (`STORY`): la vela de cumpleaños cumple deseos; los chizitos del bowl quieren pedir "que no nos coman";
-  tu chizito se la lleva… y los TUESTA para que las manos vayan a ellos y no a él. Franco está pensando la suya.
+- Botón ¡A CORRER! (rojo, arriba de PELEAR). Exige CARA (ketchup) y DOS PIERNAS; si falta algo, el cartelito dice qué.
+- Motor puro `engine.ts` (determinista, 60 Hz; prueba `node scripts/adventure-test.mjs`, 31 OK): tanque (← → girar, ↑ caminar,
+  ↓ atrás, Shift correr), cosas de la mesa = cilindros con altura (lo de ≤ 1 cm se pisa, lo bajo se sube saltando con carrera, la
+  crema se trepa manteniendo ↑ en lo marcado 'climb'), SALTO con lógica, confites, charcos de cola, EMPUJAR vasos y cajitas
+  (tirarlos de la mesa = ruido que distrae al nene), ESCONDERSE debajo de un vaso dado vuelta o CUBRIRSE de espaldas a algo
+  alto, el NENE (`Kid`: eat → up → scan → eat; sus, look, saw → grab → toss; `kidSees` con línea de visión exacta contra los
+  cilindros), caerse de la mesa = perder.
+- `mount.ts`: el nene (`buildKid`) y su plato se agregan al entrar; piernas con IK de dos apoyos (`poseBody`), brazos al revés de
+  las piernas; cámara baja detrás; cubierto, sobre el hombro; planos de cine cuando te ve (cara de asco, 70 mm), te agarra (la
+  manito de `hand3d`) y te revolea (la cámara mira al nene). CAÍDA cenital en cámara súper lenta (desde el borde o desde la mano
+  del nene), boca arriba con la cara preocupada; contra el piso las piezas se rompen (`breakGeometry`).
+- Flujo de misión: 1 = torta → zona de armado (al constructor, misión 2); 2 = torta con brazos → cartel de CARROT CAKE en obra.
+
+## LA HISTORIA (anotador de Franco, 2026-12-05)
+- Los chizitos nacieron para que se los coman. Por error terminan en el cumpleañito del hijo de unos padres JIPIS: nadie se los
+  va a comer (ahí no se come chatarra).
+- Su última chance: TOSTARSE, como los granos de café (tostados, nadie se les resiste). Por eso van por la VELA.
+- Eligen a un chizito: se pone piernas y avanza hasta la torta esquivando al NENE GORDO JIPI. Contradicción a resolver: si el nene
+  lo ve, ¿por qué no se lo come? → hoy: le da ASCO (lo educaron sus padres) y lo tira al piso.
+- Trepa la torta (CARROT CAKE) y arriba agita la vela para hacerle señas al bowl de chizitos.
+- Un GLOBO cerca de la llama se prende fuego (bola de fuego de helio): tuesta al chizito y derrite la torta, o un adulto se da
+  cuenta (decidir).
+- Baja de la montaña ESQUIANDO, cambiando de extremidades.
+- Justificación de la PELEA: llegan snacks a la mesa (el brócoli, el huevo, la quinoa) y, después del descenso de la montaña, le
+  cortan el camino hacia los chizitos.
+- Ideas sueltas: el nene podría recorrer la mesa (patrulla) en vez de quedarse parado; más nenes en etapas siguientes.
 
 ## Lo que dijo Franco de la aventura (pedidos acumulados, en orden)
 1. A1 "bastante pelotudo": cámara DETRÁS y casi a ras de la mesa; tiene que tener CARA sí o sí. ✔
@@ -92,11 +127,23 @@
     ese momento (id `caida`). Contradicción resuelta por Franco: la caída sólo con piernas; después se sigue con la lógica de
     ARMAR Y REARMAR (brazos en la torta). Paredes que se movían → espacio fijo. Revisar bugs y lentitud. ✔ todo en código.
 
+15. (2026-12-05) El palito del chupetín no se parte. Sin cara no se puede empezar (como pelear). Llegar a la torta NO reinicia:
+    tiene que ir a la ZONA DE ENSAMBLE a ponerse brazos y volver. El ambiente "una mierda": no pasa nada, NO HAY SOMBRAS, plano.
+    Caminata: SÓLO 2 apoyos (las 2 piernas, del largo que sean); el salto es malo; la zona es aburrida, sin interacción. Torta más
+    alta y épica: CARROT CAKE. Globos atados a la mesa: sin sentido. Esconderse de los nenes: las manos aburren; un botón te
+    esconde, la cámara queda detrás del chizito de espaldas a la cajita o al vaso y se ve al NENE GORDO comiendo todo. "Algo mucho
+    más profundo que sólo correr"; "los movimientos hay que mejorarlos todos". Escalada: simple, que pase algo mientras, y poder
+    mirar para abajo desde arriba ("luego lo resolvemos"; no brazos uno por uno). La historia (arriba). Respuestas: si te ve,
+    cara de asco y te tira al piso; el nene está al lado de la mesa y, si caés cerca, se lo ve; nene hecho en código; "come y
+    mira, sin cono" (sin cono de visión dibujado). ✔ en código; falta que lo juegue.
+
 ## Pendiente (aventura)
 - AUDIO de la caída: Franco lo pasa → `public/assets/sounds/caida.mp3` (la cámara lenta se ajusta sola a su duración).
-- DISEÑAR LA ESCALADA de la torta con Franco (misión 2: brazos): qué cae o qué hay que esquivar, cómo se trepa, ¿bajar esquiando?
+- DISEÑAR LA ESCALADA de la torta (CARROT CAKE) con Franco: simple, que pase algo mientras se sube, poder mirar hacia abajo
+  (cenital); arriba, agitar la vela y el globo que se prende fuego; bajar esquiando cambiando de extremidades.
+- Que el nene recorra la mesa (patrulla) y más nenes; voz del nene: Franco graba `nene-hmm`, `nene-asco`, `nene-tira`.
 - La torta sana es una primera versión ("después pensamos").
-- Que Franco lo juegue y diga si se siente bien: caminar, saltar con carrera, trepar, empujar, esconderse, la caída.
+- Que Franco lo juegue y diga si se siente bien: las piernas que pisan, el salto, esconderse del nene, la caída desde su mano.
 - Definir la historia con Franco (X/Y) y armar la SECUENCIA: escenas, jefes (BROCOLOCO, HUEVO, QUINOA) en puntos de la mesa que
   abren la pelea de siempre, más interacción con objetos (puentes con serpentinas, globo para planear, tirar la aceituna para
   distraer a la mano, usar el chupetín para que suelte), habilidades según lo clavado (plan A3).
@@ -109,5 +156,5 @@
 - `node scripts/creature-fight-test.mjs` (240 OK), `node scripts/replay-test.mjs`, `node scripts/api-test.mjs`,
   `node scripts/adventure-test.mjs`, `npm run typecheck`, `npm run build`.
 - Navegador (WebGL por software, lento): `npx vite --port 5173` y `CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
-  node scripts/adventure-shots.mjs <dir>` (~20 min), `node scripts/run-browser-test.mjs`. No editar `src/` mientras corren.
+  node scripts/adventure-shots.mjs <dir>` (~25 min), `node scripts/run-browser-test.mjs`. No editar `src/` mientras corren.
 - Balance de la pelea: `node scripts/fight-matrix.mjs 8` (~50 s). Referencia: aporrea 46/0/14 · ia 80/13/9 · listo 100/75/54.

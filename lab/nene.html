@@ -1,0 +1,27 @@
+<!doctype html><html><body style="margin:0;background:#222"><canvas id="c" width="900" height="900"></canvas>
+<script type="module">
+// Laboratorio del NENE de la aventura (src/adventure/kid.ts). ?cam=x,y,z,lx,ly,lz &mood=eat|look|sus|disgust &eat=0..1 &look=x,y,z
+import * as THREE from 'three';
+import { buildKid } from '/src/adventure/kid.ts';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.toneMapping = THREE.NeutralToneMapping;
+r.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#2a2a30');
+scene.add(new THREE.HemisphereLight('#ffffff', '#554433', 1.6));
+const d = new THREE.DirectionalLight('#fff4e0', 2.4); d.position.set(2, 4, 5); scene.add(d);
+const k = buildKid();
+scene.add(k.root);
+k.plate.position.set(0.0, 0.75, 0.38);
+scene.add(k.plate);
+const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: '#2f9fd4' }));
+table.position.set(0, 0.74, 0.62); scene.add(table);
+const look = new THREE.Vector3(...(q.get('look') ?? '0,0.75,1.4').split(',').map(Number));
+for (let i = 0; i < 90; i++) k.update(1 / 30, { look, mood: q.get('mood') ?? 'look', reach: null, curl: 0, eat: Number(q.get('eat') ?? -1), lean: Number(q.get('lean') ?? 0) });
+const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 100);
+const [cx, cy, cz, lx, ly, lz] = (q.get('cam') ?? '1.6,1.2,3.2,0,0.7,0').split(',').map(Number);
+cam.position.set(cx, cy, cz); cam.lookAt(lx, ly, lz);
+r.render(scene, cam);
+document.body.dataset.ready = '1';
+</script></body></html>

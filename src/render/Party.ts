@@ -5,7 +5,7 @@ import { ROOM } from './Room';
 
 /**
  * Decoración de cumpleaños para el plano general de la intro (y que se intuya de fondo): guirnaldas de
- * banderines, globos atados a la mesa, una torta con velitas y serpentinas sobre el mantel. Todo
+ * banderines, globos de helio sueltos contra el techo, una torta con velitas y serpentinas sobre el mantel. Todo
  * pastel, con movimiento suave (los banderines se mecen, los globos flotan, las llamitas titilan).
  */
 export interface Party {
@@ -75,62 +75,54 @@ export function buildParty(): Party {
     }
   });
 
-  // ── Globos atados a la mesa ──
+  // ── Globos de helio SUELTOS: flotan contra el techo con el hilo colgando (antes estaban atados a la mesa, sin sentido). Dos ya
+  //    medio desinflados flotan más abajo. Derivan despacio; el hilo cuelga recto con un leve vaivén. Uno anda cerca de la vela
+  //    de la torta (la historia: el helio que se prende fuego). ──
   const knotGeo = new THREE.ConeGeometry(0.006, 0.01, 10);
   const stringGeo = new THREE.CylinderGeometry(0.0009, 0.0009, 1, 4);
-  const UP = new THREE.Vector3(0, 1, 0);
+  stringGeo.translate(0, -0.5, 0); // cuelga desde el nudo
   const balloonGeo = new THREE.SphereGeometry(1, 32, 24);
   balloonGeo.scale(1, 1.18, 1);
-  // Dos racimos atados a las esquinas del fondo de la mesa, con los globos separados entre sí (la
-  // distancia entre centros siempre supera la suma de los radios, aun cuando flotan).
-  // Atados cerca de las esquinas del fondo (se calculan de la mesa: si la mesa cambia, los globos la siguen).
-  const t = ROOM.table;
-  const corner = (sx: number, tops: [number, number, number][]): { base: THREE.Vector3; tops: [number, number, number][] } => {
-    const base = new THREE.Vector3(sx * (t.halfW - 0.17), 0, t.zBack + 0.16);
-    return { base, tops: tops.map(([x, y, z]) => [base.x + x, y, base.z + z]) };
-  };
-  const clusters = [
-    corner(-1, [[-0.15, 0.42, 0], [-0.01, 0.55, -0.04], [0.13, 0.41, 0.04]]),
-    corner(1, [[-0.14, 0.43, 0.02], [0, 0.56, -0.03], [0.14, 0.42, 0.05]]),
+  const ceil = ROOM.ceilingY;
+  // [x, z, alto del centro, largo del hilo, color]
+  const loose: [number, number, number, number, string][] = [
+    [-2.4, -3.6, ceil - 0.075, 0.95, PASTEL[2]],
+    [-2.25, -3.75, ceil - 0.08, 0.9, PASTEL[1]],
+    [-0.6, -2.4, ceil - 0.075, 1.0, PASTEL[4]],
+    [0.9, -3.9, ceil - 0.078, 0.85, PASTEL[0]],
+    [1.75, -3.35, ceil - 0.08, 0.8, PASTEL[3]],
+    [2.6, -1.2, ceil - 0.076, 0.9, PASTEL[2]],
+    [-1.8, -1.0, 1.05, 0.62, PASTEL[3]],
+    [1.3, -1.9, 0.92, 0.55, PASTEL[1]],
   ];
-  const colorsLeft = [PASTEL[2], PASTEL[1], PASTEL[0]];
-  const colorsRight = [PASTEL[4], PASTEL[3], PASTEL[0]];
-  clusters.forEach(({ base: knotAt, tops }, ci) => {
-    tops.forEach((tp, i) => {
-      const color = (ci === 0 ? colorsLeft : colorsRight)[i];
-      const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.1, sheen: 0.3 });
-      const r = 0.058 + rnd() * 0.006;
-      const base = knotAt.clone().add(new THREE.Vector3((i - 1) * 0.01, 0, 0));
-      const top = new THREE.Vector3(...tp);
-      const balloon = new THREE.Mesh(balloonGeo, mat);
-      balloon.scale.setScalar(r);
-      const knot = new THREE.Mesh(knotGeo, mat);
-      knot.rotation.x = Math.PI;
-      knot.position.y = -r * 1.18 - 0.004;
-      const holder = new THREE.Group();
-      holder.add(balloon, knot);
-      group.add(holder);
-      // Hilo recto de la mesa al nudo: un cilindro unitario que se orienta y se estira (antes se rehacía la malla en cada cuadro).
-      const string = new THREE.Mesh(stringGeo, stringMat);
-      group.add(string);
-      const ph = rnd() * 6;
-      const p = new THREE.Vector3();
-      const end = new THREE.Vector3();
-      animated.push((time) => {
-        p.copy(top).add(new THREE.Vector3(Math.sin(time * 0.6 + ph) * 0.006, Math.sin(time * 0.9 + ph) * 0.006, 0));
-        holder.position.copy(p);
-        holder.rotation.z = Math.sin(time * 0.7 + ph) * 0.05;
-        end.copy(p).y -= r * 1.18 + 0.008;
-        string.position.lerpVectors(base, end, 0.5);
-        string.scale.set(1, base.distanceTo(end), 1);
-        string.quaternion.setFromUnitVectors(UP, end.clone().sub(base).normalize());
-      });
+  loose.forEach(([x, z, y, len, color]) => {
+    const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.1, sheen: 0.3 });
+    const r = 0.058 + rnd() * 0.006;
+    const holder = new THREE.Group();
+    const balloon = new THREE.Mesh(balloonGeo, mat);
+    balloon.scale.setScalar(r);
+    const knot = new THREE.Mesh(knotGeo, mat);
+    knot.rotation.x = Math.PI;
+    knot.position.y = -r * 1.18 - 0.004;
+    const string = new THREE.Mesh(stringGeo, stringMat);
+    string.position.y = -r * 1.18 - 0.008;
+    string.scale.y = len;
+    holder.add(balloon, knot, string);
+    group.add(holder);
+    const ph = rnd() * 6;
+    const top = Math.min(y, ceil - r * 1.18 - 0.004);
+    animated.push((time) => {
+      holder.position.set(x + Math.sin(time * 0.11 + ph) * 0.05, top - Math.abs(Math.sin(time * 0.7 + ph)) * 0.004, z + Math.sin(time * 0.08 + ph * 2) * 0.04);
+      holder.rotation.z = Math.sin(time * 0.5 + ph) * 0.05;
+      holder.rotation.x = Math.sin(time * 0.43 + ph) * 0.04;
+      string.rotation.z = Math.sin(time * 0.9 + ph) * 0.06;
     });
   });
 
   // ── LA TORTA: la meta de la aventura. Sana (es el cumpleañitos del hijo de unos padres hippies): bizcochuelo de ZANAHORIA con
-  //    nueces, capas de yogur, frutillas, arándanos, kiwi y menta; una sola vela de cera de abejas. EXAGERADAMENTE ALTA (≈ 1,15 m,
-  //    veintitantos chizitos): diez pisos que se angostan y se tuercen apenas, como hecha en casa. Las frutas y las gotas de yogur
+  //    nueces, capas de yogur, frutillas, arándanos, kiwi y menta; una sola vela de cera de abejas. EXAGERADAMENTE ALTA (≈ 1,5 m con
+  //    la vela, casi el techo: treinta chizitos): quince pisos que se angostan y se tuercen apenas, como hecha en casa. Es la
+  //    escalada "CARROT CAKE" (misión 2). Las frutas y las gotas de yogur
   //    son mallas instanciadas (una llamada de dibujo por tipo). ──
   const cake = new THREE.Group();
   cake.name = 'torta';
@@ -157,9 +149,9 @@ export function buildParty(): Party {
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(CAKE.r + 0.05, CAKE.r + 0.045, 0.006, 64), new THREE.MeshPhysicalMaterial({ color: '#e9dcc6', roughness: 0.6 }));
   plate.position.y = 0.003;
   cake.add(plate);
-  const TIERS = 10;
-  const tierH = 0.098;
-  const layerH = 0.014;
+  const TIERS = 15;
+  const tierH = 0.084;
+  const layerH = 0.012;
   const fruitAt: { p: THREE.Vector3; kind: number; yaw: number }[] = [];
   const drips: THREE.Matrix4[] = [];
   let y0 = 0.006;
@@ -167,7 +159,7 @@ export function buildParty(): Party {
   let oz = 0;
   const bodyGeo = new THREE.CylinderGeometry(1, 1, 1, 48);
   for (let k = 0; k < TIERS; k++) {
-    const r = CAKE.r - k * 0.0165;
+    const r = CAKE.r - k * 0.0098;
     // Cada piso se corre un poquito (torcida, casera); el de abajo queda centrado: es el que choca en la aventura.
     if (k > 0) {
       ox += (rnd() - 0.5) * 0.008;

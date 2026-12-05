@@ -93,8 +93,9 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
 - Habitación real y simple (`render/Room.ts`, medidas lógicas): mesa de cumpleaños 1,9 × 1,5 m (x ±0,95, z −1,2…+0,3)
   con patas y el mantel cayendo 30 cm por los cuatro lados, piso a −0,75 m, pared del fondo a z −1,23 (PEGADA a la mesa: el borde de atrás queda contra la pared), paredes
   laterales a x ±1,7, techo a 1,6 m, zócalo blanco. Paredes LISAS; las guirnaldas cuelgan de chinches clavadas en la
-  pared del fondo (catenaria a 2 cm de la pared, los banderines se mecen sólo hacia adelante). Globos: dos racimos
-  de tres atados a las esquinas del fondo de la mesa, separados (distancia entre centros > suma de radios). La
+  pared del fondo (catenaria a 2 cm de la pared, los banderines se mecen sólo hacia adelante). Globos (2026-12-05):
+  SUELTOS, de helio, contra el TECHO con el hilo colgando (dos medio desinflados más abajo, uno cerca de la vela de la torta,
+  para la historia); atados a la mesa "no tenía sentido". La
   tapa y el mantel de arriba siguen visibles con foto de fondo; el resto está en `farProps`. Palitos parados en un vasito descartable blanco a la derecha (detrás del chizito, levemente desenfocado; clic en
   el vaso = un palito). Bowl de cerámica blanca con papitas abajo a la izquierda.
   SOMBRAS DE LOS RECIPIENTES: no proyectan la sombra dura del sol (`markBowl`, capa `BOWL_LAYER`); comparten UNA sombra
@@ -740,26 +741,48 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - El NOMBRE se pide sólo al TERMINAR una corrida o un desafío ("¿TE ANOTÁS?", con el último ya escrito; "NO, GRACIAS" = no se
   manda). No hay botón de apodo.
 
-## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`
+## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04/05) — estado, HISTORIA y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`
 - EL JUEGO ARRANCA POR LA AVENTURA: después de la intro no sale el cartel de ingredientes (tecla I) sino el CARTEL DE MISIÓN
-  (`#adv-mission`, arriba a la izquierda): misión 1 "¡A CORRER!" pide DOS PIERNAS (cuenta en vivo 0/2 → ✔; se recuenta sólo
-  cuando cambia la construcción). El botón rojo ¡A CORRER! late cuando está listo. PELEAR sigue disponible directo.
-  Requisito de la aventura: sólo 2 piernas (`adventureNeeds`); cara y brazos son opcionales. Lógica "armar y rearmar": cada
-  etapa pide piezas nuevas (misión 2 "¡A TREPAR!": brazos; la escalada todavía NO existe, el botón dice CORRER DE NUEVO).
-- Recorrido de la misión 1: arranca adelante a la izquierda y corre hasta la TORTA (al fondo a la derecha) esquivando la mano,
-  confites y charcos (empujar vasos y esconderse siguen). Al llegar: cámara que se aleja y mira la torta de abajo hacia arriba
-  (lente 20 → 14 mm), "Para trepar vas a necesitar BRAZOS" y cartel ¡LLEGASTE! (VOLVER A ARMAR / CORRER DE NUEVO).
-- TORTA SANA Y EXAGERADAMENTE ALTA (`render/Party.ts`, `CAKE`): cumpleañito del hijo de padres hippies. Diez pisos de bizcochuelo
-  de ZANAHORIA con nueces (textura de miga en canvas) y capas de YOGUR, ≈ 1,15 m (el chizito mide 5 cm), apenas torcida; frutillas,
-  arándanos con menta y rodajas de kiwi en el borde de cada piso; una vela de cera de abejas. Frutas y gotas = `InstancedMesh`.
-  El piso de abajo (r 0,24) es el que choca; NO se trepa (no tiene 'climb'). Se ve desde la intro como la meta.
-- CAÍDA DE LA MESA (cuenta apenas pasa el borde, `ADV.fallY` −2 cm): PLANO CENITAL que cae CON el chizito, en cámara SÚPER LENTA
-  (~6,5 s hasta el piso; si existe `public/assets/sounds/caida.(mp3|ogg|wav)`, suena al empezar y la caída dura lo que el audio,
-  entre 3 y 14 s). Se da vuelta BOCA ARRIBA con la cara (la que dibujó) mirando a la cámara, la cabeza hacia la mesa, PATALEA
-  (en tiempo real, se ve aun en cámara lenta; si tiene brazos, los agita) y pone CARA DE PREOCUPADO (`adventure/face.ts`). La cámara
-  frena 30 cm antes del piso y él se parte (`breakGeometry`, como antes). Franjas negras de cine durante la caída y la llegada.
-  Al empezar, el envión lo saca 4,5 cm del borde a velocidad real (`fall.clear`): si no, caía escondido detrás del faldón del mantel.
-  PISO DE TABLAS (canvas en `Room.ts`): da la escala y se lo ve acercarse en la caída (antes era liso: no se sentía caer).
+  (`#adv-mission`, arriba a la izquierda) con dos casillas: CARA de ketchup (obligatoria, como para pelear) y DOS PIERNAS (cuenta
+  en vivo; se recuenta sólo cuando cambia la construcción). El botón rojo ¡A CORRER! late cuando está listo. PELEAR sigue directo.
+  Lógica "armar y rearmar": misión 1 (piernas) = ir a la torta y VOLVER A LA ZONA DE ARMADO (el centro de la mesa, donde se
+  arranca); al llegar, al constructor con la misión 2 "¡A TREPAR!" (brazos; el botón dice ¡A LA TORTA!); con brazos en la torta:
+  cartel "CARROT CAKE en obra". Llegar a la torta NO reinicia.
+- EL NENE GORDO JIPI (`adventure/kid.ts`, por partes en código; referencia de personaje de Franco, no de estilo): parado al lado de
+  la mesa a la derecha (x 3,33, z −2,6; el plato al borde en (2,9; −2,68)), mira hacia −x. Remera batik, vincha con margarita,
+  pantalón de corderoy con parche, medias rayadas, sandalias. Ciclo (`engine.ts`, `Kid`): COME bastones de zanahoria mirando el
+  plato (sólo ve a 75 cm del plato) → LEVANTA LA CABEZA (aviso, `kidUp`) → BARRE la mesa (±1,35 rad con pausa) → come. SOSPECHA
+  ("?", sigue mirando donde te vio), MIRA el ruido de lo que cae de la mesa. Medidor (`meter`): × centro de la mirada × cercanía
+  × movimiento (quieto 0,35, caminando 0,85, corriendo 1,7) × agachado 0,55; en 1: cara de ASCO en primer plano (70 mm, "¡IUUU,
+  UN CHIZITO! ¡QUÉ ASCO!") → la manito (`hand3d`) lo agarra → el nene lo REVOLEA AL PISO a su derecha (caída cenital desde su mano:
+  se ve su figura). Sin cono de visión dibujado ("come y mira, sin cono"); HUD: ojo arriba a la izquierda con párpado y medidor,
+  "?"/"!" sobre su cabeza. Sonidos `nene-hmm`, `nene-asco`, `nene-tira`. Laboratorio: `lab/nene.html?mood=eat|look|sus|disgust`.
+- LÍNEA DE VISIÓN EXACTA (`lineOfSight`): segmento ojo → cabeza del chizito contra cada cilindro; tapa si el rayo sale por debajo
+  del borde de arriba. Como el nene mira desde 37 cm, lo alto tapa sólo si estás PEGADO a eso.
+- ESCONDERSE: E de espaldas a algo alto (≥ 3 cm, no trepable, r ≤ 30 cm, a 5 cm), del lado CONTRARIO al nene (`takeCover`); la
+  cámara pasa ADELANTE del chizito, baja y al costado de la cosa (se lo ve de espaldas a ella y al nene comiendo asomado por el
+  borde; la mirada va a la bisectriz entre los dos, 22 mm, banda nítida amplia); ← → espía por el otro lado; ↑, E o saltar sale. Debajo de un vaso dado vuelta
+  (shelter) no lo ve nadie. SHIFT corre (×1,9; se ve el doble). DISTRAER: empujar algo fuera de la mesa → el nene mira el ruido.
+- PIERNAS QUE PISAN (`poseBody` en mount.ts): las DOS primeras piernas (una de cada lado) son los apoyos; cada pie queda CLAVADO
+  en la mesa mientras apoya; el cuerpo sube, baja y se ladea (Newton en alto + inclinación) para que las dos lleguen (cualquier
+  largo); da UN paso por vez con arco cuando el pie se atrasa (más corto y rápido corriendo); agachado (antes del salto, al caer,
+  cubierto) abre los pies; en el aire las recoge y las estira para caer; estirar y aplastar (escala del pivote). Las varas que
+  atraviesan quedan fijas. Brazos al revés de las piernas, atrás cubierto, arriba en el aire. El cuerpo va EXACTO a la solución
+  (con retraso la vara atravesaba la mesa o el pie quedaba fuera de alcance, patinaba y daba pasitos sin parar estando quieto); el
+  lugar de reposo de cada pie sale del cuerpo DERECHO (no del ladeo); la punta del eje va a r·sen θ sobre la mesa (el borde de la
+  vara apoya, `Foot.rad`). OJO: `scene.updateMatrixWorld(true)` antes de medir las plataformas (`scenePlats`): el plato del nene
+  recién movido se medía en el origen y dejaba un "plato invisible" de 1,2 cm en el centro de la mesa (el chizito flotaba).
+- SOMBRAS en la aventura: el sol (`stage.sun`) sigue al chizito con el mapa en ±0,5 m (nítido) y proyectan el chizito, los
+  recipientes (en el constructor tienen la sombra de grupo), todo lo de la mesa, los confites y el nene; al salir se devuelve.
+- TORTA SANA Y EXAGERADAMENTE ALTA (`render/Party.ts`, `CAKE`), la escalada CARROT CAKE: 15 pisos de bizcochuelo de ZANAHORIA con
+  nueces y capas de YOGUR, ≈ 1,42 m + la vela (el chizito mide 5 cm), apenas torcida; frutillas, arándanos con menta y kiwi en
+  cada piso; vela de cera de abejas. Frutas y gotas = `InstancedMesh`. El piso de abajo (r 0,24) choca; NO se trepa todavía.
+- CAÍDA DE LA MESA (cuenta apenas pasa el borde, `ADV.fallY` −2 cm, o cuando el nene lo tira): PLANO CENITAL que cae CON el chizito,
+  en cámara SÚPER LENTA (~6,5 s hasta el piso; si existe `public/assets/sounds/caida.(mp3|ogg|wav)`, suena al empezar y la caída dura
+  lo que el audio, entre 3 y 14 s). Se da vuelta BOCA ARRIBA con la cara (la que dibujó) mirando a la cámara, la cabeza hacia atrás de
+  por donde va, PATALEA y pone CARA DE PREOCUPADO (`adventure/face.ts`). La cámara frena 30 cm antes del piso y él se parte
+  (`breakGeometry`; el palito del chupetín NO se parte, se separa entero). Franjas negras de cine. Desde el borde, el envión lo
+  saca 4,5 cm a velocidad real (`fall.clear`, si no caía detrás del faldón). PISO DE TABLAS (canvas en `Room.ts`).
 - CARA DE PREOCUPADO (`face.ts`, `planFace` puro): interpreta los trazos de ketchup sobre el chizito raíz en el plano de la cara:
   BOCA = el trazo más bajo con lo que tenga adentro (comisuras abajo; línea → además ondulada; abierta → más angosta y alta),
   CEJAS = trazos alargados (hasta ~65°) con un ojo debajo: quedan en "/ \" en un ángulo ABSOLUTO (unas cejas enojadas se dan
@@ -769,10 +792,10 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   material, no compila nada). Límite: pensado para la cara clásica; un dibujo raro se deforma igual pero puede leerse menos.
 - HABITACIÓN CERRADA: pared de adelante en `Room.ts` y SIN fondo pintado (`scene.background` = color de la pared). Antes el fondo
   era un cubo del living procedural "al infinito": no hacía paralaje y en la aventura se veía deslizarse (y ocupaba ~70 MB de video).
-- `engine.ts` (puro): igual que A2 (tanque, cilindros, salto con lógica, empujar, esconderse, confites, charcos, la mano que agarra).
-  `mount.ts`: misión = un paso 'goto' a la torta. Se sacaron la vela en la mano, el bowl, el final de los chizitos tostados.
-- Pruebas: `node scripts/adventure-test.mjs` (motor, 18 OK), capturas `node scripts/adventure-shots.mjs [dir]` (recorrido nuevo:
-  misión, carrera, llegada, caída cenital).
+- `engine.ts` (puro): tanque, cilindros, salto con lógica, empujar, esconderse/cubrirse, confites, charcos y el nene. Se sacaron
+  la mano que bajaba del cielo, las vidas y el forcejeo.
+- Pruebas: `node scripts/adventure-test.mjs` (motor, 31 OK), capturas `node scripts/adventure-shots.mjs [dir]` (misión, caminar,
+  correr, salto, cubierto, sospecha, te ve, te agarra, te revolea, caída, torta).
 - RENDIMIENTO (2026-12-04): las canciones se bajan y decodifican recién al entrar a la pelea (antes, al primer clic: ~150 MB y un
   tirón); `probeFile` pregunta con HEAD antes de bajar (no baja index.html por cada sonido que no existe); hilos de los globos sin
   rehacer mallas por cuadro; servilletas = una malla por pila con un material (antes ~800 llamadas de dibujo); la tapa y las patas de
