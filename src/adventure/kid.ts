@@ -13,8 +13,10 @@ export interface KidPose {
   /** Punto (mundo) que mira. */
   look: THREE.Vector3;
   mood: KidMood;
-  /** Mano derecha: punto (mundo) adonde va, o null = comiendo (la maneja `eat`). */
+  /** Mano derecha: punto (mundo) adonde va, o null = comiendo (la maneja `eat`). Si no llega, el brazo SE ESTIRA (de goma). */
   reach: THREE.Vector3 | null;
+  /** Qué tan rápido va la mano hacia `reach` (1/s; por defecto 9). Alto = la mano va exacta (el que la mueve ya la suaviza). */
+  reachRate?: number;
   /** Puño de la derecha (0 abierta … 1 cerrada). */
   curl: number;
   /** Ciclo de comer (0…1): mano al plato, agarra, a la boca, mastica. −1 = no come. */
@@ -292,21 +294,31 @@ export function buildKid(): KidView {
   const inv = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const toLocal = (w: THREE.Vector3): THREE.Vector3 => w.clone().applyMatrix4(inv);
-  /** Dos huesos: codo hacia afuera y abajo (la articulación se dobla hacia adentro). */
+  /**
+   * Dos huesos: codo hacia afuera y abajo (la articulación se dobla hacia adentro). Si el punto queda más lejos que el brazo, el
+   * brazo SE ESTIRA como de goma (más largo y más finito, con el codo apenas doblado hacia arriba: hace un arco sobre la mesa).
+   */
   const solve = (a: Arm, target: THREE.Vector3): void => {
     const S = a.shoulder.clone();
     S.y -= leanS * 0.02;
     S.z += leanS * 0.06;
     const d = target.clone().sub(S);
-    const dist = THREE.MathUtils.clamp(d.length(), 0.08, L1 + L2 - 0.002);
+    const k = Math.max(1, d.length() / ((L1 + L2) * 0.96));
+    const l1 = L1 * k;
+    const l2 = L2 * k;
+    const dist = THREE.MathUtils.clamp(d.length(), 0.08, l1 + l2 - 0.002);
     d.setLength(dist);
     const T = S.clone().add(d);
-    const cosA = (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist);
+    const cosA = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist);
     const A = Math.acos(THREE.MathUtils.clamp(cosA, -1, 1));
     const dir = d.clone().normalize();
-    const pole = V(a.side * 0.8, -1, -0.4).normalize();
+    const pole = V(a.side * 0.8, -1, -0.4).normalize().lerp(UPV, THREE.MathUtils.clamp((k - 1) * 3, 0, 1)).normalize();
     const side = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
-    const E = S.clone().add(dir.clone().multiplyScalar(Math.cos(A) * L1)).add(side.multiplyScalar(Math.sin(A) * L1));
+    const E = S.clone().add(dir.clone().multiplyScalar(Math.cos(A) * l1)).add(side.multiplyScalar(Math.sin(A) * l1));
+    const th = Math.max(0.55, 1 / Math.sqrt(k));
+    a.up.scale.set(th, k, th);
+    a.fore.scale.set(th, k, th);
+    a.elbow.scale.setScalar(0.046 * th);
     a.up.position.copy(S);
     a.up.quaternion.setFromUnitVectors(UPV, E.clone().sub(S).normalize());
     a.sleeve.position.copy(S);
@@ -398,7 +410,7 @@ export function buildKid(): KidView {
         bite.visible = e > 0.42 && e < 0.72;
       } else target = V(-0.2, 0.62, 0.22);
       if (!(p.eat >= 0)) bite.visible = false;
-      handPos[0].lerp(target, Math.min(1, dt * (p.reach ? 9 : 7)));
+      handPos[0].lerp(target, Math.min(1, dt * (p.reach ? p.reachRate ?? 9 : 7)));
       solve(arms[0], handPos[0]);
       for (const f of arms[0].fingers) f.rotation.x = curl * 1.4;
       // Mano izquierda: apoyada en el borde de la mesa.

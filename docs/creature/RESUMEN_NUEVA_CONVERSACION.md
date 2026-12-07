@@ -1,4 +1,4 @@
-# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-05)
+# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-06)
 
 ## PROMPT PARA PEGAR EN EL CHAT NUEVO
 > Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/determined-bardeen-ciacxz` (sigue a `claude/stoic-newton-87biy2`; nunca main, sin pull
@@ -18,6 +18,21 @@
 - DESCARTADO, no volver a poner: barra de aire, "NIVEL N", "¡MAREADO!", "trastabilla"/"se está estabilizando"/"atajada"
   (se dice ¡BLOQUEADO!), pasteles, granitos flotando en la quinoa, la bola de quinoa, "arboletes" (son ARBOLITOS), la mano que
   barre de costado en la aventura, la historia de "se cortó la luz" (la fiesta está iluminada: no tiene sentido).
+
+## Hecho el 2026-12-06 (detalle en CLAUDE.md, sección Aventura A3)
+- CONTROLES: las flechas apuntan según la cámara (se da vuelta y camina para allá); la cámara ya no gira con cada giro (sólo se
+  acomoda despacio detrás cuando caminás alejándote; arrastrar el mouse la gira). Al salir de un escondite vuelve a mirar hacia
+  donde iba. El cuerpo ya no "salta de cuadro a cuadro" al bajar (lo dibujado sigue a la solución de las piernas suavizado).
+- AVISO del nene SIEMPRE: 1,3 s antes de mirar ("¡VA A MIRAR!", "!" amarillo, el ojo de arriba late, sonido) y "SIGUE COMIENDO"
+  cuando vuelve al plato. ESCONDERSE más fácil: la E sirve a 12 cm y el chizito va solo rodeando la cosa; un cartel con la tecla
+  dice qué hace la E ahí. La TORTA tapa la vista entera.
+- Debajo del vaso dado vuelta: sólo CON BRAZOS (lo levanta y se mete; sin brazos el vaso sirve para cubrirse detrás). Con E se
+  sale (antes la misma E lo volvía a meter: sólo se salía caminando).
+- EL AGARRE rehecho: brazo de goma del nene que llega por arriba de la mesa, mano que se cierra en la punta, lo tiene lejos de la
+  cara con asco, toma envión y lo revolea al piso; se limpia la mano en la remera mientras cae. El brazo iba siempre al centro de la
+  mesa: leía la posición del pivote cuando el constructor ya lo había devuelto al medio (ahora usa el estado del motor). Lo tiene
+  colgando debajo del puño (antes quedaba adentro y no se veía).
+- Sin confites rodando.
 
 ## Hecho el 2026-12-05 (detalle en CLAUDE.md, sección Aventura A3)
 - SIGILO CON EL NENE GORDO JIPI (`adventure/kid.ts`, por partes en código; referencia de personaje de Franco: nene gordito de
@@ -71,15 +86,15 @@
 
 ## Aventura: cómo está hoy (`src/adventure/`)
 - Botón ¡A CORRER! (rojo, arriba de PELEAR). Exige CARA (ketchup) y DOS PIERNAS; si falta algo, el cartelito dice qué.
-- Motor puro `engine.ts` (determinista, 60 Hz; prueba `node scripts/adventure-test.mjs`, 31 OK): tanque (← → girar, ↑ caminar,
-  ↓ atrás, Shift correr), cosas de la mesa = cilindros con altura (lo de ≤ 1 cm se pisa, lo bajo se sube saltando con carrera, la
-  crema se trepa manteniendo ↑ en lo marcado 'climb'), SALTO con lógica, confites, charcos de cola, EMPUJAR vasos y cajitas
+- Motor puro `engine.ts` (determinista, 60 Hz; prueba `node scripts/adventure-test.mjs`, 37 OK): flechas según la cámara
+  (`aim`; sin `aim`, tanque), Shift correr, cosas de la mesa = cilindros con altura (lo de ≤ 1 cm se pisa, lo bajo se sube saltando con carrera, la
+  crema se trepa manteniendo ↑ en lo marcado 'climb'), SALTO con lógica, charcos de cola, EMPUJAR vasos y cajitas
   (tirarlos de la mesa = ruido que distrae al nene), ESCONDERSE debajo de un vaso dado vuelta o CUBRIRSE de espaldas a algo
   alto, el NENE (`Kid`: eat → up → scan → eat; sus, look, saw → grab → toss; `kidSees` con línea de visión exacta contra los
-  cilindros), caerse de la mesa = perder.
+  cilindros), caerse de la mesa = perder. Los confites siguen en el motor pero ninguna misión tiene carriles.
 - `mount.ts`: el nene (`buildKid`) y su plato se agregan al entrar; piernas con IK de dos apoyos (`poseBody`), brazos al revés de
-  las piernas; cámara baja detrás; cubierto, sobre el hombro; planos de cine cuando te ve (cara de asco, 70 mm), te agarra (la
-  manito de `hand3d`) y te revolea (la cámara mira al nene). CAÍDA cenital en cámara súper lenta (desde el borde o desde la mano
+  las piernas; cámara baja detrás (perezosa); cubierto, sobre el hombro; planos de cine cuando te ve (cara de asco, 70 mm), te agarra (brazo
+  de goma, plano bajo detrás del chizito) y te revolea (plano medio del nene). CAÍDA cenital en cámara súper lenta (desde el borde o desde la mano
   del nene), boca arriba con la cara preocupada; contra el piso las piezas se rompen (`breakGeometry`).
 - Flujo de misión: 1 = torta → zona de armado (al constructor, misión 2); 2 = torta con brazos → cartel de CARROT CAKE en obra.
 
@@ -136,6 +151,12 @@
     mirar para abajo desde arriba ("luego lo resolvemos"; no brazos uno por uno). La historia (arriba). Respuestas: si te ve,
     cara de asco y te tira al piso; el nene está al lado de la mesa y, si caés cerca, se lo ve; nene hecho en código; "come y
     mira, sin cono" (sin cono de visión dibujado). ✔ en código; falta que lo juegue.
+
+16. (2026-12-06) El caminar mejoró, pero al bajar el cuerpo salta de cuadro a cuadro. Muy difícil llegar a esconderse: no avisa
+    cuando el gordo va a mirar (parece al azar). La torta tiene que tapar. El agarre, la extensión del brazo y el tirarlo al piso,
+    "todo hay que mejorarlo y pulirlo". Debajo del vaso: que se vea que lo levanta; sin brazos es imposible (sólo esconderse);
+    el cartel no deja claro que es la E. Al salir de esconderse, que siga en la dirección que iba (no la opuesta: marea). La
+    movilidad con las flechas es mala. Sacar los confites. ✔ en código; falta que lo juegue.
 
 ## Pendiente (aventura)
 - AUDIO de la caída: Franco lo pasa → `public/assets/sounds/caida.mp3` (la cámara lenta se ajusta sola a su duración).

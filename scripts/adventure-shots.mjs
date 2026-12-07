@@ -45,6 +45,10 @@ await eatLong();
 await shot('2-arranca-camara-baja', 30);
 await walk(['ArrowUp'], 14);
 await shot('3-caminando', 1);
+// Flechas según la cámara: → camina hacia la derecha de la pantalla (la cámara no gira con él).
+await walk(['ArrowRight'], 30);
+await shot('3b-de-costado', 1);
+await walk(['ArrowUp'], 20);
 await walk(['ArrowUp', 'ShiftLeft'], 10);
 await shot('4-corriendo', 1);
 await key('Space');
@@ -57,19 +61,45 @@ await page.evaluate(() => {
   Object.assign(s, { x: c.x + Math.cos(u) * (c.r + 0.03), z: c.z + Math.sin(u) * (c.r + 0.03), vx: 0, vz: 0, y: 0 });
 });
 await walk([], 4);
+await shot('6a-cartel-E', 2);
 await key('KeyE');
-await shot('6-cubierto-sobre-el-hombro', 40);
+await shot('6-cubierto-sobre-el-hombro', 50);
+// Sale con E: vuelve a mirar hacia donde iba.
+await key('KeyE');
+await shot('6b-sale-como-iba', 30);
+// El aviso: levanta la cabeza (1,3 s antes de mirar): "!" amarillo, el ojo de arriba late, cartel.
+await kid({ phase: 'up', t: 0, dur: 1e9, meter: 0 });
+await shot('6c-aviso-va-a-mirar', 20);
+await eatLong();
+// Debajo de un vaso dado vuelta (con brazos): lo levanta y se mete.
+const hasCup = await page.evaluate(() => {
+  const mi = window.__adv.mission(), s = window.__adv.state();
+  const c = mi.plats.find((p) => p.shelter);
+  if (!c) return false;
+  Object.assign(s, { x: c.x + c.r + 0.03, z: c.z + 0.01, vx: 0, vz: 0, y: 0, heading: -Math.PI / 2, cover: -1 });
+  return true;
+});
+if (hasCup) {
+  await walk([], 30);
+  await key('KeyE');
+  await shot('6d-levanta-el-vaso', 16);
+  await shot('6e-debajo-del-vaso', 40);
+  await key('KeyE');
+  await walk([], 20);
+}
 // A la vista del nene: sospecha (?) → te ve (!) con asco → te agarra → te tira al piso.
 await key('ArrowUp');
-await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: 2.35, z: -2.45, cover: -1 }); });
+await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: 2.35, z: -2.45, cover: -1, hidden: -1, goCover: null }); });
 await eatLong();
 await walk([], 40); // que la cámara llegue (el salto de lugar es de la prueba)
 await stare(0.32);
 await shot('7-sospecha', 10);
 await stare(0.995);
 await shot('8-te-vio-asco', 24);
-await shot('9-te-agarra', 50);
-await shot('10-te-revolea', 56);
+await shot('9-brazo-de-goma', 55);
+await shot('9b-te-agarra', 37);
+await shot('10-te-tiene-con-asco', 68);
+await shot('10b-toma-enviones', 46);
 await shot('11-cae-del-nene', 30, 1 / 20);
 await shot('12-cae-cerca-del-piso', 60, 1 / 10);
 await shot('13-tirado', 40, 1 / 10);
@@ -78,8 +108,7 @@ await page.evaluate(() => document.querySelector('#adv [data-a=again]').click())
 await skip();
 await eatLong();
 await set({ x: 1.8, z: -3.35, heading: Math.atan2(0.3, 0.35) });
-await walk(['ArrowUp'], 30);
-for (let i = 0; i < 6 && !(await page.evaluate(() => window.__adv.state().events.some((e) => e.type === 'step'))); i++) await walk(['ArrowUp'], 20);
+for (let i = 0; i < 12 && !(await page.evaluate(() => window.__adv.state().step > 0)); i++) await page.evaluate(() => window.__adv.step(5, { turn: 0, move: 1 }));
 await shot('14-torta-de-abajo-arriba', 120, 1 / 30);
 console.log(errors);
 await browser.close();

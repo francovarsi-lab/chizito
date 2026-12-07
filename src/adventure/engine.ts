@@ -1,17 +1,18 @@
 /**
  * MODO AVENTURA "¡QUE NO TE COMAN!". Motor PURO y determinista a 60 Hz (como la pelea: sirve para repeticiones y ranking por
- * misión más adelante). Tu chizito anda por la mesa (x-z; 1 unidad = 1 m) con controles de tanque (girar / avanzar):
+ * misión más adelante). Tu chizito anda por la mesa (x-z; 1 unidad = 1 m) hacia donde apuntan las flechas, según la cámara
+ * (`aim`: se da vuelta rápido y camina); sin `aim`, controles de tanque (girar / avanzar):
  * - Las cosas de la fiesta son CILINDROS con altura (`Plat`): se suben de un salto si son bajas, lo trepable se trepa.
  * - Fuera de la mesa no hay piso: te caés y se terminó (la caída y el golpe contra el piso los dibuja `mount.ts`).
  * - SIGILO: el NENE gordo (el hijo de los jipis, parado al lado de la mesa) COME mirando su plato y cada tanto LEVANTA LA
  *   CABEZA y BARRE la mesa con la mirada. Si te ve fuera de un escondite se llena su medidor (más rápido si corrés, si estás
  *   cerca o en el centro de su mirada; quieto, menos); a medio llenar SOSPECHA y se queda mirando ahí; lleno, TE VIO: cara de
  *   asco, te agarra y te TIRA AL PISO. Lo que tapa la vista son las cosas de la mesa (línea de visión contra los cilindros).
- * - CUBRIRSE (E cerca de algo alto): te ponés de espaldas a eso, del lado contrario al nene, agachado. Debajo de un vaso dado
- *   vuelta te escondés entero.
+ * - CUBRIRSE (E cerca de algo alto): va solo hasta el lado contrario al nene y se pone de espaldas a eso, agachado; al salir
+ *   vuelve a mirar hacia donde iba. Debajo de un vaso dado vuelta te escondés entero (levantándolo: hacen falta brazos).
  * - Caminar (↑) es sigiloso; CORRER (Shift) es rápido pero se ve mucho más.
  * - Tirar algo de la mesa (empujando un vaso o una cajita) hace ruido: el nene mira para allá un rato.
- * - Charcos de gaseosa pegajosos; confites que ruedan y te llevan puesto.
+ * - Charcos de gaseosa pegajosos (y confites que ruedan, si la misión tiene carriles: hoy ninguna).
  * - La misión es una SECUENCIA de pasos (ir a un lugar, agarrar algo): la historia la cuenta `mount.ts`.
  */
 export interface AdvInput {
@@ -24,6 +25,11 @@ export interface AdvInput {
   jump?: boolean;
   /** Interactuar (flanco, E): cubrirse detrás de algo, meterse debajo de un vaso dado vuelta, o salir. */
   act?: boolean;
+  /**
+   * Hacia dónde quiere ir (rumbo del mundo, como `heading`), o nada: se da vuelta rápido hacia ahí y camina (más lento mientras
+   * gira). Así andan las flechas relativas a la cámara. Colgado o cubierto se usan `turn` y `move` tal cual.
+   */
+  aim?: number;
 }
 
 /** Cilindro de la mesa: plato, vaso, piso de la torta… `top` = altura de arriba; `climb` = se trepa. */
@@ -120,9 +126,14 @@ export interface AdvState {
   stun: number;
   /** Escondido debajo de este vaso (índice de `plats`) o −1. */
   hidden: number;
-  /** Cubierto detrás de esta cosa (índice) o −1; `peek` = lado por donde espía (±1). */
+  /** Cubierto detrás de esta cosa (índice) o −1; `peek` = lado por donde espía (±1); `coverFrom` = rumbo que traía (al salir vuelve). */
   cover: number;
   peek: -1 | 1;
+  coverFrom: number;
+  /** Yendo solo a cubrirse detrás de `i`: rodea la cosa hasta el ángulo `a` (alrededor de su centro); `t` = cuadros (tope). */
+  goCover: { i: number; a: number; t: number } | null;
+  /** Brazos: sin brazos no se levanta un vaso para meterse abajo (sólo se cubre detrás). */
+  arms: number;
   prevTurn: number;
   /** Agachado antes de saltar (cuadros que faltan) y amortiguando la caída (cuadros). */
   squat: number;
@@ -153,6 +164,8 @@ export const ADV = {
   crouch: 0.03,
   gravity: 9.8,
   turnSpeed: 2.8,
+  /** Con `aim`: qué tan rápido se da vuelta hacia donde apuntan las flechas (rad/s). */
+  aimTurn: 11,
   /** Según las piernas: caminar, correr (Shift), salto (m/s) y saltito automático al andar (sólo con una pierna). */
   gait: [
     { speed: 0.09, run: 0.13, jump: 0.6, hop: 0 },
@@ -173,7 +186,7 @@ export const ADV = {
   airControl: 1.2,
   landFrames: 8,
   /** Cubrirse: hasta qué distancia del borde de algo y qué tan alto tiene que ser. */
-  cover: { reach: 0.05, minTop: 0.03, maxR: 0.3 },
+  cover: { reach: 0.12, minTop: 0.03, maxR: 0.3, speed: 0.34, maxT: 90 },
   /**
    * El nene (cuadros a 60 Hz). Comer: no ve casi nada (mira el plato). Barrer: de lado a lado de la mesa. `fov` = medio ángulo
    * de su mirada (rad) y `range` (m). `fill` = cuánto se llena el medidor por segundo (× centro de la mirada × cercanía ×
@@ -181,13 +194,13 @@ export const ADV = {
    */
   kid: {
     eat: [150, 330],
-    up: 30,
+    up: 80,
     scan: [140, 220],
     sus: 90,
     look: 150,
     saw: 54,
-    grab: 44,
-    toss: 34,
+    grab: 72,
+    toss: 130,
     fov: 0.42,
     eatFov: 0.32,
     eatRange: 0.75,
@@ -278,7 +291,7 @@ export function kidSees(mi: Mission, s: AdvState): number {
   return center * near * (crouched ? C.crouchMul : 1);
 }
 
-export function createAdventure(mi: Mission, legs = 2): AdvState {
+export function createAdventure(mi: Mission, legs = 2, arms = 2): AdvState {
   const s: AdvState = {
     frame: 0,
     phase: 'play',
@@ -298,6 +311,9 @@ export function createAdventure(mi: Mission, legs = 2): AdvState {
     hidden: -1,
     cover: -1,
     peek: 1,
+    coverFrom: 0,
+    goCover: null,
+    arms,
     prevTurn: 0,
     squat: 0,
     land: 0,
@@ -367,24 +383,63 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
       return;
     }
   }
-  // ── Escondido debajo de un vaso: no se ve. E o moverse = sale por donde mira. ──
+  // ── Escondido debajo de un vaso: no se ve. E o moverse = sale (hacia donde apuntan las flechas, si no por donde mira). ──
   if (s.hidden >= 0) {
     const p = mi.plats[s.hidden];
-    if (inp.act || inp.move) {
+    if (inp.act || inp.move || inp.aim !== undefined) {
       s.hidden = -1;
+      if (inp.aim !== undefined) s.heading = inp.aim;
       const d = p.r + ADV.radius + 0.004;
       s.x = p.x + Math.sin(s.heading) * d;
       s.z = p.z - Math.cos(s.heading) * d;
       s.events.push({ type: 'unhide' });
+      // Con E sale y nada más (si no, el mismo E lo volvía a meter debajo del vaso en este paso).
+      if (inp.act) return;
     } else {
       s.heading += inp.turn * ADV.turnSpeed * dt;
       return;
     }
   }
-  // ── Cubierto: de espaldas a la cosa, agachado. Girar = espiar por el otro lado; E, avanzar o saltar = sale. ──
+  // ── Yendo a cubrirse: rodea la cosa (pegado a ella) hasta el lado contrario al nene. E otra vez = cancela. ──
+  if (s.goCover) {
+    const g = s.goCover;
+    const p = mi.plats[g.i];
+    if (inp.act || p.gone || ++g.t > ADV.cover.maxT) {
+      s.goCover = null;
+      if (inp.act) return;
+    } else {
+      const d1 = p.r + ADV.radius + 0.001;
+      const a = Math.atan2(s.z - p.z, s.x - p.x);
+      const r = Math.hypot(s.x - p.x, s.z - p.z);
+      const step = ADV.cover.speed * dt;
+      const da = wrap(g.a - a);
+      const nr = r + clamp(d1 - r, -step, step);
+      const na = a + clamp(da, -step / Math.max(nr, 0.01), step / Math.max(nr, 0.01));
+      const nx = p.x + Math.cos(na) * nr;
+      const nz = p.z + Math.sin(na) * nr;
+      s.vx = (nx - s.x) / dt;
+      s.vz = (nz - s.z) / dt;
+      if (Math.hypot(s.vx, s.vz) > 1e-4) s.heading = Math.atan2(s.vx, -s.vz);
+      s.x = nx;
+      s.z = nz;
+      s.stride += step;
+      if (Math.abs(wrap(g.a - na)) < 0.02 && Math.abs(d1 - nr) < 0.0015) {
+        s.goCover = null;
+        s.vx = s.vz = 0;
+        // De espaldas a la cosa: mira hacia afuera (hacia donde se aleja del nene).
+        s.heading = Math.atan2(Math.cos(g.a), -Math.sin(g.a));
+        s.cover = g.i;
+        s.events.push({ type: 'cover' });
+      }
+      return;
+    }
+  }
+  // ── Cubierto: de espaldas a la cosa, agachado. Girar = espiar por el otro lado; E, avanzar o saltar = sale mirando hacia donde
+  //    iba antes de cubrirse (si no, marea: quedaba de cara al nene). ──
   if (s.cover >= 0) {
     if (inp.act || inp.move > 0 || inp.jump || mi.plats[s.cover].gone) {
       s.cover = -1;
+      s.heading = s.coverFrom;
       s.events.push({ type: 'uncover' });
       if (inp.act) return;
     } else {
@@ -393,7 +448,7 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
       return;
     }
   } else if (inp.act && s.grounded && s.hidden < 0) {
-    const i = mi.plats.findIndex((p) => p.shelter && !p.gone && s.y < 0.001 && Math.hypot(s.x - p.x, s.z - p.z) < p.r + ADV.radius + 0.03);
+    const i = shelterNear(s, mi);
     if (i >= 0) {
       s.hidden = i;
       s.x = mi.plats[i].x;
@@ -405,13 +460,22 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
     if (takeCover(s, mi)) return;
   }
   if (s.land > 0) s.land--;
-  // ── Girar y avanzar (tanque). ──
-  if (free) s.heading += inp.turn * ADV.turnSpeed * dt * (inp.move < 0 ? -1 : 1);
+  // ── Girar y avanzar: hacia donde apuntan las flechas (se da vuelta rápido y camina; girando, más lento) o de tanque. ──
+  let mv: number = inp.move;
+  let align = 1;
+  if (inp.aim !== undefined) {
+    mv = 1;
+    if (free) {
+      const d = wrap(inp.aim - s.heading);
+      s.heading += clamp(d, -ADV.aimTurn * dt, ADV.aimTurn * dt);
+      align = clamp(Math.cos(wrap(inp.aim - s.heading)) * 1.25, 0, 1);
+    }
+  } else if (free) s.heading += inp.turn * ADV.turnSpeed * dt * (inp.move < 0 ? -1 : 1);
   const fx = Math.sin(s.heading);
   const fz = -Math.cos(s.heading);
   const sticky = s.y <= 0.001 && mi.puddles.some((p) => Math.hypot(s.x - p.x, s.z - p.z) < p.r);
-  s.running = !!inp.run && inp.move > 0 && free;
-  const want = free ? inp.move * (s.running ? G.run : G.speed) * (inp.move < 0 ? 0.55 : 1) * (sticky ? ADV.sticky : 1) : 0;
+  s.running = !!inp.run && mv > 0 && free;
+  const want = free ? mv * align * (s.running ? G.run : G.speed) * (mv < 0 ? 0.55 : 1) * (sticky ? ADV.sticky : 1) : 0;
   const ground = groundAt(mi, s.x, s.z, s.y);
   s.grounded = s.y <= ground + 1e-6 && s.vy <= 0;
   // Con UNA pierna sólo avanza en el aire (saltitos); en el piso frena enseguida y, si quiere andar, salta otra vez.
@@ -437,7 +501,7 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
   if (free && inp.jump && s.grounded && s.squat <= 0) s.squat = ADV.squat[s.legs];
   if (s.squat > 0 && --s.squat === 0 && s.grounded) {
     s.vy = G.jump;
-    const lead = inp.move > 0 ? G.speed * 0.35 : 0;
+    const lead = mv > 0 ? G.speed * 0.35 : 0;
     s.vx += fx * lead;
     s.vz += fz * lead;
     s.events.push({ type: 'jump' });
@@ -481,7 +545,7 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
       s.vx -= vn * nx * (p.push ? 0.6 : 1);
       s.vz -= vn * nz * (p.push ? 0.6 : 1);
     }
-    if (p.climb && free && inp.move > 0 && fx * -nx + fz * -nz > 0.6) {
+    if (p.climb && free && mv > 0 && fx * -nx + fz * -nz > 0.6) {
       s.climb = i;
       s.vx = s.vz = s.vy = 0;
       s.events.push({ type: 'climb' });
@@ -511,22 +575,23 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
 }
 
 /**
- * Cubrirse detrás de lo más cercano que sea alto (no lo trepable ni lo enorme): de espaldas a eso, del lado contrario al nene
- * (si no hay nene, del lado donde ya está). Agachado: el nene no lo ve mientras la cosa quede en el medio.
+ * Dónde cubrirse: detrás de lo más cercano que sea alto (no lo trepable ni lo enorme; un vaso dado vuelta, sólo sin brazos), del
+ * lado contrario al nene (si no hay nene, del lado donde ya está). `a` = ángulo alrededor de su centro; null = nada cerca.
+ * También lo usa el dibujo para el cartel "E · ESCONDERTE".
  */
-function takeCover(s: AdvState, mi: Mission): boolean {
+export function coverSpot(s: AdvState, mi: Mission): { i: number; a: number } | null {
   const C = ADV.cover;
   let best = -1;
   let bd = Infinity;
   mi.plats.forEach((p, i) => {
-    if (p.gone || p.climb || p.shelter || p.top - s.y < C.minTop || p.r > C.maxR) return;
+    if (p.gone || p.climb || (p.shelter && s.arms > 0) || p.top - s.y < C.minTop || p.r > C.maxR) return;
     const d = Math.hypot(s.x - p.x, s.z - p.z) - p.r - ADV.radius;
     if (d < C.reach && d < bd) {
       bd = d;
       best = i;
     }
   });
-  if (best < 0) return false;
+  if (best < 0) return null;
   const p = mi.plats[best];
   const K = mi.kid;
   let ux = s.x - p.x;
@@ -536,20 +601,27 @@ function takeCover(s: AdvState, mi: Mission): boolean {
     uz = p.z - K.z;
   }
   const L = Math.hypot(ux, uz) || 1;
-  ux /= L;
-  uz /= L;
   const d = p.r + ADV.radius + 0.001;
-  const nx = p.x + ux * d;
-  const nz = p.z + uz * d;
+  const nx = p.x + (ux / L) * d;
+  const nz = p.z + (uz / L) * d;
   // Si del otro lado no hay mesa o hay otra cosa, no se puede.
-  if (!onTable(mi, nx, nz) || mi.plats.some((q, i) => i !== best && !q.gone && q.top > s.y + ADV.stepUp && Math.hypot(nx - q.x, nz - q.z) < q.r + ADV.radius * 0.8)) return false;
-  s.x = nx;
-  s.z = nz;
+  if (!onTable(mi, nx, nz) || mi.plats.some((q, i) => i !== best && !q.gone && q.top > s.y + ADV.stepUp && Math.hypot(nx - q.x, nz - q.z) < q.r + ADV.radius * 0.8)) return null;
+  return { i: best, a: Math.atan2(uz, ux) };
+}
+
+/** Vaso dado vuelta al alcance para meterse abajo (hacen falta brazos para levantarlo), o −1. */
+export function shelterNear(s: AdvState, mi: Mission): number {
+  if (s.arms <= 0 || s.y > 0.001) return -1;
+  return mi.plats.findIndex((p) => p.shelter && !p.gone && Math.hypot(s.x - p.x, s.z - p.z) < p.r + ADV.radius + 0.05);
+}
+
+/** Arranca a cubrirse: va solo (rodeando la cosa) hasta el lado contrario al nene; recuerda hacia dónde iba. */
+function takeCover(s: AdvState, mi: Mission): boolean {
+  const c = coverSpot(s, mi);
+  if (!c) return false;
+  s.coverFrom = s.heading;
+  s.goCover = { i: c.i, a: c.a, t: 0 };
   s.vx = s.vz = 0;
-  // De espaldas a la cosa: mira hacia afuera (hacia donde se aleja del nene).
-  s.heading = Math.atan2(ux, -uz);
-  s.cover = best;
-  s.events.push({ type: 'cover' });
   return true;
 }
 
@@ -649,6 +721,7 @@ function stepKid(s: AdvState, mi: Mission): void {
       s.phase = 'caught';
       s.vx = s.vz = s.vy = 0;
       s.cover = -1;
+      s.goCover = null;
       setKid(s, 'saw', C.saw);
       s.events.push({ type: 'saw' });
     } else if (k.meter >= C.sus_at && (k.phase === 'eat' || k.phase === 'scan' || k.phase === 'look')) {

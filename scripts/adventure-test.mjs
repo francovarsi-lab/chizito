@@ -74,12 +74,26 @@ try {
   // Girar cambia el lado por donde espía; avanzar sale.
   const pk = run(cov, (s, i) => ({ turn: i === 3 ? -1 : 0, move: i === 8 ? 1 : 0, act: i === 0 }), 9, 2, (s) => { s.x = -0.06; s.z = 0.02; });
   ok(pk.ev.some((e) => e[1] === 'uncover') && pk.s.cover === -1, 'avanzar lo saca de la cobertura');
-  const pk2 = run(cov, (s, i) => ({ turn: i === 3 ? -1 : 0, move: 0, act: i === 0 }), 6, 2, (s) => { s.x = -0.06; s.z = 0.02; });
+  const pk2 = run(cov, (s, i) => ({ turn: i === 12 ? -1 : 0, move: 0, act: i === 0 }), 14, 2, (s) => { s.x = -0.06; s.z = 0.02; });
   ok(pk2.s.peek === -1, 'girar cambia el lado por donde espía');
+  // Desde 10 cm va solo hasta el lado contrario al nene (rodeando el vaso), y al salir vuelve a mirar hacia donde iba.
+  const far2 = run(cov, (s, i) => ({ ...idle, act: i === 0 || (s.cover === 0 && i === 70) }), 72, 2, (s) => { s.x = 0.09; s.z = 0.07; s.heading = 1.1; });
+  ok(far2.ev.some((e) => e[1] === 'cover') && far2.ev.find((e) => e[1] === 'cover')[0] < 40, `de lejos llega caminando a cubrirse (cuadro ${far2.ev.find((e) => e[1] === 'cover')?.[0]})`);
+  ok(far2.s.cover === -1 && Math.abs(far2.s.heading - 1.1) < 1e-9, `sale mirando hacia donde iba (rumbo ${far2.s.heading.toFixed(2)})`);
+  // Sin brazos no levanta el vaso dado vuelta: se cubre detrás.
+  const noArms = (() => { const s = createAdventure(withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true }] }), 2, 0); return s; })();
+  const shm = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true }] });
+  for (let i = 0; i < 40; i++) stepAdventure(noArms, shm, { ...idle, act: i === 2 });
+  ok(noArms.hidden === -1 && noArms.cover === 0, `sin brazos no se mete debajo del vaso: se cubre detrás (escondido ${noArms.hidden}, cubierto ${noArms.cover})`);
+  // Avisa: entre que levanta la cabeza y empieza a mirar pasa más de un segundo (no ve nada mientras tanto).
+  ok(ADV.kid.up >= 60, `levanta la cabeza ${ADV.kid.up} cuadros antes de mirar`);
   // Debajo de un vaso dado vuelta: no lo ve nadie.
   const sh = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true }] });
   const hid = run(sh, (s, i) => ({ ...idle, act: i === 2 }), 60 * 6, 2, stare(0, -0.06));
   ok(hid.s.hidden === 0 && hid.s.phase === 'play' && hid.s.kid.meter === 0, `escondido debajo del vaso no lo ve (${hid.s.phase})`);
+  // E otra vez: sale de abajo del vaso (antes el mismo E lo volvía a meter en el mismo paso).
+  const out = run(sh, (s, i) => ({ ...idle, act: i === 2 || i === 30 }), 40);
+  ok(out.s.hidden === -1 && out.ev.some((e) => e[1] === 'unhide'), `E sale de abajo del vaso (escondido ${out.s.hidden})`);
   // Distraer: tirar un vaso de la mesa hace que el nene mire para allá.
   const pe = withKid({ ...base(), bounds: { x0: -1, x1: 1, z0: -0.2, z1: 0.3 }, plats: [{ x: 0, z: -0.1, r: 0.035, top: 0.09, push: true, home: { x: 0, z: -0.1 } }] });
   const pr = run(pe, () => ({ turn: 0, move: pe.plats[0].gone ? 0 : 1 }), 240);
@@ -111,6 +125,9 @@ try {
   const jp = run({ ...base(), plats: [] }, (s, i) => ({ turn: 0, move: 0, jump: i === 0 }), 30);
   const j0 = jp.ev.find((e) => e[1] === 'jump');
   ok(j0 && j0[0] >= ADV.squat[2], `se agacha ${ADV.squat[2]} cuadros antes de despegar (salta en el ${j0?.[0]})`);
+  // Flechas según la cámara (`aim`): se da vuelta rápido hacia ahí y camina.
+  const aimR = run({ ...base(), plats: [] }, () => ({ turn: 0, move: 0, aim: Math.PI / 2 }), 60);
+  ok(aimR.s.x > 0.1 && Math.abs(aimR.s.heading - Math.PI / 2) < 1e-6 && Math.abs(aimR.s.z) < 0.01, `con aim hacia +x camina para allá (x ${aimR.s.x.toFixed(3)}, z ${aimR.s.z.toFixed(3)})`);
   // Correr es más rápido que caminar.
   const far = (run_) => Math.abs(run({ ...base(), plats: [] }, () => ({ turn: 0, move: 1, run: run_ }), 40).s.z);
   ok(far(true) > far(false) * 1.3, `corriendo llega más lejos (${far(true).toFixed(3)} contra ${far(false).toFixed(3)} m)`);

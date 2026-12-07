@@ -22,9 +22,9 @@ import { ROOM } from '../render/Room';
 import { CAKE } from '../render/Party';
 import { BOWL_LAYER, HERO_LAYER } from '../render/ContactShadow';
 import { CONFIG } from '../config';
-import { ADV, createAdventure, groundAt, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
+import { ADV, coverSpot, createAdventure, groundAt, shelterNear, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
 import { worriedFace, type WorriedFace } from './face';
-import { buildBlob, buildHand, type HandView } from './hand3d';
+import { buildBlob } from './blob';
 import { buildKid, type KidMood, type KidView } from './kid';
 
 /**
@@ -73,6 +73,13 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .big.on{opacity:1}#adv .big small{display:block;margin-top:10px;font:800 20px/1.2 "Baloo 2",sans-serif;color:#fff}
 #adv .bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font:400 46px/1 "Bungee",sans-serif;color:#fff;text-shadow:0 4px 0 #0d1024,0 0 18px #000a;opacity:0;transition:opacity .15s}
 #adv .bubble.on{opacity:1}#adv .bubble.alarm{color:#ff3b30;font-size:64px}
+#adv .bubble.warn{color:#ffd23f;font-size:58px;animation:adv-bob .28s ease-in-out infinite alternate}@keyframes adv-bob{to{transform:translate(-50%,-118%) scale(1.08)}}
+#adv .eye.warn svg{animation:adv-warn .3s ease-in-out infinite alternate}@keyframes adv-warn{to{transform:scale(1.3);filter:drop-shadow(0 0 12px #ffb000) drop-shadow(0 3px 0 #0d1024)}}
+#adv .eye.warn b{color:#ffd23f}
+#adv .act{position:absolute;left:50%;bottom:88px;transform:translateX(-50%) translateY(8px);display:flex;align-items:center;gap:10px;padding:7px 16px 7px 7px;border-radius:16px;background:#0d1024dd;box-shadow:0 0 0 3px #ffd23f;font:400 17px/1 "Bungee",sans-serif;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .15s,transform .15s}
+#adv .act.on{opacity:1;transform:translateX(-50%)}
+#adv .act kbd{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#ffd23f;color:#0d1024;font:400 22px/1 "Bungee",sans-serif;box-shadow:0 4px 0 #b8901c}
+#adv .act small{font:800 14px/1 "Baloo 2",sans-serif;opacity:.85;margin-left:2px;letter-spacing:0}
 #adv .sub{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;background:#000c;font:800 26px/1.2 "Baloo 2",sans-serif;opacity:0;transition:opacity .2s;white-space:nowrap}#adv .sub.on{opacity:1}
 #adv .story{position:absolute;left:50%;bottom:9%;width:min(720px,88vw);transform:translateX(-50%);padding:18px 24px 14px;border-radius:18px;background:#0d1024e6;box-shadow:0 0 0 3px #ffd23f;font:700 21px/1.35 "Baloo 2",sans-serif;opacity:0;transition:opacity .25s}
 #adv .story.on{opacity:1}#adv .story small{display:block;margin-top:8px;font:400 11px/1 "Bungee",sans-serif;color:#ffd23f;text-align:right}
@@ -83,7 +90,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .card h2{margin:0 0 6px;font:400 40px/1 "Bungee",sans-serif;color:#ffd23f}#adv .card p{margin:0 0 16px;color:#cfd3f5}
 #adv .card button{margin:0 6px;border:0;border-radius:12px;padding:11px 18px 10px;cursor:pointer;font:400 14px/1 "Bungee",sans-serif;background:#ffd23f;color:#0d1024}#adv .card button.alt{background:#fff}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
-#adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys{opacity:0}
+#adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
 #adv-mission{position:fixed;left:22px;top:22px;z-index:31;width:min(340px,calc(100vw - 44px));padding:14px 18px;border-radius:18px;background:#fff8ee;color:#3a2328;font:700 15px/1.3 "Baloo 2",Nunito,sans-serif;box-shadow:0 10px 28px rgba(120,40,40,.22),inset 0 0 0 2px #e8352b}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
 #adv-mission b.t{display:block;font:400 12px/1 "Bungee",sans-serif;color:#e8352b;margin-bottom:5px;letter-spacing:.04em}
@@ -209,8 +216,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const ui = document.createElement('div');
   ui.id = 'adv';
   ui.innerHTML = `<div class="top"><div class="eye"><svg viewBox="0 0 54 32"><path d="M3 16 Q27 -6 51 16 Q27 38 3 16Z" fill="#fff"/><circle class="pup" cx="27" cy="16" r="8" fill="#2b1a10"/><path class="lid" d="M3 16 Q27 -6 51 16 Q27 -6 3 16Z" fill="#f1b995"/></svg><div class="meter"><i></i></div><b></b></div><div class="goal"><b>MISIÓN</b><span></span></div><div class="clock">0:00<small></small></div></div>
-<div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="story"><span></span><small>ESPACIO PARA SEGUIR</small></div>
-<div class="keys">← → girar · ↑ caminar · SHIFT correr (se te ve más) · ESPACIO saltar · E esconderte de espaldas a algo alto (o debajo de un vaso dado vuelta) · empujá vasos y cajitas: si se caen, el nene mira para allá · Esc salir</div>
+<div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="act"><kbd>E</kbd><span></span></div><div class="story"><span></span><small>ESPACIO PARA SEGUIR</small></div>
+<div class="keys">FLECHAS caminar hacia donde apuntás · arrastrá el mouse para girar la cámara · SHIFT correr (se te ve más) · ESPACIO saltar · E esconderte cerca de algo alto · empujá vasos y cajitas: si se caen, el nene mira para allá · Esc salir</div>
 <div class="end"><div class="card"><h2></h2><p></p><button data-a="again">EMPEZAR DE NUEVO</button><button class="alt" data-a="exit">VOLVER A ARMAR</button></div></div>`;
   document.body.append(btn, card, ui);
   const $ = <T extends HTMLElement>(s: string): T => ui.querySelector(s) as T;
@@ -218,13 +225,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const storyEl = $('.story');
   const bubble = $('.bubble');
   const sub = $('.sub');
+  const actEl = $('.act');
 
   let open = false;
   let s: AdvState | null = null;
   let mi: Mission | null = null;
   let model: FighterModel | null = null;
   let view: FighterView | null = null;
-  let hand: HandView | null = null;
   let kid: KidView | null = null;
   let myBlob: THREE.Mesh | null = null;
   let goalRing: THREE.Mesh | null = null;
@@ -237,7 +244,14 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** Llegó a la torta: la cámara la mira de abajo hacia arriba. */
   let arrive: { t: number } | null = null;
   let cakeTop = 1;
-  let confMeshes: THREE.Mesh[] = [];
+  /** Vaso dado vuelta que se levanta (al meterse abajo o al salir): índice de `plats` y segundos. */
+  let cupAnim: { i: number; t: number } | null = null;
+  let hiddenAt = -1;
+  /** Corrimiento del DIBUJO cuando el motor lo teletransporta (meterse debajo del vaso, salir): se va a cero, así se ve llegar. */
+  const off = new THREE.Vector3();
+  /** El chizito al empezar el agarre (para la cámara) y la fase anterior del nene (para avisar "VOLVIÓ A COMER"). */
+  let grabFrom: THREE.Vector3 | null = null;
+  let prevKid = '';
   /** Objetos de la mesa que se mueven (empujados) o se caen; vuelven a su lugar al empezar de nuevo o al salir. */
   let objs: { o: THREE.Object3D; pos: THREE.Vector3; rot: THREE.Euler; vy?: number }[] = [];
   /** Lo que en la aventura pasa a proyectar sombra (el chizito, los recipientes): se devuelve al salir. */
@@ -260,6 +274,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
   let camYaw = 0;
+  /** Giro de cámara pedido con el mouse (arrastrando) desde el último cuadro. */
+  let mouseYaw = 0;
   let camInit = false;
   let gaitPh = 0;
   let eatT = 0;
@@ -267,6 +283,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let feet: Foot[] = [];
   let bodyY = 0;
   let roll = 0;
+  /** Lo que se DIBUJA: alto e inclinación suavizados (la solución exacta salta milímetros al cambiar de apoyo). */
+  let dispY = 0;
+  let dispRoll = 0;
   let stretch = 1;
   const keys = new Set<string>();
   const edges = new Set<string>();
@@ -312,6 +331,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       jump: e('Space'),
       act: e('KeyE'),
     };
+    // Las flechas apuntan SEGÚN LA CÁMARA (↑ = hacia adentro de la pantalla, → = a la derecha): el chizito se da vuelta y camina
+    // para allá. Cubierto (← → espía) o colgado, van tal cual.
+    if ((inp.turn || inp.move) && s && s.cover < 0 && s.climb < 0 && !s.goCover) {
+      const vx = Math.sin(camYaw) * inp.move + Math.cos(camYaw) * inp.turn;
+      const vz = -Math.cos(camYaw) * inp.move + Math.sin(camYaw) * inp.turn;
+      inp.aim = Math.atan2(vx, -vz);
+    }
     edges.clear();
     return inp;
   };
@@ -392,12 +418,14 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     stretch += (want - stretch) * Math.min(1, dt * 18);
     scaleV.set(stretch, 1 / Math.sqrt(stretch), 1 / Math.sqrt(stretch));
     const vel = new THREE.Vector3(S.vx, 0, S.vz);
-    const c = new THREE.Vector3(S.x, bodyY, S.z);
+    const px = S.x + off.x;
+    const pz = S.z + off.z;
+    const c = new THREE.Vector3(px, bodyY, pz);
     let q = standing(heading, roll, pitch);
     const swingDur = THREE.MathUtils.clamp(0.12 - (sp - 0.17) * 0.27, 0.07, 0.14);
     if (air) {
       // En el aire: el cuerpo sigue al motor; los pies se sueltan.
-      bodyY += (S.y + foot - bodyY) * Math.min(1, dt * 30);
+      bodyY = S.y + foot;
       for (const f of feet) f.planted = false;
       roll += (0 - roll) * Math.min(1, dt * 6);
     } else {
@@ -410,7 +438,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       // Lugar de reposo de cada pie: con el cuerpo DERECHO a la altura de parado (no con el ladeo que resulta de pisar: si no, cada
       // paso ladea el cuerpo, mueve el lugar del otro pie y da pasitos sin parar).
       const qn = standing(heading);
-      const cn = new THREE.Vector3(S.x, S.y + foot, S.z);
+      const cn = new THREE.Vector3(px, S.y + foot, pz);
       const home = feet.map((f) => {
         const h = toWorld(f.tip, cn, qn);
         h.y = 0;
@@ -469,7 +497,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       let ph = roll;
       const errs = (y: number, r: number): number[] => {
         const qq = standing(heading, r, pitch);
-        const cc = new THREE.Vector3(S.x, y, S.z);
+        const cc = new THREE.Vector3(px, y, pz);
         return planted.map((f) => {
           const J = toWorld(f.hip, cc, qq);
           const d = Math.min(Math.hypot(J.x - f.p.x, J.z - f.p.z), f.reach * 0.995);
@@ -514,8 +542,12 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         }
       }
     }
-    c.y = bodyY;
-    q = standing(heading, roll, pitch);
+    // Lo que se DIBUJA sigue a la solución exacta, suavizado: al cambiar de apoyo la solución salta unos milímetros de un cuadro
+    // al otro ("cuando baja salta"). Sube rápido (si no, la vara rígida se hunde en la mesa) y baja más despacio.
+    dispY += (bodyY - dispY) * (1 - Math.exp(-dt * (bodyY > dispY ? 45 : 15)));
+    dispRoll += (roll - dispRoll) * (1 - Math.exp(-dt * 14));
+    c.y = dispY;
+    q = standing(heading, dispRoll, pitch);
     // ── Extremidades ──
     gaitPh += dt * (4 + sp * 50);
     const walk = Math.min(1, sp / 0.12);
@@ -542,6 +574,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (l.role === 'leg') return toward(d, F3, (legI++ % 2 ? -1 : 1) * 0.3 * Math.sin(gaitPh));
       const side = armI++ % 2 ? -1 : 1;
       if (S.climb >= 0) return toward(d, U3, 1.0 + 0.45 * Math.sin(gaitPh + side * 1.6));
+      if (cupAnim) return toward(d, U3, 1.35); // levanta el vaso con los brazos
       if (S.cover >= 0) return toward(d, F3, -0.55); // de espaldas a la cosa: los brazos pegados atrás
       if (air) return toward(d, U3, S.vy > 0 ? 0.9 : 0.5);
       if (crouch > 0) return toward(d, F3, -0.6 * crouch);
@@ -550,8 +583,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     return { c, q, qs };
   };
 
-  /** Dónde va el chizito en la mano del nene: agarrado de abajo, asomando del puño. */
-  const heldAt = (): THREE.Vector3 => kid!.palm(new THREE.Vector3()).add(new THREE.Vector3(0, tall * 0.75, 0));
+  /** Dónde va el chizito en la mano del nene: agarrado de la punta con los dedos, colgando (y pataleando). */
+  // El puño del nene es más grande que el chizito: lo tiene de la PUNTA, colgando debajo de los dedos (con 0,3 del alto quedaba
+  // adentro del puño y no se lo veía).
+  const hold = (): number => 0.029 + tall * 0.5;
+  const heldAt = (): THREE.Vector3 => kid!.palm(new THREE.Vector3()).add(new THREE.Vector3(0, -hold(), 0));
 
   /** Pataleo de la caída y de cuando lo tienen agarrado (en tiempo real). */
   const flail = (t: number): Q[] => {
@@ -563,35 +599,42 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     if (!s) return;
     const a = game().audio;
     for (const e of s.events) {
+      // SIEMPRE avisa antes de mirar (antes era al azar y sólo las dos primeras veces): sonido, cartel, "!" sobre su cabeza y el
+      // ojo de arriba que late. Tarda 1,3 s en empezar a mirar: alcanza para llegar a esconderse.
       if (e.type === 'kidUp') {
-        a.play('nene-hmm', 0.5);
-        if (told.up++ < 2) say('¡LEVANTA LA CABEZA!<small>escondete: E de espaldas a algo alto</small>', 1.6);
+        a.play('nene-hmm', 0.7);
+        say(told.up++ < 2 ? '¡VA A MIRAR!<small>escondete: apretá E cerca de algo alto</small>' : '¡VA A MIRAR!', 1.3);
       }
       if (e.type === 'kidSus') a.play('nene-hmm', 0.8);
-      if (e.type === 'cover' && told.cover++ < 2) say('ESCONDIDO<small>← → espiá por el otro lado · ↑ o E para salir</small>', 1.8);
-      if (e.type === 'hide') say('ESCONDIDO<small>debajo del vaso no te ve nadie · E o moverte para salir</small>', 1.6);
+      if (e.type === 'cover' && told.cover++ < 2) say('ESCONDIDO<small>← → espiá por el otro lado</small>', 1.6);
+      if (e.type === 'hide') {
+        hiddenAt = s.hidden;
+        cupAnim = { i: s.hidden, t: 0 };
+        a.play('drop', 0.5);
+        say('ESCONDIDO<small>debajo del vaso no te ve nadie</small>', 1.6);
+      }
+      if (e.type === 'unhide' && hiddenAt >= 0) {
+        cupAnim = { i: hiddenAt, t: 0 };
+        a.play('drop', 0.4);
+      }
       if (e.type === 'pushed') a.play('drop', 0.2);
       if (e.type === 'toppled') a.play('crack', 0.8);
       if (e.type === 'look') say('¡PLAF!<small>el nene mira para allá: ¡aprovechá!</small>', 1.4);
       if (e.type === 'jump' || e.type === 'hop') a.play('pick', e.type === 'hop' ? 0.15 : 0.4);
       if (e.type === 'land') a.play('drop', 0.25);
-      if (e.type === 'bump') {
-        a.play('golpe', 0.7);
-        say('¡PUM!<small>un confite te llevó puesto</small>', 1.2);
-      }
       if (e.type === 'climb') a.play('crunch', 0.4);
       if (e.type === 'fall') startFall();
       if (e.type === 'saw') {
         a.play('nene-asco', 1);
         big.classList.remove('on');
-        subtitle('—¡IUUU, UN CHIZITO! ¡QUÉ ASCO!', 2.4);
+        subtitle('—¡IUUU, UN CHIZITO! ¡QUÉ ASCO!', 1.6);
       }
-      if (e.type === 'grabbed') a.play('golpe-pesado', 0.8);
+      if (e.type === 'grabbed') a.play('golpe-pesado', 0.6);
       if (e.type === 'thrown') {
         a.play('nene-tira', 1);
         thrown = true;
-        // Lo revolea hacia el piso, a su derecha (−z) y un poco para afuera.
-        startFall(heldAt(), new THREE.Vector3(0.25, -0.4, -0.55));
+        // Lo revolea hacia el piso, a su derecha (−z) y un poco para afuera (hacia donde iba la mano al soltarlo).
+        startFall(heldAt(), kid!.root.localToWorld(new THREE.Vector3(-0.42, 0.62, 0.05)).sub(kid!.root.localToWorld(new THREE.Vector3(-0.3, 1.3, -0.1))).normalize().multiplyScalar(1.4));
       }
       if (e.type === 'step' && e.id === 'torta') {
         a.play('round', 0.8);
@@ -721,7 +764,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       bounds: { x0: -t.halfW, x1: t.halfW, z0: t.zBack, z1: t.zFront },
       plats,
       puddles,
-      lanes: Array.from({ length: 9 }, (_, i) => ({ z: t.zFront - 0.3 - i * ((t.zFront - t.zBack - 0.5) / 8), x0: -t.halfW, x1: t.halfW })),
+      lanes: [], // sin confites rodando (Franco: "sacá los confites girantes")
       steps: level === 1 ? [torta, armado] : [torta],
       kid: kidSpot,
       seed: 7,
@@ -746,10 +789,17 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       p.z = p.home.z;
       p.gone = false;
     }
-    s = createAdventure(mi, model.limbs.filter((l) => l.role === 'leg').length);
+    s = createAdventure(mi, model.limbs.filter((l) => l.role === 'leg').length, armsN);
     acc = 0;
     told = { up: 0, cover: 0 };
     arrive = null;
+    cupAnim = null;
+    hiddenAt = -1;
+    grabFrom = null;
+    prevKid = '';
+    off.set(0, 0, 0);
+    dispY = foot;
+    dispRoll = 0;
     thrown = false;
     face?.set(0);
     camYaw = s.heading;
@@ -770,10 +820,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     }
   };
 
-  const kidPos = (): THREE.Vector3 => new THREE.Vector3(KID_AT.x, 0, KID_AT.z);
 
   const update = (dt: number): void => {
-    if (!s || !mi || !view || !kid || !hand) return;
+    if (!s || !mi || !view || !kid) return;
     const g = game();
     if (!story && !arrive && !fall) {
       acc += dt;
@@ -781,12 +830,19 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       while (acc >= ADV.dt && n < 6 && !story && !fall) {
         acc -= ADV.dt;
         n++;
+        const x0 = s.x;
+        const z0 = s.z;
         stepAdventure(s, mi, readInput());
+        // Un salto de más de 1,2 cm en un paso es un teletransporte del motor (meterse debajo del vaso, salir): el dibujo llega
+        // deslizándose.
+        if (Math.hypot(s.x - x0, s.z - z0) > 0.012) off.add(new THREE.Vector3(x0 - s.x, 0, z0 - s.z));
         onEvents();
       }
       if (n === 6) acc = 0;
     } else acc = 0;
     const k = s.kid;
+    off.multiplyScalar(Math.exp(-dt * 7));
+    if (cupAnim && (cupAnim.t += dt) > 0.75) cupAnim = null;
     const sp = Math.hypot(s.vx, s.vz);
     let heading = s.heading;
     let pitch = (s.running ? 0.26 : 0.12) * Math.min(1, sp / ADV.gait[2].speed) + (s.cover >= 0 ? -0.08 : 0);
@@ -828,24 +884,56 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         lookAt.copy(dirLook(k.yaw, Math.hypot(k.noise.x - K.x, k.noise.z - K.z)));
         break;
       case 'saw':
-      case 'grab':
         lookAt.set(s.x, s.y, s.z);
         mood = 'disgust';
-        lean = k.phase === 'grab' ? 0.9 : 0;
+        lean = 0;
+        // Del motor, no del pivote: a esta altura del cuadro el constructor ya lo devolvió al centro de la mesa (por eso el brazo
+        // se iba siempre al medio de la mesa).
+        grabFrom = new THREE.Vector3(s.x + off.x, dispY, s.z + off.z);
         break;
-      case 'toss': {
-        // Lo sostiene en alto con cara de asco y lo revolea al piso, a su derecha.
+      case 'grab': {
+        // EL AGARRE: el brazo se ESTIRA como de goma por arriba de la mesa hasta el chizito (sale rápido y frena), la mano
+        // abierta queda arriba de él, baja, se cierra en la punta y lo levanta colgando.
+        const u = k.t / ADV.kid.grab;
+        const at = grabFrom ?? g.pivot.position.clone();
+        const top = at.clone().add(new THREE.Vector3(0, hold(), 0));
+        const hover = top.clone().add(new THREE.Vector3(0, 0.04, 0));
+        const rest = kid.root.localToWorld(new THREE.Vector3(-0.2, 0.95, 0.3));
+        if (u < 0.4) reach = rest.lerp(hover, 1 - (1 - u / 0.4) ** 3);
+        else if (u < 0.62) reach = hover.lerp(top, THREE.MathUtils.smoothstep(u, 0.46, 0.62));
+        else reach = top.add(new THREE.Vector3(0, 0.1 * THREE.MathUtils.smoothstep(u, 0.74, 1), 0));
+        curl = THREE.MathUtils.smoothstep(u, 0.6, 0.72) * 0.95;
+        lookAt.copy(at);
         mood = 'disgust';
-        const u = k.t / ADV.kid.toss;
-        const up = kid.root.localToWorld(new THREE.Vector3(-0.32, 1.22, 0.16));
-        const down = kid.root.localToWorld(new THREE.Vector3(-0.5, 0.75, 0.05));
-        reach = up.clone().lerp(down, THREE.MathUtils.smoothstep(u, 0.55, 1));
-        curl = u < 0.9 ? 0.6 : 0.1;
-        lookAt.copy(reach);
+        lean = 0.6;
+        break;
+      }
+      case 'toss': {
+        // Lo trae y lo sostiene LEJOS de la cara (le da asco), lo sacude, toma envión por arriba del hombro y lo revolea al piso,
+        // a su derecha. Después se limpia la mano en la remera.
+        mood = 'disgust';
+        // Ya lo soltó (el motor queda quieto mientras cae): sigue con el tiempo de la caída.
+        const u = fall && thrown ? 1 + (fall.real * 60) / ADV.kid.toss : k.t / ADV.kid.toss;
+        const kv = kid;
+        const L = (x: number, y: number, z: number): THREE.Vector3 => kv.root.localToWorld(new THREE.Vector3(x, y, z));
+        const away = L(-0.42, 1.0, 0.36).add(new THREE.Vector3(0, Math.sin(performance.now() * 0.031) * 0.006 * (u > 0.3 && u < 0.62 ? 1 : 0), 0));
+        const wind = L(-0.3, 1.3, -0.1);
+        const down = L(-0.42, 0.62, 0.05);
+        const wipe = L(-0.04 + Math.sin(performance.now() * 0.013) * 0.07, 0.72, 0.27);
+        const from = (grabFrom ?? g.pivot.position).clone().add(new THREE.Vector3(0, hold() + 0.1, 0));
+        if (u < 0.3) reach = from.lerp(away, THREE.MathUtils.smoothstep(u, 0, 0.3));
+        else if (u < 0.62) reach = away;
+        else if (u < 0.86) reach = away.lerp(wind, THREE.MathUtils.smoothstep(u, 0.62, 0.86));
+        else if (u <= 1) reach = wind.lerp(down, ((u - 0.86) / 0.14) ** 2);
+        else reach = down.lerp(wipe, THREE.MathUtils.smoothstep(u, 1, 1.25));
+        curl = u <= 1 ? 0.95 : 0.25;
+        lean = u < 0.3 ? 0.4 : 0;
+        // Mira al chizito mientras lo tiene; después, cómo cae.
+        lookAt.copy(u <= 1 ? reach : fall ? fall.p : reach);
         break;
       }
     }
-    kid.update(dt, { look: lookAt, mood, reach, curl, eat, lean });
+    kid.update(dt, { look: lookAt, mood, reach, curl, eat, lean, reachRate: k.phase === 'grab' || k.phase === 'toss' ? 60 : 9 });
     if (k.phase !== 'eat') eatT = 0;
 
     // ── Caída de la mesa: CÁMARA SÚPER LENTA (~6,5 s hasta el piso), boca arriba y pataleando; contra el piso se rompe. ──
@@ -898,13 +986,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (!fall.broke) view.limbs!(flail(fall.real));
       // Se parte DESPUÉS de posar el cuerpo: las piezas se sueltan desde donde están de verdad.
       if (fall.hit && !fall.broke) shatter();
-    } else if (s.phase === 'caught' && (k.phase === 'toss' || (k.phase === 'grab' && k.t > ADV.kid.grab - 14))) {
-      // Agarrado: en la mano de la manito (el plano de cerca) y después en la del nene, pataleando.
-      // En la mano del nene lo agarra de abajo: el chizito ASOMA del puño (si no, los dedos lo tapaban entero).
-      const p = k.phase === 'toss' ? heldAt() : hand.root.position.clone().add(new THREE.Vector3(0, 0.012, 0.02));
+    } else if (s.phase === 'caught' && (k.phase === 'toss' || (k.phase === 'grab' && k.t > ADV.kid.grab * 0.68))) {
+      // Agarrado de la punta, colgando de los dedos del nene y pataleando (se balancea con la mano).
       const now = performance.now() / 1000;
-      g.pivot.position.copy(p);
-      g.pivot.quaternion.copy(standing(heading + Math.sin(now * 9) * 0.4, Math.sin(now * 11) * 0.3, 0.2));
+      g.pivot.position.copy(heldAt());
+      g.pivot.quaternion.copy(standing(heading + Math.sin(now * 3) * 0.5, Math.sin(now * 7) * 0.22, Math.sin(now * 5) * 0.15));
       g.pivot.scale.set(1, 1, 1);
       g.pivot.updateMatrixWorld(true);
       view.limbs!(flail(now));
@@ -928,28 +1014,28 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         o.o.rotation.x = Math.min(Math.PI / 2, o.o.rotation.x + dt * 5);
       }
     }
-    // ── La manito del plano de cerca (cuando te agarra): baja desde el lado del nene y se cierra. ──
-    const grabbing = k.phase === 'grab' && !fall;
-    hand.root.visible = grabbing;
-    if (grabbing) {
-      const u = Math.min(1, k.t / (ADV.kid.grab - 14));
-      const toKid = kidPos().sub(new THREE.Vector3(s.x, 0, s.z)).setY(0).normalize();
-      const at = new THREE.Vector3(s.x, s.y + 0.004, s.z);
-      hand.root.position.copy(at).addScaledVector(toKid, 0.03 + 0.25 * (1 - u)).add(new THREE.Vector3(0, 0.3 * (1 - u) ** 2, 0));
-      hand.root.rotation.set(0, Math.atan2(-toKid.x, -toKid.z), 0);
-      hand.setCurl(THREE.MathUtils.smoothstep(k.t, ADV.kid.grab - 16, ADV.kid.grab - 4));
-    }
     myBlob!.position.set(s.x, Math.max(0, s.y - 0.001) + 0.0012, s.z);
     myBlob!.visible = s.climb < 0 && !fall && s.phase === 'play';
-    // ── Confites rodando. ──
-    confMeshes.forEach((m, i) => {
-      const c = s!.confites[i];
-      m.visible = !!c;
-      if (!c) return;
-      m.position.set(c.x, c.r, c.z);
-      m.rotation.set(0, 0, -c.spin);
-      (m.material as THREE.MeshPhysicalMaterial).color.set(CONF_COLORS[c.color % CONF_COLORS.length]);
-    });
+    // ── El vaso dado vuelta se levanta (pivotando en el borde de atrás) mientras se mete abajo o sale. ──
+    if (cupAnim) {
+      const p = mi.plats[cupAnim.i];
+      const o = p.obj !== undefined ? objs[p.obj] : null;
+      if (o) {
+        const lift = Math.sin(Math.PI * Math.min(1, cupAnim.t / 0.75));
+        const base = o.pos.clone().add(new THREE.Vector3(p.x - (p.home?.x ?? p.x), 0, p.z - (p.home?.z ?? p.z)));
+        const d = new THREE.Vector3(s.x + off.x - p.x, 0, s.z + off.z - p.z);
+        if (d.lengthSq() < 1e-6) d.set(Math.sin(s.heading), 0, -Math.cos(s.heading));
+        d.normalize();
+        const qa = new THREE.Quaternion().setFromAxisAngle(d.clone().cross(UP).normalize(), 0.7 * lift);
+        const pivot = new THREE.Vector3(p.x, base.y, p.z).addScaledVector(d, -p.r);
+        o.o.position.copy(base).sub(pivot).applyQuaternion(qa).add(pivot);
+        o.o.quaternion.setFromEuler(o.rot).premultiply(qa);
+        if (cupAnim.t + dt > 0.75) {
+          o.o.position.copy(base);
+          o.o.rotation.copy(o.rot);
+        }
+      }
+    }
     // ── Meta del paso actual. ──
     const stp = mi.steps[s.step];
     goalRing!.visible = !!stp && stp.kind === 'goto';
@@ -962,7 +1048,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     const front = !!story && !story.back && !arrive;
     let dy = heading - camYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    camYaw += dy * Math.min(1, dt * (s.climb >= 0 ? 2 : 4));
+    // CÁMARA PEREZOSA: no gira con cada giro del chizito (mareaba, y con las flechas según la cámara daría vueltas en círculo).
+    // Sólo se acomoda despacio detrás de él cuando camina ALEJÁNDOSE (dentro de ±70° de hacia donde mira); de costado o hacia la
+    // cámara queda quieta. Cubierto o escondido tampoco se mueve: al salir está donde estaba. El mouse la gira a mano.
+    if (s.climb >= 0) camYaw += dy * Math.min(1, dt * 2);
+    else if (s.phase === 'play' && s.cover < 0 && !s.goCover && s.hidden < 0 && sp > 0.03 && Math.abs(dy) < 1.22) camYaw += dy * Math.min(1, dt * 1.5 * Math.min(1, sp / 0.15));
+    camYaw += mouseYaw;
+    mouseYaw = 0;
     const f = new THREE.Vector3(Math.sin(camYaw), 0, -Math.cos(camYaw));
     const climbing = s.climb >= 0;
     const cam = g.stage.camera;
@@ -992,21 +1084,26 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       lens = 55;
       cine = true;
     } else if (k.phase === 'grab') {
-      // Plano bajo de cerca: la manito baja y lo agarra.
-      const toKid = kidPos().sub(new THREE.Vector3(s.x, 0, s.z)).setY(0).normalize();
+      // Plano de 3/4 desde atrás y al costado del chizito (del lado del centro de la mesa), mirando hacia el nene: el chizito
+      // adelante y el brazo de goma que cruza la mesa en arco hasta él, de perfil; la mano baja, lo agarra de la punta y lo levanta.
+      const at = grabFrom ?? g.pivot.position;
+      const toKid = new THREE.Vector3(KID_AT.x - at.x, 0, KID_AT.z - at.z).normalize();
       const side = new THREE.Vector3(-toKid.z, 0, toKid.x);
-      tp = new THREE.Vector3(s.x, s.y + 0.05, s.z).addScaledVector(toKid, -0.16).addScaledVector(side, 0.08);
-      tl = new THREE.Vector3(s.x, s.y + 0.06, s.z);
-      rate = 30;
+      const mid = new THREE.Vector3((mi.bounds.x0 + mi.bounds.x1) / 2 - at.x, 0, (mi.bounds.z0 + mi.bounds.z1) / 2 - at.z);
+      if (side.dot(mid) < 0) side.negate();
+      tp = at.clone().addScaledVector(toKid, -0.27).addScaledVector(side, 0.25).add(new THREE.Vector3(0, 0.15, 0));
+      tl = at.clone().addScaledVector(toKid, 0.14).add(new THREE.Vector3(0, 0.03, 0)).lerp(g.pivot.position, THREE.MathUtils.smoothstep(k.t / ADV.kid.grab, 0.7, 1));
+      if (k.t < 2) camInit = false;
+      rate = 9;
       lens = 22;
       cine = true;
     } else if (k.phase === 'toss') {
-      // De cerca: el puño con el chizito asomando y la cara de asco del nene detrás (lo sigue mientras baja el brazo).
-      const hp = kid.palm(new THREE.Vector3());
-      tp = kid.root.localToWorld(new THREE.Vector3(-0.2, 1.12, 0.62));
-      tl = hp.clone().lerp(kidHead, 0.35);
-      rate = 12;
-      lens = 30;
+      // Plano medio del nene desde la mesa: lo trae, lo tiene lejos de la cara con asco, toma envión y lo revolea.
+      tp = kid.root.localToWorld(new THREE.Vector3(0.32, 1.2, 1.0));
+      tl = kid.root.localToWorld(new THREE.Vector3(-0.2, 1.02, 0.18));
+      if (k.t < 2) camInit = false;
+      rate = 8;
+      lens = 22;
       cine = true;
     } else if (arrive) {
       // Llegó: la cámara se aleja hacia atrás y sube la mirada por la torta (lente más abierto: se ve lo altísima que es).
@@ -1063,8 +1160,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     cam.lookAt(camLook);
     cam.updateMatrixWorld();
     // Cayendo o escondido, el nene tiene que leerse: banda nítida amplia.
-    g.stage.dof.focusBand = fall || s.cover >= 0 ? 12 : 4;
-    const focus = fall || front || k.phase === 'toss' || s.cover >= 0 ? camLook : k.phase === 'saw' ? kidHead : arrive ? new THREE.Vector3(s.x, s.y + 0.02, s.z) : new THREE.Vector3(s.x, s.y + 0.02, s.z).addScaledVector(f, 0.12);
+    g.stage.dof.focusBand = fall || s.cover >= 0 || k.phase === 'grab' || k.phase === 'toss' ? 12 : 4;
+    const focus = fall || front || k.phase === 'toss' || s.cover >= 0 ? camLook : k.phase === 'saw' ? kidHead : k.phase === 'grab' ? g.pivot.position.clone() : arrive ? new THREE.Vector3(s.x, s.y + 0.02, s.z) : new THREE.Vector3(s.x, s.y + 0.02, s.z).addScaledVector(f, 0.12);
     g.stage.focusTarget.copy(focus);
     // El sol sigue al chizito: sombras nítidas donde se juega (el mapa de sombra alcanza ±0,5 m).
     const sunAt = fall ? fall.p : new THREE.Vector3(s.x, 0, s.z);
@@ -1080,12 +1177,30 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     ui.querySelector('.eye path.lid')!.setAttribute('d', `M3 16 Q27 -6 51 16 Q27 ${(-6 + 44 * (1 - lidOpen)).toFixed(1)} 3 16Z`);
     const yawRel = Math.atan2(s.z - K.z, s.x - K.x) - k.yaw;
     ui.querySelector('.eye circle')!.setAttribute('cx', String(27 + THREE.MathUtils.clamp(Math.sin(yawRel) * 30, -12, 12)));
-    $('.eye b').textContent = s.hidden >= 0 || s.cover >= 0 ? (k.seen > 0 ? '¡TE VE IGUAL!' : 'ESCONDIDO') : k.phase === 'eat' ? 'COMIENDO' : k.seen > 0 ? '¡TE ESTÁ VIENDO!' : 'MIRANDO';
+    $('.eye b').textContent = k.phase === 'up' ? '¡VA A MIRAR!' : s.hidden >= 0 || s.cover >= 0 ? (k.seen > 0 ? '¡TE VE IGUAL!' : 'ESCONDIDO') : k.phase === 'eat' ? 'COMIENDO' : k.seen > 0 ? '¡TE ESTÁ VIENDO!' : 'MIRANDO';
+    $('.eye').classList.toggle('warn', k.phase === 'up');
     const head2 = kidHead.clone().add(new THREE.Vector3(0, 0.22, 0)).project(cam);
-    const showB = (k.phase === 'sus' || k.phase === 'saw') && head2.z < 1 && !fall;
+    const showB = (k.phase === 'sus' || k.phase === 'saw' || k.phase === 'up') && head2.z < 1 && !fall;
     bubble.classList.toggle('on', showB);
     bubble.classList.toggle('alarm', k.phase === 'saw');
-    bubble.textContent = k.phase === 'saw' ? '!' : '?';
+    bubble.classList.toggle('warn', k.phase === 'up');
+    bubble.textContent = k.phase === 'sus' ? '?' : '!';
+    // Volvió a comer después de mirar: se puede seguir.
+    if (k.phase === 'eat' && (prevKid === 'scan' || prevKid === 'sus' || prevKid === 'look') && s.phase === 'play') say('SIGUE COMIENDO<small>¡dale, ahora!</small>', 1.1);
+    prevKid = k.phase;
+    // Qué hace la E acá (si hace algo): el cartel con la tecla.
+    let act = '';
+    if (s.phase === 'play' && !story && !fall && !arrive) {
+      if (s.hidden >= 0) act = 'SALIR<small>o caminá</small>';
+      else if (s.cover >= 0) act = 'SALIR<small>← → espiá</small>';
+      else if (!s.goCover && s.grounded && shelterNear(s, mi) >= 0) act = 'METERTE ABAJO DEL VASO';
+      else if (!s.goCover && s.grounded && coverSpot(s, mi)) act = 'ESCONDERTE DETRÁS';
+    }
+    if (act) {
+      const span = actEl.querySelector('span')!;
+      if (span.innerHTML !== act) span.innerHTML = act;
+    }
+    actEl.classList.toggle('on', !!act);
     if (showB) {
       bubble.style.left = `${((head2.x + 1) / 2) * innerWidth}px`;
       bubble.style.top = `${((1 - head2.y) / 2) * innerHeight}px`;
@@ -1111,6 +1226,14 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   window.addEventListener('keydown', onKey(true), true);
   window.addEventListener('keyup', onKey(false), true);
   window.addEventListener('wheel', (e) => { if (open) e.stopImmediatePropagation(); }, true);
+  // Arrastrar el mouse (cualquier botón) gira la cámara alrededor del chizito.
+  for (const t of ['pointerdown', 'pointerup', 'pointermove', 'contextmenu'] as const)
+    window.addEventListener(t, (e) => {
+      if (!open || (e.target as HTMLElement | null)?.tagName !== 'CANVAS') return;
+      e.stopImmediatePropagation();
+      if (t === 'contextmenu') e.preventDefault();
+      if (t === 'pointermove' && (e as PointerEvent).buttons) mouseYaw += (e as PointerEvent).movementX * 0.006;
+    }, true);
   window.addEventListener('blur', () => keys.clear());
   // Cartel de MISIÓN en el constructor y el botón (late cuando ya está armado). Las extremidades se recuentan sólo cuando cambia
   // la construcción (resolverla cuesta).
@@ -1177,6 +1300,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       objs = [];
       const { plats, puddles, meshes } = scenePlats(scene, g.pivot, objs);
       cakeTop = new THREE.Box3().setFromObject(scene.getObjectByName('torta')!).max.y;
+      // La torta TAPA la vista entera (los pisos de arriba no entran como cosas de la mesa: quedan lejos del piso): un cilindro
+      // del radio de los pisos del medio, hasta arriba.
+      plats.push({ x: CAKE.x, z: CAKE.z, r: CAKE.r * 0.8, top: cakeTop });
       kid.root.updateMatrixWorld(true);
       const eyeY = kid.head(new THREE.Vector3()).y + 0.025;
       mi = buildMission(plats, puddles, { x: KID_AT.x - 0.05, z: KID_AT.z, eye: eyeY, plate: KID_PLATE });
@@ -1196,22 +1322,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       sc.updateProjectionMatrix();
       // La cara preocupada se arma ahora (mientras se lee la historia), no en plena caída.
       face = worriedFace(g.construction);
-      hand = buildHand();
-      hand.root.visible = false;
-      scene.add(hand.root);
       myBlob = buildBlob();
       (myBlob.material as THREE.MeshBasicMaterial).opacity = 0.3;
       myBlob.scale.setScalar(0.016);
       goalRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.08, 64), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.85, depthWrite: false }));
       goalRing.rotation.x = -Math.PI / 2;
-      confMeshes = Array.from({ length: 12 }, () => {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(ADV.confite.r, 20, 14), new THREE.MeshPhysicalMaterial({ roughness: 0.25, clearcoat: 1 }));
-        m.scale.set(1, 1, 0.6);
-        m.castShadow = true;
-        m.visible = false;
-        scene.add(m);
-        return m;
-      });
       scene.add(myBlob, goalRing);
       cam.setFocalLength(20);
       g.stage.dof.focusBand = 4;
@@ -1236,17 +1351,15 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       face = null;
       view?.dispose();
       view = null;
-      hand?.dispose();
       kid?.dispose();
-      for (const m of [myBlob, goalRing, ...confMeshes]) {
+      for (const m of [myBlob, goalRing]) {
         if (!m) continue;
         m.removeFromParent();
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
       }
-      hand = kid = null;
+      kid = null;
       myBlob = goalRing = null;
-      confMeshes = [];
       for (const ms of casters) ms.castShadow = false;
       casters = [];
       g.pivot.scale.set(1, 1, 1);
@@ -1319,8 +1432,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   });
   return controller;
 }
-
-const CONF_COLORS = ['#e8323c', '#ffd23f', '#3ec1f3', '#7ae582', '#b388ff', '#ff8a3d'];
 
 /**
  * Rompe una malla en pedazos de SU PROPIA geometría (por triángulos, según dónde cae el centro de cada uno). Si es alargada

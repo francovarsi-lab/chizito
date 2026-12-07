@@ -754,15 +754,41 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   plato (sólo ve a 75 cm del plato) → LEVANTA LA CABEZA (aviso, `kidUp`) → BARRE la mesa (±1,35 rad con pausa) → come. SOSPECHA
   ("?", sigue mirando donde te vio), MIRA el ruido de lo que cae de la mesa. Medidor (`meter`): × centro de la mirada × cercanía
   × movimiento (quieto 0,35, caminando 0,85, corriendo 1,7) × agachado 0,55; en 1: cara de ASCO en primer plano (70 mm, "¡IUUU,
-  UN CHIZITO! ¡QUÉ ASCO!") → la manito (`hand3d`) lo agarra → el nene lo REVOLEA AL PISO a su derecha (caída cenital desde su mano:
-  se ve su figura). Sin cono de visión dibujado ("come y mira, sin cono"); HUD: ojo arriba a la izquierda con párpado y medidor,
-  "?"/"!" sobre su cabeza. Sonidos `nene-hmm`, `nene-asco`, `nene-tira`. Laboratorio: `lab/nene.html?mood=eat|look|sus|disgust`.
+  UN CHIZITO! ¡QUÉ ASCO!") → te agarra → te REVOLEA AL PISO a su derecha (caída cenital desde su mano: se ve su figura). Sin cono
+  de visión dibujado ("come y mira, sin cono"); HUD: ojo arriba a la izquierda con párpado y medidor, "?"/"!" sobre su cabeza.
+  Sonidos `nene-hmm`, `nene-asco`, `nene-tira`. Laboratorio: `lab/nene.html?mood=eat|look|sus|disgust`.
+- AVISO SIEMPRE (2026-12-06, "no me avisa cuando el gordo mira, es aleatorio"): levantar la cabeza dura 80 cuadros (1,3 s, sin ver
+  nada) y CADA VEZ: `nene-hmm`, cartel "¡VA A MIRAR!", "!" amarillo que salta sobre su cabeza y el ojo del HUD que late; al volver a
+  comer, "SIGUE COMIENDO".
+- EL AGARRE (2026-12-06, "muy mal resuelto"; ya no hay mano suelta: `hand3d` → `blob.ts`, sólo la sombra): el BRAZO DE GOMA del
+  nene (`kid.ts` `solve`: si no llega, los dos huesos se alargan y afinan, codo apenas doblado hacia arriba) sale rápido por arriba
+  de la mesa hasta el chizito (plano de 3/4 desde atrás y al costado del chizito, del lado del centro de la mesa, mirando al nene:
+  el brazo cruza en arco, de perfil), la mano abierta baja, se cierra en la PUNTA y lo levanta colgando DEBAJO del puño y pataleando
+  (`hold()` = 2,9 cm + medio alto: el puño es más grande que el chizito; con menos quedaba adentro y no se lo veía). Después (`toss`, 130 cuadros, plano medio desde la mesa): lo trae, lo
+  tiene LEJOS DE LA CARA con asco y lo sacude, toma envión por arriba del hombro y lo revolea hacia abajo a su derecha; mientras
+  cae se limpia la mano en la remera (el tiempo de la caída sigue la animación: el motor ya terminó). `KidPose.reachRate` alto =
+  la mano va exacta. Subtítulo "¡IUUU…!" 1,6 s (más largo tapaba al chizito levantado). OJO: dentro del `switch` del nene
+  `g.pivot.position` NO sirve (el constructor lo devuelve al centro de la mesa cada cuadro antes de la aventura; por eso el brazo
+  iba siempre al medio de la mesa): usar el estado del motor (`s.x + off.x`, `dispY`, `s.z + off.z`).
 - LÍNEA DE VISIÓN EXACTA (`lineOfSight`): segmento ojo → cabeza del chizito contra cada cilindro; tapa si el rayo sale por debajo
   del borde de arriba. Como el nene mira desde 37 cm, lo alto tapa sólo si estás PEGADO a eso.
-- ESCONDERSE: E de espaldas a algo alto (≥ 3 cm, no trepable, r ≤ 30 cm, a 5 cm), del lado CONTRARIO al nene (`takeCover`); la
+- ESCONDERSE: E cerca de algo alto (≥ 3 cm, no trepable, r ≤ 30 cm, a 12 cm del borde): VA SOLO rodeando la cosa (`goCover`,
+  0,34 m/s, se lo puede ver mientras va) hasta el lado CONTRARIO al nene y queda de espaldas (`coverSpot`); la
   cámara pasa ADELANTE del chizito, baja y al costado de la cosa (se lo ve de espaldas a ella y al nene comiendo asomado por el
-  borde; la mirada va a la bisectriz entre los dos, 22 mm, banda nítida amplia); ← → espía por el otro lado; ↑, E o saltar sale. Debajo de un vaso dado vuelta
-  (shelter) no lo ve nadie. SHIFT corre (×1,9; se ve el doble). DISTRAER: empujar algo fuera de la mesa → el nene mira el ruido.
+  borde; la mirada va a la bisectriz entre los dos, 22 mm, banda nítida amplia); ← → espía por el otro lado; ↑, E o saltar sale
+  MIRANDO HACIA DONDE IBA (`coverFrom`; la cámara no se movió). CARTEL DE LA E (`.act`): dice qué hace la E ahí (ESCONDERTE DETRÁS,
+  METERTE ABAJO DEL VASO, SALIR). DEBAJO DE UN VASO DADO VUELTA (shelter) no lo ve nadie, pero SÓLO CON BRAZOS (`AdvState.arms`; sin
+  brazos el vaso sirve para cubrirse detrás): el vaso se LEVANTA pivotando en el borde de atrás (`cupAnim`, 0,75 s), el chizito
+  levanta los brazos y entra deslizándose (el motor lo teletransporta; el dibujo llega con `off`), y al salir igual (E o caminar;
+  con E el paso termina ahí: si no, el mismo E lo volvía a meter). SHIFT corre
+  (×1,9; se ve el doble). DISTRAER: empujar algo fuera de la mesa → el nene mira el ruido.
+- CONTROLES (2026-12-06, "la movilidad es mala al girar con las flechas"): las flechas apuntan SEGÚN LA CÁMARA (`AdvInput.aim`: se da
+  vuelta a 11 rad/s y camina, más lento mientras gira); sin `aim` el motor sigue con tanque (las pruebas). CÁMARA PEREZOSA: no gira
+  con el chizito; sólo se acomoda despacio detrás cuando camina alejándose (±70° de donde mira); arrastrar el mouse la gira.
+- CUERPO SUAVIZADO (2026-12-06, "cuando baja salta de cuadro a cuadro"): la solución exacta de las piernas sigue igual, pero lo que se
+  DIBUJA (`dispY`, `dispRoll`) la sigue suavizado (sube a 45/s para no hundir la vara, baja a 15/s). Sin confites rodando (`lanes: []`).
+- LA TORTA TAPA: un cilindro extra (r = 0,8 · `CAKE.r`, hasta arriba de todo) en `plats` (los pisos de arriba no entran como cosas
+  de la mesa).
 - PIERNAS QUE PISAN (`poseBody` en mount.ts): las DOS primeras piernas (una de cada lado) son los apoyos; cada pie queda CLAVADO
   en la mesa mientras apoya; el cuerpo sube, baja y se ladea (Newton en alto + inclinación) para que las dos lleguen (cualquier
   largo); da UN paso por vez con arco cuando el pie se atrasa (más corto y rápido corriendo); agachado (antes del salto, al caer,
@@ -773,7 +799,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   vara apoya, `Foot.rad`). OJO: `scene.updateMatrixWorld(true)` antes de medir las plataformas (`scenePlats`): el plato del nene
   recién movido se medía en el origen y dejaba un "plato invisible" de 1,2 cm en el centro de la mesa (el chizito flotaba).
 - SOMBRAS en la aventura: el sol (`stage.sun`) sigue al chizito con el mapa en ±0,5 m (nítido) y proyectan el chizito, los
-  recipientes (en el constructor tienen la sombra de grupo), todo lo de la mesa, los confites y el nene; al salir se devuelve.
+  recipientes (en el constructor tienen la sombra de grupo), todo lo de la mesa y el nene; al salir se devuelve.
 - TORTA SANA Y EXAGERADAMENTE ALTA (`render/Party.ts`, `CAKE`), la escalada CARROT CAKE: 15 pisos de bizcochuelo de ZANAHORIA con
   nueces y capas de YOGUR, ≈ 1,42 m + la vela (el chizito mide 5 cm), apenas torcida; frutillas, arándanos con menta y kiwi en
   cada piso; vela de cera de abejas. Frutas y gotas = `InstancedMesh`. El piso de abajo (r 0,24) choca; NO se trepa todavía.
@@ -792,9 +818,9 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   material, no compila nada). Límite: pensado para la cara clásica; un dibujo raro se deforma igual pero puede leerse menos.
 - HABITACIÓN CERRADA: pared de adelante en `Room.ts` y SIN fondo pintado (`scene.background` = color de la pared). Antes el fondo
   era un cubo del living procedural "al infinito": no hacía paralaje y en la aventura se veía deslizarse (y ocupaba ~70 MB de video).
-- `engine.ts` (puro): tanque, cilindros, salto con lógica, empujar, esconderse/cubrirse, confites, charcos y el nene. Se sacaron
+- `engine.ts` (puro): flechas según la cámara (o tanque), cilindros, salto con lógica, empujar, esconderse/cubrirse, confites, charcos y el nene. Se sacaron
   la mano que bajaba del cielo, las vidas y el forcejeo.
-- Pruebas: `node scripts/adventure-test.mjs` (motor, 31 OK), capturas `node scripts/adventure-shots.mjs [dir]` (misión, caminar,
+- Pruebas: `node scripts/adventure-test.mjs` (motor, 37 OK), capturas `node scripts/adventure-shots.mjs [dir]` (misión, caminar,
   correr, salto, cubierto, sospecha, te ve, te agarra, te revolea, caída, torta).
 - RENDIMIENTO (2026-12-04): las canciones se bajan y decodifican recién al entrar a la pelea (antes, al primer clic: ~150 MB y un
   tirón); `probeFile` pregunta con HEAD antes de bajar (no baja index.html por cada sonido que no existe); hilos de los globos sin
