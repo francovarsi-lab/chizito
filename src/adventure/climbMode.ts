@@ -170,8 +170,8 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined;
     for (const mm of Array.isArray(m) ? m : m ? [m] : []) if (mm.color && !toastMats.has(mm)) toastMats.set(mm, mm.color.clone());
   });
-  const TOAST = new THREE.Color('#8a4a1c');
-  const toast = (k: number): void => toastMats.forEach((c, m) => m.color.copy(c).lerp(TOAST, k * 0.6));
+  const TOAST = new THREE.Color('#6b3510');
+  const toast = (k: number): void => toastMats.forEach((c, m) => m.color.copy(c).lerp(TOAST, k * 0.8));
 
   // ── Mundo: dónde está un punto de la pared. ──
   const OFF = 0.012;
@@ -282,7 +282,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
         mode = 'summit';
         sT = 0;
         audio('round', 0.9);
-        ui.classList.remove('climbing');
+        gripEl.style.display = heightEl.style.display = 'none';
         bwarn.style.display = 'none';
       }
     }
@@ -318,11 +318,11 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       const shot = tD < 2.8 ? 0 : tD < 6.1 ? 1 : 2;
       const cut = shot !== lastShot;
       lastShot = shot;
-      if (shot === 0) camTo(head.clone().addScaledVector(o, 0.13).add(new THREE.Vector3(0, -0.005, 0)), head, 2, 35, dt, cut);
+      if (shot === 0) camTo(head.clone().addScaledVector(o, 0.24).add(new THREE.Vector3(0, -0.03, 0)), head, 2, 40, dt, cut);
       else if (shot === 1) {
         const k = sm(tD, 2.8, 6.0);
         const from = head.clone().addScaledVector(o, 0.05).add(new THREE.Vector3(0, 0.05, 0));
-        camTo(from, from.clone().lerp(bowlAt, 0.5 + 0.5 * k).add(new THREE.Vector3(0, 0.05 * (1 - k), 0)), 4, 22 + 60 * k * k, dt, cut);
+        camTo(from, from.clone().lerp(bowlAt, 0.8 + 0.2 * k), 9, 22 + 60 * k * k, dt, cut);
       } else camTo(head.clone().addScaledVector(o, 0.22).add(new THREE.Vector3(Math.sin(s.a) * 0.08, 0.04, -Math.cos(s.a) * 0.08)), head, 3, 28, dt, cut);
       g.stage.dof.focusBand = 12;
       g.stage.focusTarget.copy(shot === 1 ? bowlAt : head);
@@ -333,7 +333,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       crowd.forEach((p) => (p.o.position.y = p.y + (shot === 1 ? Math.max(0, Math.sin(performance.now() / 160 + p.ph)) * 0.006 : 0)));
     } else {
       lastShot = -1;
-      if (look) camTo(head.clone().addScaledVector(o, 0.1).add(new THREE.Vector3(0, 0.11, 0)), c.clone().addScaledVector(o, 0.5).add(new THREE.Vector3(0, -0.7, 0)), 4, 18, dt);
+      if (look) camTo(head.clone().addScaledVector(o, 0.16).add(new THREE.Vector3(0, 0.12, 0)), new THREE.Vector3(c.x, 0, c.z).addScaledVector(o, 0.12 + s.h * 0.15), 4, 16, dt);
       else camTo(head.clone().addScaledVector(o, 0.22).add(new THREE.Vector3(0, 0.07, 0)), head.clone().add(new THREE.Vector3(0, 0.025, 0)), 5, 22, dt);
       g.stage.dof.focusBand = look ? 12 : 5;
       g.stage.focusTarget.copy(head);
@@ -366,8 +366,9 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     if (warnAt) {
       const p = warnAt.clone().project(cam);
       bwarn.style.display = p.z < 1 ? 'block' : 'none';
-      bwarn.style.left = `${((p.x + 1) / 2) * innerWidth}px`;
-      bwarn.style.top = `${((1 - p.y) / 2) * innerHeight}px`;
+      bwarn.style.left = `${THREE.MathUtils.clamp((p.x + 1) / 2, 0.05, 0.95) * innerWidth}px`;
+      // Si se suelta fuera del cuadro (más arriba), el "!" queda pegado al borde de arriba.
+      bwarn.style.top = `${Math.max(90, ((1 - p.y) / 2) * innerHeight)}px`;
     } else bwarn.style.display = 'none';
     // HUD
     gripBar.style.height = `${Math.round(s.grip * 100)}%`;
@@ -405,11 +406,10 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     });
     // La vela: de su lugar a arriba de la cabeza, y se mece (la señal).
     const headTop = c.clone().add(new THREE.Vector3(0, ctx.tall - ctx.foot + 0.004, 0));
-    const want = sT < 1.7 ? null : headTop.add(new THREE.Vector3(Math.sin(sT * 4) * 0.01 * Math.min(1, sT - 3.2 > 0 ? 1 : 0), 0, 0));
+    const want = sT < 1.7 ? null : headTop.addScaledVector(new THREE.Vector3(-o.z, 0, o.x), wave * 0.012);
     if (want) {
       const local = cake.worldToLocal(want.clone()).sub(candleBase);
       vela.position.lerp(local, liftK);
-      vela.rotation.z = wave * 0.12 * sm(sT, 3, 3.4);
       if (!lifted) {
         lifted = true;
         audio('vela-levanta', 0.9);
@@ -419,12 +419,12 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     const flameW = flame.getWorldPosition(new THREE.Vector3());
     glow.position.copy(flameW);
     const sig = sm(sT, 3, 3.6) * (1 - sm(sT, 8.4, 9));
-    glow.scale.setScalar(0.04 + sig * (0.12 + 0.03 * Math.sin(sT * 23)));
+    glow.scale.setScalar((0.04 + sig * (0.12 + 0.03 * Math.sin(sT * 23))) * (sT > 3.4 && sT < 5.8 ? 3 : 1));
     glow.material.opacity = 0.35 + sig * 0.65;
     // El globo: pasa flotando, se acerca a la llama y se prende fuego.
     const side = new THREE.Vector3(-o.z, 0, o.x);
     const bk = sm(sT, 5.6, 8.6);
-    const bAt = flameW.clone().addScaledVector(side, 0.9 - 0.78 * bk).addScaledVector(o, 0.05).add(new THREE.Vector3(0, 0.25 - 0.08 * bk + Math.sin(sT * 1.7) * 0.01, 0));
+    const bAt = flameW.clone().addScaledVector(side, 0.55 - 0.45 * bk).addScaledVector(o, 0.04).add(new THREE.Vector3(0, 0.16 - 0.05 * bk + Math.sin(sT * 1.7) * 0.01, 0));
     if (sT < 8.6) {
       balloon.position.copy(bAt);
       balloon.rotation.z = Math.sin(sT * 1.3) * 0.08;
@@ -484,7 +484,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (Math.abs(sT - 3.8) < dt / 2 + 1e-4) ctx.subtitle('—¡LA SEÑAL! ¡LO LOGRÓ! ¡SE VA A TOSTAR!', 2);
     } else if (shot === 2) {
       crowd.forEach((p) => (p.o.position.y = p.y));
-      camTo(c.clone().addScaledVector(o, 0.28).addScaledVector(side, -0.18).add(new THREE.Vector3(0, 0.05, 0)), c.clone().lerp(balloon.position.y > 0 ? balloon.position : fire.position, 0.35), 3, 20, dt, cut);
+      camTo(c.clone().addScaledVector(o, 0.6).addScaledVector(side, -0.25).add(new THREE.Vector3(0, 0.08, 0)), c.clone().lerp(balloon.position.y > 0 ? balloon.position : fire.position, 0.5), 3, 18, dt, cut);
     } else camTo(topC.clone().addScaledVector(o, 0.75).add(new THREE.Vector3(0, 0.1, 0)), topC.clone().add(new THREE.Vector3(0, -0.35 * sm(sT, 10.6, 13), 0)), 2, 18, dt, cut);
     g.stage.dof.focusBand = 12;
     g.stage.focusTarget.copy(shot === 1 ? bowlAt : c);
@@ -593,9 +593,9 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (role === 'arm') return k.z > 0 ? [0.2, 0.9, side * 0.4] : tuck ? [-0.5, -0.3, side * 0.4] : [0.15, 0.1, side * 1];
       return k.z > 0 ? [0.4, -0.8, side * 0.2] : [0.18, -1, side * 0.22];
     });
-    const back = skiAt(Math.max(0, k.u - 0.22), 0.6);
     const o = new THREE.Vector3(c.x - tiers[0].x, 0, c.z - tiers[0].z).normalize();
-    camTo(back.addScaledVector(o, 0.07).add(new THREE.Vector3(0, 0.07, 0)), c.clone().addScaledVector(fwd, 0.12).add(new THREE.Vector3(0, 0.01, 0)), 6, 20, dt);
+    // Detrás y AFUERA: la cuerda de la hélice hacia atrás atraviesa la torta.
+    camTo(c.clone().addScaledVector(fwd, -0.13).addScaledVector(o, 0.16).add(new THREE.Vector3(0, 0.08, 0)), c.clone().addScaledVector(fwd, 0.12).add(new THREE.Vector3(0, 0.01, 0)), 6, 20, dt);
     g.stage.dof.focusBand = 8;
     g.stage.focusTarget.copy(c);
     sunTo(c);

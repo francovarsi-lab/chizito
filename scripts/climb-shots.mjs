@@ -2,6 +2,8 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const out = process.argv[2] ?? 'docs/capturas/escalada';
+// Tercer argumento 'cima': sólo la duda, la cima y el esquí.
+const onlyTop = process.argv[3] === 'cima';
 const url = 'http://localhost:5173/';
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -36,6 +38,7 @@ for (let i = 0; i < 4; i++) { await page.keyboard.down('Space'); await page.keyb
 await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: 1.8, z: -3.35 }); s.kid.phase = 'eat'; s.kid.dur = 1e9; });
 await page.evaluate(() => window.__chizito.renderFrames(3, 1 / 60));
 await page.evaluate(() => window.__adv.climbStart());
+if (!onlyTop) {
 await shot('1-arranca', 30);
 await hold(['ArrowUp'], 50);
 await shot('2-trepando', 1);
@@ -45,6 +48,7 @@ await page.evaluate(() => window.__adv.climb().cheat('berry'));
 await shot('4-arandano-avisa', 8);
 await hold(['KeyC'], 30);
 await shot('5-mira-abajo', 1);
+}
 await page.evaluate(() => window.__adv.climb().cheat('eave'));
 await hold(['ArrowUp'], 6);
 await shot('6-duda-a', 60);
