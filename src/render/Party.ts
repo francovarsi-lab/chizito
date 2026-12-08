@@ -108,10 +108,13 @@ export function buildParty(): Party {
     string.position.y = -r * 1.18 - 0.008;
     string.scale.y = len;
     holder.add(balloon, knot, string);
+    // El de al lado de la vela lo mueve la cima de la escalada (`climbMode.ts`: userData.at = posición fija, o null).
+    if (x === 1.75) holder.name = 'globo-vela';
     group.add(holder);
     const ph = rnd() * 6;
     const top = Math.min(y, ceil - r * 1.18 - 0.004);
     animated.push((time) => {
+      if (holder.userData.at) return void holder.position.copy(holder.userData.at);
       holder.position.set(x + Math.sin(time * 0.11 + ph) * 0.05, top - Math.abs(Math.sin(time * 0.7 + ph)) * 0.004, z + Math.sin(time * 0.08 + ph * 2) * 0.04);
       holder.rotation.z = Math.sin(time * 0.5 + ph) * 0.05;
       holder.rotation.x = Math.sin(time * 0.43 + ph) * 0.04;

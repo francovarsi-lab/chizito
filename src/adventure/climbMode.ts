@@ -143,18 +143,13 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const fire = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ff7a1a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
   const sparks = add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(60 * 3), 3)), new THREE.PointsMaterial({ color: '#ffb347', size: 0.012, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
   const sparkV = Array.from({ length: 60 }, () => new THREE.Vector3());
-  // El globo de la cima: látex rojo con su nudo y el hilo (como los de la fiesta).
-  const balloon = add(new THREE.Group());
-  const bMat = new THREE.MeshPhysicalMaterial({ color: '#e8333f', roughness: 0.35, clearcoat: 0.6 });
-  const bBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 24), bMat);
-  bBody.scale.set(1, 1.18, 1);
-  const knot = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.02, 10), bMat);
-  knot.position.y = -0.135;
-  knot.rotation.x = Math.PI;
-  const string = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.5, 4), new THREE.MeshStandardMaterial({ color: '#f4efe6', roughness: 0.8 }));
-  string.position.y = -0.39;
-  balloon.add(bBody, knot, string);
-  balloon.position.set(0, -10, 0);
+  // El globo de la cima: el de la fiesta que flota cerca de la vela (el de la historia); lo movemos nosotros mientras dura.
+  const partyBalloon = scene.getObjectByName('globo-vela');
+  const balloon = partyBalloon ?? new THREE.Group();
+  const balloonHome = partyBalloon ? partyBalloon.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+  const hideBalloon = (): void => {
+    balloon.userData.at = new THREE.Vector3(0, -10, 0);
+  };
   // EL RÍO de yogur derretido (la bajada): hélice pegada a la pared, con un bordecito afuera. Se revela de arriba hacia abajo.
   const skiWorld: SkiWorld = { tiers, turns: 5, width: 0.05, fruits: [], a0: 0 };
   const river = add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshPhysicalMaterial({ color: '#fff6e6', roughness: 0.12, clearcoat: 1, side: THREE.DoubleSide })));
@@ -424,19 +419,17 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     // El globo: pasa flotando, se acerca a la llama y se prende fuego.
     const side = new THREE.Vector3(-o.z, 0, o.x);
     const bk = sm(sT, 5.6, 8.6);
-    const bAt = flameW.clone().addScaledVector(side, 0.55 - 0.45 * bk).addScaledVector(o, 0.04).add(new THREE.Vector3(0, 0.16 - 0.05 * bk + Math.sin(sT * 1.7) * 0.01, 0));
-    if (sT < 8.6) {
-      balloon.position.copy(bAt);
-      balloon.rotation.z = Math.sin(sT * 1.3) * 0.08;
-    }
+    const bAt = flameW.clone().addScaledVector(side, 0.55 - 0.45 * bk).addScaledVector(o, 0.04).add(new THREE.Vector3(0, 0.16 - 0.09 * bk + Math.sin(sT * 1.7) * 0.01, 0));
+    // Del techo baja derivando hasta la llama (el hilo cuelga; el globo queda arriba de la llama).
+    if (sT < 8.6 && sT > 5.6) balloon.userData.at = balloonHome.clone().lerp(bAt, bk);
     if (sT >= 8.6 && !fired) {
       fired = true;
       audio('globo-fuego', 1);
       shake = 0.02;
       g.stage.aberration.offset.set(0.006, 0.002);
       ctx.say('¡SE PRENDIÓ FUEGO EL GLOBO!', 1.8);
-      fire.position.copy(balloon.position);
-      balloon.position.y = -10;
+      fire.position.copy(balloon.getWorldPosition(new THREE.Vector3()));
+      hideBalloon();
       const pa = sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < sparkV.length; i++) {
         pa.setXYZ(i, fire.position.x, fire.position.y, fire.position.z);
@@ -484,7 +477,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (Math.abs(sT - 3.8) < dt / 2 + 1e-4) ctx.subtitle('—¡LA SEÑAL! ¡LO LOGRÓ! ¡SE VA A TOSTAR!', 2);
     } else if (shot === 2) {
       crowd.forEach((p) => (p.o.position.y = p.y));
-      camTo(c.clone().addScaledVector(o, 0.6).addScaledVector(side, -0.25).add(new THREE.Vector3(0, 0.08, 0)), c.clone().lerp(balloon.position.y > 0 ? balloon.position : fire.position, 0.5), 3, 18, dt, cut);
+      camTo(c.clone().addScaledVector(o, 0.6).addScaledVector(side, -0.25).add(new THREE.Vector3(0, 0.08, 0)), c.clone().lerp(fired ? fire.position : balloon.getWorldPosition(new THREE.Vector3()), 0.5), 3, 18, dt, cut);
     } else camTo(topC.clone().addScaledVector(o, 0.75).add(new THREE.Vector3(0, 0.1, 0)), topC.clone().add(new THREE.Vector3(0, -0.35 * sm(sT, 10.6, 13), 0)), 2, 18, dt, cut);
     g.stage.dof.focusBand = 12;
     g.stage.focusTarget.copy(shot === 1 ? bowlAt : c);
@@ -631,6 +624,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       vela.position.set(0, 0, 0);
       vela.rotation.set(0, 0, 0);
       vela.visible = true;
+      balloon.userData.at = null;
       crowd.forEach((p) => (p.o.position.y = p.y));
       toast(0);
       g.stage.aberration.offset.set(0, 0);
