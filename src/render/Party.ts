@@ -119,10 +119,10 @@ export function buildParty(): Party {
     });
   });
 
-  // ── LA TORTA: la meta de la aventura. Sana (es el cumpleañitos del hijo de unos padres hippies): bizcochuelo de ZANAHORIA con
-  //    nueces, capas de yogur, frutillas, arándanos, kiwi y menta; una sola vela de cera de abejas. EXAGERADAMENTE ALTA (≈ 1,5 m con
-  //    la vela, casi el techo: treinta chizitos): quince pisos que se angostan y se tuercen apenas, como hecha en casa. Es la
-  //    escalada "CARROT CAKE" (misión 2). Las frutas y las gotas de yogur
+  // ── LA TORTA: la meta de la aventura. TORTA DE AVENA PROTEICA (cumpleañitos del hijo de unos padres jipis: sin azúcar):
+  //    bizcochuelo de avena con copos y semillas, capas de yogur griego, frutillas, arándanos, rodajas de banana y menta; una sola
+  //    vela de cera de abejas. EXAGERADAMENTE ALTA (≈ 1,5 m con la vela): quince pisos que se angostan y se tuercen apenas, como
+  //    hecha en casa. Es la ESCALADA (misión 2). Cada piso choca entero (`cake.userData.tiers`). Las frutas y las gotas de yogur
   //    son mallas instanciadas (una llamada de dibujo por tipo). ──
   const cake = new THREE.Group();
   cake.name = 'torta';
@@ -131,14 +131,16 @@ export function buildParty(): Party {
   crumbC.width = 256;
   crumbC.height = 64;
   const cx2 = crumbC.getContext('2d')!;
-  cx2.fillStyle = '#b8743a';
+  cx2.fillStyle = '#c69a5e';
   cx2.fillRect(0, 0, 256, 64);
   for (let i = 0; i < 700; i++) {
-    // Miga: poros oscuros, hebras de zanahoria naranjas y trocitos de nuez.
+    // Miga de avena: poros tostados, COPOS de avena claros (ovalados) y semillas de chía.
     const k = rnd();
-    cx2.fillStyle = k < 0.45 ? '#8a5226' : k < 0.85 ? '#f08a24' : '#e9d3a8';
-    const w = k < 0.45 ? 1 + rnd() * 2 : k < 0.85 ? 3 + rnd() * 5 : 2 + rnd() * 2;
-    cx2.fillRect(rnd() * 256, rnd() * 64, w, k < 0.85 && k >= 0.45 ? 1 : w);
+    cx2.fillStyle = k < 0.4 ? '#8d6534' : k < 0.88 ? '#ecd6a4' : '#3a2c22';
+    cx2.beginPath();
+    const w = k < 0.4 ? 0.8 + rnd() * 1.6 : k < 0.88 ? 2 + rnd() * 2.5 : 0.7;
+    cx2.ellipse(rnd() * 256, rnd() * 64, w, k < 0.4 || k >= 0.88 ? w : w * 0.55, rnd() * Math.PI, 0, Math.PI * 2);
+    cx2.fill();
   }
   const crumbTex = new THREE.CanvasTexture(crumbC);
   crumbTex.colorSpace = THREE.SRGBColorSpace;
@@ -158,6 +160,11 @@ export function buildParty(): Party {
   let ox = 0;
   let oz = 0;
   const bodyGeo = new THREE.CylinderGeometry(1, 1, 1, 48);
+  const tiers: { x: number; z: number; r: number; y0: number; top: number }[] = [];
+  // ESCALADA: gotas grandes (resbalan) y EL ALERO (piso 10, ~75 % del recorrido) con su grieta. Ángulo a: dirección (cos a, sin a).
+  const EAVE = { tier: 10, crack: 2.4, gap: 0.22 };
+  const climbDrips: { tier: number; a: number }[] = [];
+  const bigDrips: THREE.Matrix4[] = [];
   for (let k = 0; k < TIERS; k++) {
     const r = CAKE.r - k * 0.0098;
     // Cada piso se corre un poquito (torcida, casera); el de abajo queda centrado: es el que choca en la aventura.
@@ -169,6 +176,8 @@ export function buildParty(): Party {
     body.scale.set(r, tierH, r);
     body.position.set(ox, y0 + tierH / 2, oz);
     body.rotation.y = rnd() * Math.PI;
+    // La aventura no lo mide de su caja (girada, la caja crece y el piso de abajo quedaba afuera: la torta se atravesaba).
+    body.userData.adv = 'skip';
     const lid = new THREE.Mesh(bodyGeo, yogurt);
     lid.scale.set(r + 0.003, layerH, r + 0.003);
     lid.position.set(ox, y0 + tierH + layerH / 2 - 0.002, oz);
@@ -182,7 +191,7 @@ export function buildParty(): Party {
       const len = 0.008 + rnd() * 0.02;
       drips.push(new THREE.Matrix4().compose(new THREE.Vector3(ox + Math.cos(a) * (r + 0.002), top - layerH - len / 2 + 0.004, oz + Math.sin(a) * (r + 0.002)), new THREE.Quaternion(), new THREE.Vector3(1, len / 0.02, 1)));
     }
-    // Frutas en el borde del piso (la ronda va alternando: frutillas, arándanos con menta, kiwi).
+    // Frutas en el borde del piso (la ronda va alternando: frutillas, arándanos con menta, rodajas de banana).
     const m = Math.round(r * 60);
     for (let i = 0; i < m; i++) {
       const a = (i / m) * Math.PI * 2 + k;
@@ -190,9 +199,42 @@ export function buildParty(): Party {
       const rr = r - (kind === 2 ? 0.012 : 0.009);
       fruitAt.push({ p: new THREE.Vector3(ox + Math.cos(a) * rr, top, oz + Math.sin(a) * rr), kind, yaw: -a });
     }
+    tiers.push({ x: CAKE.x + ox, z: CAKE.z + oz, r: r + 0.004, y0, top });
+    // Dos chorreadas largas por piso (desde el 2): media pared de yogur que resbala.
+    if (k >= 2)
+      for (let j = 0; j < 2; j++) {
+        const a = rnd() * Math.PI * 2;
+        climbDrips.push({ tier: k, a });
+        const len = tierH * 0.55;
+        bigDrips.push(new THREE.Matrix4().compose(new THREE.Vector3(ox + Math.cos(a) * (r + 0.003), top - layerH - len / 2 + 0.006, oz + Math.sin(a) * (r + 0.003)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a), new THREE.Vector3(1.9, len / 0.02, 0.8)));
+      }
+    if (k === EAVE.tier) {
+      // EL ALERO: la tapa se derritió y sobresale 3 cm, con cortina de gotas; abierto sólo en la grieta (frutilla colgando).
+      const prof = [[r - 0.01, 0.006], [r + 0.022, 0.004], [r + 0.032, -0.004], [r + 0.03, -0.012], [r + 0.018, -0.01], [r - 0.01, -0.006]].map(([x, y]) => new THREE.Vector2(x, y));
+      prof.push(prof[0].clone());
+      const eave = new THREE.Mesh(new THREE.LatheGeometry(prof, 72, Math.PI / 2 - EAVE.crack + EAVE.gap / 2, Math.PI * 2 - EAVE.gap), yogurt);
+      eave.position.set(ox, top, oz);
+      eave.userData.adv = 'skip';
+      cake.add(eave);
+      const nE = 46;
+      for (let i = 0; i < nE; i++) {
+        const a = EAVE.crack + EAVE.gap / 2 + 0.03 + (i / (nE - 1)) * (Math.PI * 2 - EAVE.gap - 0.06);
+        const len = 0.01 + rnd() * 0.035;
+        drips.push(new THREE.Matrix4().compose(new THREE.Vector3(ox + Math.cos(a) * (r + 0.028), top - 0.012 - len / 2 + 0.004, oz + Math.sin(a) * (r + 0.028)), new THREE.Quaternion(), new THREE.Vector3(1, len / 0.02, 1)));
+      }
+      fruitAt.push({ p: new THREE.Vector3(ox + Math.cos(EAVE.crack) * (r + 0.012), top + 0.004, oz + Math.sin(EAVE.crack) * (r + 0.012)), kind: 0, yaw: -EAVE.crack });
+      const hang = new THREE.Mesh(new THREE.SphereGeometry(0.008, 14, 10), new THREE.MeshPhysicalMaterial({ color: '#d81e2c', roughness: 0.3, clearcoat: 0.6 }));
+      hang.scale.set(1, 1.35, 1);
+      hang.position.set(ox + Math.cos(EAVE.crack + EAVE.gap / 2 + 0.05) * (r + 0.03), top - 0.03, oz + Math.sin(EAVE.crack + EAVE.gap / 2 + 0.05) * (r + 0.03));
+      hang.userData.adv = 'skip';
+      cake.add(hang);
+    }
     y0 = top;
   }
-  // Frutas: 0 frutilla (con su coronita), 1 arándano, 2 rodaja de kiwi parada, 3 hojita de menta.
+  cake.userData.tiers = tiers;
+  cake.userData.drips = climbDrips;
+  cake.userData.eave = EAVE;
+  // Frutas: 0 frutilla (con su coronita), 1 arándano, 2 rodaja de banana parada, 3 hojita de menta.
   const strawGeo = new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => {
     const t = i / 8;
     return new THREE.Vector2(Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.0105 * (1 - t * 0.35) + 0.0002, t * 0.028);
@@ -201,14 +243,14 @@ export function buildParty(): Party {
   strawGeo.translate(0, 0.028, 0);
   const crownGeo = new THREE.ConeGeometry(0.009, 0.004, 7);
   const berryGeo = new THREE.SphereGeometry(0.0065, 14, 10);
-  const kiwiGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.005, 24);
+  const kiwiGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.006, 24);
   kiwiGeo.rotateX(Math.PI / 2);
   const leafGeo = new THREE.SphereGeometry(1, 10, 6);
   leafGeo.scale(0.011, 0.002, 0.006);
   const fruitDefs: [THREE.BufferGeometry, THREE.Material, (o: THREE.Object3D) => void][] = [
     [strawGeo, new THREE.MeshPhysicalMaterial({ color: '#d81e2c', roughness: 0.3, clearcoat: 0.6 }), () => undefined],
     [berryGeo, new THREE.MeshPhysicalMaterial({ color: '#2f3a7a', roughness: 0.55, sheen: 0.8, sheenColor: new THREE.Color('#9aa6d8') }), (o) => (o.position.y += 0.006)],
-    [kiwiGeo, new THREE.MeshStandardMaterial({ color: '#86b838', roughness: 0.5 }), (o) => (o.position.y += 0.016)],
+    [kiwiGeo, new THREE.MeshStandardMaterial({ color: '#f3e3a8', roughness: 0.55 }), (o) => (o.position.y += 0.014)],
     [leafGeo, new THREE.MeshStandardMaterial({ color: '#3f9b45', roughness: 0.6 }), (o) => (o.position.y += 0.003)],
   ];
   const dummy = new THREE.Object3D();
@@ -240,6 +282,10 @@ export function buildParty(): Party {
   drips.forEach((mt, i) => dripMesh.setMatrixAt(i, mt));
   dripMesh.userData.adv = 'skip';
   cake.add(dripMesh);
+  const bigMesh = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0045, 0.02, 3, 8), new THREE.MeshPhysicalMaterial({ color: '#fffdf6', roughness: 0.12, clearcoat: 1 }), bigDrips.length);
+  bigDrips.forEach((mt, i) => bigMesh.setMatrixAt(i, mt));
+  bigMesh.userData.adv = 'skip';
+  cake.add(bigMesh);
   // Arriba: UNA vela de cera de abejas (LA vela, 'vela') entre frutillas.
   const flameMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false });
   const vela = new THREE.Group();

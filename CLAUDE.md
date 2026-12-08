@@ -747,7 +747,13 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   en vivo; se recuenta sólo cuando cambia la construcción). El botón rojo ¡A CORRER! late cuando está listo. PELEAR sigue directo.
   Lógica "armar y rearmar": misión 1 (piernas) = ir a la torta y VOLVER A LA ZONA DE ARMADO (el centro de la mesa, donde se
   arranca); al llegar, al constructor con la misión 2 "¡A TREPAR!" (brazos; el botón dice ¡A LA TORTA!); con brazos en la torta:
-  cartel "CARROT CAKE en obra". Llegar a la torta NO reinicia.
+  LA ESCALADA (ver abajo). Llegar a la torta NO reinicia.
+- CUERPO DEL NENE (2026-12-07, "el brazo no es una conjunción de píldoras, es un brazo"): BRAZOS DE PIEL CONTINUA = `SkinnedMesh` de
+  dos huesos (brazo y antebrazo, pose de atadura hacia arriba, huesos hermanos en el espacio de la raíz) con radio que varía
+  (hombro, bíceps, codo, muñeca) y peso suave en el codo; manga de la remera aparte (otra malla con piel, DoubleSide). MANO con
+  palma redondeada, eminencia del pulgar, 4 dedos de 3 falanges con uñas y pulgar de 2 (`curlHand`). Al estirarse de goma los
+  huesos escalan (largo k, grosor ≥ 0,8). El torso se TUERCE y se INCLINA hacia la mano cuando alcanza. Piernas de torno
+  (tobillo, pantorrilla, rodilla, muslo). Laboratorio: `lab/nene.html?mood=&reach=x,y,z&curl=`.
 - EL NENE GORDO JIPI (`adventure/kid.ts`, por partes en código; referencia de personaje de Franco, no de estilo): parado al lado de
   la mesa a la derecha (x 3,33, z −2,6; el plato al borde en (2,9; −2,68)), mira hacia −x. Remera batik, vincha con margarita,
   pantalón de corderoy con parche, medias rayadas, sandalias. Ciclo (`engine.ts`, `Kid`): COME bastones de zanahoria mirando el
@@ -800,9 +806,34 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   recién movido se medía en el origen y dejaba un "plato invisible" de 1,2 cm en el centro de la mesa (el chizito flotaba).
 - SOMBRAS en la aventura: el sol (`stage.sun`) sigue al chizito con el mapa en ±0,5 m (nítido) y proyectan el chizito, los
   recipientes (en el constructor tienen la sombra de grupo), todo lo de la mesa y el nene; al salir se devuelve.
-- TORTA SANA Y EXAGERADAMENTE ALTA (`render/Party.ts`, `CAKE`), la escalada CARROT CAKE: 15 pisos de bizcochuelo de ZANAHORIA con
-  nueces y capas de YOGUR, ≈ 1,42 m + la vela (el chizito mide 5 cm), apenas torcida; frutillas, arándanos con menta y kiwi en
-  cada piso; vela de cera de abejas. Frutas y gotas = `InstancedMesh`. El piso de abajo (r 0,24) choca; NO se trepa todavía.
+- TORTA DE AVENA PROTEICA (2026-12-07; antes carrot cake: "si son jipis no hay azúcar"; `render/Party.ts`, `CAKE`): 15 pisos de
+  bizcochuelo de avena con copos y semillas y capas de YOGUR griego, ≈ 1,42 m + la vela, apenas torcida; frutillas, arándanos con
+  menta y rodajas de banana; vela de cera de abejas. Frutas y gotas = `InstancedMesh`. SÓLIDA: cada piso choca entero en la
+  aventura (`cake.userData.tiers`; antes la caja girada de cada piso pasaba 0,25 y `scenePlats` lo salteaba: se atravesaba).
+  Exporta también `userData.drips` (dos chorreadas largas y brillantes por piso desde el 2) y `userData.eave` (EL ALERO: piso 10,
+  la tapa derretida sobresale 3 cm con cortina de gotas, abierta sólo en la GRIETA, `crack` 2,4 rad, con una frutilla colgando).
+- LA ESCALADA, LA CIMA Y EL ESQUÍ (2026-12-07): motor puro `adventure/climb.ts` (prueba `node scripts/climb-test.mjs`, 19 OK),
+  dibujo y secuencia `adventure/climbMode.ts` (lo abre `mount.ts` al llegar a la torta con brazos; mientras dura la aventura no
+  avanza y el nene come). Capturas: `node scripts/climb-shots.mjs [dir]`.
+  - ESCALADA: pegado a la pared mirándola; ↑ ↓ trepa, ← → alrededor (según la pantalla). AGARRE (barra a la izquierda): colgado
+    se gasta (más moviéndose, ×3 en la mitad de arriba de una chorreada, ×2,2 debajo del alero); parado en un BORDE (cada tapa)
+    se recupera; sin agarre RESBALA hasta el borde de abajo. Al pasar una tapa se para en el borde. ARÁNDANOS: se sueltan de dos
+    pisos más arriba, cerca suyo, con un "!" de aviso (55 cuadros); pegan agarre y lo bajan. C = mirar para abajo (el recorrido).
+    Barra de altura con marcas de pisos (el alero en rojo).
+  - EL ALERO al 75 %: los pies frenan a `eaveHead` (6,2 cm) de la tapa (la cabeza toca el yogur) salvo en la grieta; el borde de
+    abajo está chorreado (no se descansa). La primera vez: LA DUDA (8 s): se da vuelta contra la pared ("¿y si me suelto?"), la
+    cámara muestra el RECORRIDO hacia abajo hasta el BOWL DE CHIZITOS (la hinchada se mece mirándolo), "¡Por ellos!", vuelve a la
+    pared con el agarre lleno y el cartel de la frutilla.
+  - LA CIMA (~13 s): camina hasta la vela, la LEVANTA sobre la cabeza y la mece (brillo aditivo = la señal); corte al bowl (saltan:
+    "¡LA SEÑAL!"); un GLOBO rojo pasa cerca de la llama y se prende fuego (bola de fuego, chispas, aberración); la bola baja sobre
+    él y lo TUESTA (los materiales del chizito van a marrón tostado; se devuelven al salir); la torta SE DERRITE: el río se revela
+    de arriba abajo. Nota para Franco: el helio no se prende; lo que arde es el látex (se dejó así, es dibujo animado).
+  - ESQUÍ: el río de yogur es una hélice de 5 vueltas pegada a la pared (5 cm de ancho con bordecito); ← → lo cruza, ↓ se agacha
+    (más rápido), ESPACIO salta. Frutas en el río (frutilla, arándano, banana) cada ~6 % del recorrido: chocar lo hace rodar y
+    frena; tres seguidos sin recuperarse = se cae del río y vuelve 25 cm. En cada borde de piso, un saltito. Cámara que lo
+    persigue desde atrás y afuera. Al llegar abajo: cartel "¡BAJASTE ESQUIANDO!".
+  - Sonidos nuevos (ids para grabar; sin archivo suenan con un alias): `escalada-agarre`, `escalada-resbala`, `arandano`, `duda`,
+    `vela-levanta`, `globo-fuego`, `derrite`, `esqui`.
 - CAÍDA DE LA MESA (cuenta apenas pasa el borde, `ADV.fallY` −2 cm, o cuando el nene lo tira): PLANO CENITAL que cae CON el chizito,
   en cámara SÚPER LENTA (~6,5 s hasta el piso; si existe `public/assets/sounds/caida.(mp3|ogg|wav)`, suena al empezar y la caída dura
   lo que el audio, entre 3 y 14 s). Se da vuelta BOCA ARRIBA con la cara (la que dibujó) mirando a la cámara, la cabeza hacia atrás de

@@ -3,7 +3,7 @@
  * para lo que viene (misión 1: una CARA de ketchup y DOS PIERNAS) y el botón ¡A CORRER! baja a tu chizito (sus mallas reales)
  * desde la ZONA DE ARMADO (el centro de la mesa, entre los ingredientes) a la mesa GIGANTE, con la cámara BAJA detrás.
  * SIGILO: el NENE gordo jipi (`kid.ts`), parado al lado de la mesa, come mirando su plato y cada tanto levanta la cabeza y
- * barre la mesa con la mirada. Hay que llegar a la TORTA (altísima: la escalada CARROT CAKE) sin que te vea: E = cubrirse de
+ * barre la mesa con la mirada. Hay que llegar a la TORTA (altísima, de avena proteica: la ESCALADA, `climbMode.ts`) sin que te vea: E = cubrirse de
  * espaldas a algo alto (la cámara pasa a sobre el hombro y se lo ve comer), Shift = correr (se ve más), tirar cosas de la mesa
  * lo distrae. Si te ve: cara de ASCO, te agarra y te TIRA AL PISO (la caída cenital en cámara súper lenta, boca arriba, con tu
  * cara de ketchup preocupada, `face.ts`; contra el piso se parte). Al llegar a la torta: para treparla hacen falta BRAZOS → hay
@@ -26,6 +26,7 @@ import { ADV, coverSpot, createAdventure, groundAt, shelterNear, stepAdventure, 
 import { worriedFace, type WorriedFace } from './face';
 import { buildBlob } from './blob';
 import { buildKid, type KidMood, type KidView } from './kid';
+import { startClimb, type ClimbMode } from './climbMode';
 
 /**
  * LA HISTORIA (de Franco): los chizitos nacieron para que se los coman, pero los trajeron por error al cumpleañito del hijo de
@@ -40,9 +41,9 @@ const STORY: Record<string, { lines: string[]; goal?: string; back?: boolean }> 
     ],
     goal: 'Llegá a la TORTA sin que te vea el nene',
   },
-  torta: { back: true, lines: ['¡Llegaste a la TORTA! Es altísima: CARROT CAKE.', 'Para treparla vas a necesitar BRAZOS. Volvé a la ZONA DE ARMADO, donde empezaste, a ponértelos.'], goal: 'Volvé a la ZONA DE ARMADO (donde empezaste)' },
+  torta: { back: true, lines: ['¡Llegaste a la TORTA! Es altísima: TORTA DE AVENA PROTEICA.', 'Para treparla vas a necesitar BRAZOS. Volvé a la ZONA DE ARMADO, donde empezaste, a ponértelos.'], goal: 'Volvé a la ZONA DE ARMADO (donde empezaste)' },
   armado: { back: true, lines: ['¡Zona de armado! Ponele DOS BRAZOS a tu chizito y volvé a la torta.'] },
-  torta2: { back: true, lines: ['¡Llegaste a la torta con BRAZOS!', 'CARROT CAKE, la escalada, está en obra: muy pronto vas a poder treparla.'] },
+  torta2: { back: true, lines: ['¡Llegaste a la torta con BRAZOS! Arriba está la VELA: tu última chance de tostarte.', 'Trepá: ↑ sube, ← → alrededor. Colgado se te va el AGARRE: recuperalo parado en los BORDES. Ojo con las gotas de yogur y los arándanos que caen.'] },
 };
 /** Misiones del cartel del constructor ("armar y rearmar" antes de cada etapa). */
 const MISSIONS = [
@@ -200,7 +201,7 @@ interface Foot {
   swing: { from: THREE.Vector3; to: THREE.Vector3; u: number; dur: number } | null;
 }
 
-export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; debug(): unknown; step(n: number, inp: AdvInput): void } {
+export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; debug(): unknown; step(n: number, inp: AdvInput): void; climb(): ClimbMode | null; climbStart(): void } {
   const st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
@@ -642,7 +643,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         big.classList.remove('on');
         bigT = 0;
         if (level === 1 || armsN < 2) tell('torta', () => (arrive = null));
-        else tell('torta2', () => end('¡LLEGASTE!', 'Con brazos y todo. CARROT CAKE, la escalada, llega muy pronto.', true));
+        else tell('torta2', () => openClimb());
       }
       if (e.type === 'won' && level === 1) {
         // Volvió a la zona de armado: a ponerle brazos (la misión 2).
@@ -756,7 +757,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** La misión según la etapa: 1 = ir a la torta y volver a la zona de armado; 2 = ir a la torta con brazos. */
   const buildMission = (plats: Plat[], puddles: { x: number; z: number; r: number }[], kidSpot: KidSpot): Mission => {
     const t = ROOM.table;
-    const torta = { kind: 'goto' as const, id: 'torta', x: CAKE.x, z: CAKE.z, r: CAKE.r + 0.02 };
+    const torta = { kind: 'goto' as const, id: 'torta', x: CAKE.x, z: CAKE.z, r: CAKE.r + 0.04 };
     const armado = { kind: 'goto' as const, id: 'armado', x: ARMADO.x, z: ARMADO.z, r: ARMADO.r };
     return {
       id: level === 1 ? 'a-la-torta-y-volver' : 'a-la-torta-con-brazos',
@@ -772,7 +773,15 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   };
 
   /** Deja todo como estaba: piezas juntas y lo empujado en su lugar. */
+  /** LA ESCALADA (y la cima y el esquí): mientras dura, la aventura no avanza (`climbMode.ts`). */
+  let climbM: ClimbMode | null = null;
+  const openClimb = (): void => {
+    arrive = null;
+    climbM = startClimb({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, end, keys, edges });
+  };
   const restoreScene = (): void => {
+    climbM?.dispose();
+    climbM = null;
     unshatter();
     for (const o of objs) {
       o.o.position.copy(o.pos);
@@ -824,6 +833,20 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const update = (dt: number): void => {
     if (!s || !mi || !view || !kid) return;
     const g = game();
+    if (climbM && !story) {
+      // Trepando: el nene sigue comiendo (no mira para arriba).
+      eatT += dt;
+      kid.update(dt, { look: new THREE.Vector3(KID_PLATE.x, 0, KID_PLATE.z), mood: 'eat', reach: null, curl: 0, eat: (eatT % 2.6) / 2.6, lean: 0.6, reachRate: 9 });
+      climbM.update(dt);
+      goalRing!.visible = false;
+      myBlob!.visible = false;
+      ui.classList.remove('cine');
+      actEl.classList.remove('on');
+      bubble.classList.remove('on');
+      if (bigT > 0 && (bigT -= dt) <= 0) big.classList.remove('on');
+      if (subT > 0 && (subT -= dt) <= 0) sub.classList.remove('on');
+      return;
+    }
     if (!story && !arrive && !fall) {
       acc += dt;
       let n = 0;
@@ -1300,9 +1323,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       objs = [];
       const { plats, puddles, meshes } = scenePlats(scene, g.pivot, objs);
       cakeTop = new THREE.Box3().setFromObject(scene.getObjectByName('torta')!).max.y;
-      // La torta TAPA la vista entera (los pisos de arriba no entran como cosas de la mesa: quedan lejos del piso): un cilindro
-      // del radio de los pisos del medio, hasta arriba.
-      plats.push({ x: CAKE.x, z: CAKE.z, r: CAKE.r * 0.8, top: cakeTop });
+      // La torta es SÓLIDA y TAPA la vista: cada piso es un cilindro entero desde la mesa hasta su tapa (antes había uno solo, más
+      // chico que el piso de abajo, y el chizito se metía adentro).
+      for (const tr of scene.getObjectByName('torta')!.userData.tiers as Plat[]) plats.push({ x: tr.x, z: tr.z, r: tr.r, top: tr.top });
       kid.root.updateMatrixWorld(true);
       const eyeY = kid.head(new THREE.Vector3()).y + 0.025;
       mi = buildMission(plats, puddles, { x: KID_AT.x - 0.05, z: KID_AT.z, eye: eyeY, plate: KID_PLATE });
@@ -1400,6 +1423,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     state: () => s,
     mission: () => mi,
     /** Para pruebas: dónde pisa cada pie y a qué altura quedó el cuerpo. */
+    climb: () => climbM,
+    climbStart: () => openClimb(),
     debug: () => ({ foot, bodyY, roll, feet: feet.map((f) => ({ p: f.p.toArray(), planted: f.planted, swing: !!f.swing, reach: f.reach, rad: f.rad, rigid: f.rigid, ground: groundY(f.p.x, f.p.z) })) }),
     /** Para pruebas: avanza `n` pasos con una entrada fija (sin dibujar); también pasa la historia. */
     step(n: number, inp: AdvInput): void {

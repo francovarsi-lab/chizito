@@ -96,7 +96,7 @@
   las piernas; cámara baja detrás (perezosa); cubierto, sobre el hombro; planos de cine cuando te ve (cara de asco, 70 mm), te agarra (brazo
   de goma, plano bajo detrás del chizito) y te revolea (plano medio del nene). CAÍDA cenital en cámara súper lenta (desde el borde o desde la mano
   del nene), boca arriba con la cara preocupada; contra el piso las piezas se rompen (`breakGeometry`).
-- Flujo de misión: 1 = torta → zona de armado (al constructor, misión 2); 2 = torta con brazos → cartel de CARROT CAKE en obra.
+- Flujo de misión: 1 = torta → zona de armado (al constructor, misión 2); 2 = torta con brazos → la ESCALADA, la cima y el esquí (`climbMode.ts`).
 
 ## LA HISTORIA (anotador de Franco, 2026-12-05)
 - Los chizitos nacieron para que se los coman. Por error terminan en el cumpleañito del hijo de unos padres JIPIS: nadie se los
@@ -104,7 +104,7 @@
 - Su última chance: TOSTARSE, como los granos de café (tostados, nadie se les resiste). Por eso van por la VELA.
 - Eligen a un chizito: se pone piernas y avanza hasta la torta esquivando al NENE GORDO JIPI. Contradicción a resolver: si el nene
   lo ve, ¿por qué no se lo come? → hoy: le da ASCO (lo educaron sus padres) y lo tira al piso.
-- Trepa la torta (CARROT CAKE) y arriba agita la vela para hacerle señas al bowl de chizitos.
+- Trepa la torta (hoy TORTA DE AVENA PROTEICA) y arriba agita la vela para hacerle señas al bowl de chizitos.
 - Un GLOBO cerca de la llama se prende fuego (bola de fuego de helio): tuesta al chizito y derrite la torta, o un adulto se da
   cuenta (decidir).
 - Baja de la montaña ESQUIANDO, cambiando de extremidades.
@@ -158,10 +158,16 @@
     el cartel no deja claro que es la E. Al salir de esconderse, que siga en la dirección que iba (no la opuesta: marea). La
     movilidad con las flechas es mala. Sacar los confites. ✔ en código; falta que lo juegue.
 
+17. (2026-12-07) "El brazo está EXTREMADAMENTE mal; el gordo es un palo: hacelo humano". La torta se atravesaba ("tiene que ser
+    sólida"). Empezar la ESCALADA con un obstáculo al 75 % donde piensa en claudicar y mira al bowl de chizitos (la cámara
+    muestra el recorrido); en la cima un globo pasa mientras él levanta la vela (la señal al bowl), el globo se prende fuego, el
+    chizito se tuesta, la torta se derrite y baja esquiando. Analizar y crear los dos juegos. La carrot cake pasa a TORTA DE
+    AVENA PROTEICA (jipis: sin azúcar). ✔ en código (diseño en CLAUDE.md, "LA ESCALADA"); falta que lo juegue.
+
 ## Pendiente (aventura)
 - AUDIO de la caída: Franco lo pasa → `public/assets/sounds/caida.mp3` (la cámara lenta se ajusta sola a su duración).
-- DISEÑAR LA ESCALADA de la torta (CARROT CAKE) con Franco: simple, que pase algo mientras se sube, poder mirar hacia abajo
-  (cenital); arriba, agitar la vela y el globo que se prende fuego; bajar esquiando cambiando de extremidades.
+- Escalada y esquí: primera versión jugable; ajustar dificultad con lo que diga Franco (agarre, arándanos, frutas del río). Lo
+  de "esquiar cambiando de extremidades" todavía no está (hoy esquía sobre las piernas).
 - Que el nene recorra la mesa (patrulla) y más nenes; voz del nene: Franco graba `nene-hmm`, `nene-asco`, `nene-tira`.
 - La torta sana es una primera versión ("después pensamos").
 - Que Franco lo juegue y diga si se siente bien: las piernas que pisan, el salto, esconderse del nene, la caída desde su mano.

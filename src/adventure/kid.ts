@@ -136,7 +136,9 @@ export function buildKid(): KidView {
   // ── Piernas, medias rayadas y sandalias. ──
   for (const sx of [-1, 1]) {
     const x = sx * 0.078;
-    mesh(G(new THREE.CapsuleGeometry(0.056, 0.26, 6, 16)), skin, root, V(x, 0.2, 0));
+    // Pierna con forma (tobillo, pantorrilla, rodilla, muslo), no un tubo.
+    const legP = [[0, 0.07], [0.038, 0.09], [0.05, 0.13], [0.059, 0.18], [0.054, 0.23], [0.05, 0.26], [0.058, 0.3], [0.066, 0.36], [0.068, 0.42], [0.0, 0.43]].map(([r, y]) => new THREE.Vector2(r, y));
+    mesh(G(new THREE.LatheGeometry(legP, 24)), skin, root, V(x, 0, 0));
     mesh(cyl, sock, root, V(x, 0.075, 0), V(0.059, 0.11, 0.059));
     mesh(G(new THREE.BoxGeometry(0.085, 0.022, 0.17)), leather, root, V(x + sx * 0.004, 0.011, 0.035));
     mesh(lowS, sock, root, V(x + sx * 0.004, 0.035, 0.07), V(0.042, 0.03, 0.07));
@@ -220,42 +222,148 @@ export function buildKid(): KidView {
   }
   mesh(lowS, yolk, daisy, V(0, 0, 0.004), 0.008);
 
-  // ── Brazos: hombro → codo → muñeca con IK de dos huesos; manga corta teñida; mano regordeta con dedos que se cierran. ──
+  // ── Brazos: UNA piel continua por brazo (hombro redondo, bíceps regordete, codo, antebrazo que se afina en la muñeca) que se
+  //    dobla con dos huesos (`SkinnedMesh`: en el codo la piel se reparte entre los dos, no hay "píldoras" sueltas). La manga corta
+  //    teñida es otra piel sobre los mismos huesos. Mano de verdad: palma redondeada, cuatro dedos de tres falanges con uñas y un
+  //    pulgar opuesto sobre su colchoncito; los dedos se cierran de a falange. ──
   const L1 = 0.215;
   const L2 = 0.2;
-  interface Arm { side: number; up: THREE.Mesh; sleeve: THREE.Mesh; elbow: THREE.Mesh; fore: THREE.Mesh; hand: THREE.Group; fingers: THREE.Group[]; shoulder: THREE.Vector3 }
-  const capsU = G(new THREE.CapsuleGeometry(0.05, L1, 6, 16));
-  capsU.translate(0, L1 / 2, 0);
-  const capsF = G(new THREE.CapsuleGeometry(0.044, L2, 6, 16));
-  capsF.translate(0, L2 / 2, 0);
-  const sleeveG = G(new THREE.CylinderGeometry(0.064, 0.06, 0.1, 20, 1));
-  sleeveG.translate(0, 0.04, 0);
-  const fingerG = G(new THREE.CapsuleGeometry(0.0115, 0.03, 4, 10));
-  fingerG.translate(0, 0.022, 0);
+  interface Arm { side: number; upB: THREE.Bone; foreB: THREE.Bone; hand: THREE.Group; joints: THREE.Group[][]; shoulder: THREE.Vector3 }
+  // Radio de la piel según la distancia al hombro (s), en el brazo de un nene gordito.
+  const ARM_R: [number, number][] = [[0, 0.057], [0.03, 0.06], [0.09, 0.055], [0.15, 0.051], [0.195, 0.045], [L1, 0.041], [0.245, 0.044], [0.29, 0.045], [0.35, 0.038], [0.395, 0.032], [L1 + L2, 0.03]];
+  const armR = (s: number): number => {
+    if (s <= 0) return ARM_R[0][1];
+    for (let i = 1; i < ARM_R.length; i++) {
+      const [s1, r1] = ARM_R[i];
+      const [s0, r0] = ARM_R[i - 1];
+      if (s <= s1) return r0 + (r1 - r0) * THREE.MathUtils.smoothstep(s, s0, s1);
+    }
+    return ARM_R[ARM_R.length - 1][1];
+  };
+  /** Tubo pesado a dos huesos (0 = brazo, 1 = antebrazo), armado en la pose de unión: brazo recto hacia +Y desde el hombro. */
+  const skinTube = (S0: THREE.Vector3, s0: number, s1: number, rad: (s: number) => number, rings: number, capTop: boolean, capBot: boolean): THREE.BufferGeometry => {
+    const seg = 24;
+    const pos: number[] = [];
+    const idx: number[] = [];
+    const si: number[] = [];
+    const sw: number[] = [];
+    const uv: number[] = [];
+    const ringS: number[] = [];
+    // Tapa de arriba: domo (el hombro redondo).
+    const cap = 0.05;
+    if (capTop) for (let i = 0; i < 6; i++) ringS.push(s0 - cap * Math.cos((i / 6) * Math.PI / 2));
+    for (let i = 0; i <= rings; i++) ringS.push(s0 + (s1 - s0) * (i / rings));
+    if (capBot) for (let i = 1; i <= 4; i++) ringS.push(s1 + 0.012 * Math.sin((i / 4) * Math.PI / 2));
+    const fore = (s: number): number => THREE.MathUtils.smoothstep(s, L1 - 0.035, L1 + 0.035);
+    for (const s of ringS) {
+      let r = rad(Math.min(Math.max(s, s0), s1));
+      if (s < s0) r *= Math.sqrt(Math.max(0, 1 - ((s0 - s) / cap) ** 2));
+      if (s > s1) r *= Math.cos(((s - s1) / 0.012) * Math.PI / 2) * 0.9 + 0.1;
+      // Antebrazo apenas más chato (de canto) que el brazo.
+      const flat = 1 - 0.1 * fore(s);
+      for (let j = 0; j < seg; j++) {
+        const a = (j / seg) * Math.PI * 2;
+        pos.push(S0.x + Math.cos(a) * r, S0.y + s, S0.z + Math.sin(a) * r * flat);
+        uv.push(j / seg, 0.3 + s * 0.8);
+        const w = fore(s);
+        si.push(0, 1, 0, 0);
+        sw.push(1 - w, w, 0, 0);
+      }
+    }
+    const n = ringS.length;
+    for (let i = 0; i < n - 1; i++)
+      for (let j = 0; j < seg; j++) {
+        const a = i * seg + j;
+        const b = i * seg + ((j + 1) % seg);
+        const c = a + seg;
+        const d = b + seg;
+        idx.push(a, c, b, b, c, d);
+      }
+    const g = G(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  // Palma: caja de bordes redondeados (más ancha arriba, en los nudillos), la palma apenas ahuecada.
+  const palmG = G(new THREE.BoxGeometry(1, 1, 1, 8, 8, 4));
+  {
+    const pa = palmG.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    const inner = new THREE.Vector3(0.3, 0.3, 0.12);
+    for (let i = 0; i < pa.count; i++) {
+      v.fromBufferAttribute(pa, i);
+      const c = v.clone().clamp(inner.clone().negate(), inner);
+      const d = v.clone().sub(c);
+      v.copy(c).add(d.setLength(d.length() > 0 ? 0.2 * Math.min(1, d.length() / 0.2) + 0.0 : 0));
+      const y = v.y + 0.5;
+      v.x *= 0.058 * (0.86 + 0.18 * y);
+      v.y = y * 0.066;
+      v.z = v.z * 0.03 - (v.z > 0 ? 0.004 * Math.sin(Math.PI * y) : 0);
+      pa.setXYZ(i, v.x, v.y, v.z);
+    }
+    palmG.computeVertexNormals();
+  }
+  const nailM = M(new THREE.MeshPhysicalMaterial({ color: '#f6c9bd', roughness: 0.3, clearcoat: 0.6 }));
+  const nailG = G(new THREE.SphereGeometry(1, 10, 6));
+  const shirtDS = M((shirt as THREE.MeshStandardMaterial).clone());
+  shirtDS.side = THREE.DoubleSide;
   const arms: Arm[] = [-1, 1].map((side) => {
-    const up = mesh(capsU, skin, root, V(0, 0, 0));
-    const sleeve = mesh(sleeveG, shirt, root, V(0, 0, 0));
-    const elbow = mesh(lowS, skin, root, V(0, 0, 0), 0.046);
-    const fore = mesh(capsF, skin, root, V(0, 0, 0));
+    const S0 = V(side * 0.235, 0.89, 0.01);
+    const upB = new THREE.Bone();
+    upB.position.copy(S0);
+    const foreB = new THREE.Bone();
+    foreB.position.copy(S0).add(V(0, L1, 0));
+    root.add(upB, foreB);
+    root.updateMatrixWorld(true);
+    const skel = new THREE.Skeleton([upB, foreB]);
+    const skinMesh = new THREE.SkinnedMesh(skinTube(S0, 0, L1 + L2, armR, 40, true, true), skin);
+    const sleeve = new THREE.SkinnedMesh(skinTube(S0, -0.02, 0.1, (s) => armR(s) + 0.012 + 0.012 * THREE.MathUtils.smoothstep(s, 0.03, 0.1), 8, true, false), shirtDS);
+    for (const m of [skinMesh, sleeve]) {
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false;
+      root.add(m);
+      m.bind(skel);
+    }
     const hand = new THREE.Group();
     root.add(hand);
-    mesh(sphere, skin, hand, V(0, 0.03, 0), V(0.042, 0.04, 0.022));
-    const fingers: THREE.Group[] = [];
-    for (let i = 0; i < 4; i++) {
-      const fg = new THREE.Group();
-      fg.position.set((i - 1.5) * 0.019, 0.062, 0.002);
-      hand.add(fg);
-      mesh(fingerG, skin, fg, V(0, 0, 0)).scale.setScalar(i === 3 ? 0.85 : 1);
-      fingers.push(fg);
-    }
+    mesh(palmG, skin, hand, V(0, 0, 0));
+    // Colchoncito del pulgar (la palma, del lado del pulgar).
+    mesh(sphere, skin, hand, V(-side * 0.019, 0.02, 0.006), V(0.017, 0.024, 0.012));
+    const joints: THREE.Group[][] = [];
+    const FING: [number, number[]][] = [[0.0085, [0.022, 0.014, 0.012]], [0.0088, [0.024, 0.015, 0.013]], [0.0083, [0.022, 0.014, 0.012]], [0.0075, [0.017, 0.011, 0.01]]];
+    const finger = (parent: THREE.Object3D, base: THREE.Vector3, r: number, lens: number[]): THREE.Group[] => {
+      const out: THREE.Group[] = [];
+      let par = parent;
+      let at = base;
+      lens.forEach((len, k) => {
+        const jg = new THREE.Group();
+        jg.position.copy(at);
+        par.add(jg);
+        const rr = r * (1 - k * 0.08);
+        const ph = mesh(sphere, skin, jg, V(0, len / 2, 0), V(rr, len / 2 + rr * 0.9, rr * 0.92));
+        ph.castShadow = true;
+        if (k === lens.length - 1) mesh(nailG, nailM, jg, V(0, len * 0.6, -rr * 0.72), V(rr * 0.75, len * 0.42, rr * 0.25));
+        out.push(jg);
+        par = jg;
+        at = V(0, len, 0);
+      });
+      return out;
+    };
+    // Dedos: índice del lado del pulgar.
+    FING.forEach(([r, lens], i) => joints.push(finger(hand, V((-side * (1.5 - i)) * 0.0152, 0.062 - Math.abs(i - 1.3) * 0.002, 0.001), r, lens)));
     const th = new THREE.Group();
-    th.position.set(-side * 0.036, 0.03, 0.01);
-    th.rotation.z = side * 0.9;
+    th.position.set(-side * 0.027, 0.016, 0.012);
+    th.rotation.set(0.5, 0, side * 0.85);
     hand.add(th);
-    mesh(fingerG, skin, th, V(0, 0, 0)).scale.set(1.15, 0.9, 1.15);
-    fingers.push(th);
-    return { side, up, sleeve, elbow, fore, hand, fingers, shoulder: V(side * 0.235, 0.89, 0.01) };
+    joints.push(finger(th, V(0, 0, 0), 0.0098, [0.02, 0.017]));
+    return { side, upB, foreB, hand, joints, shoulder: S0.clone().sub(V(0, 0.5, 0)) };
   });
+  // Hombros de la remera (la manga se une al torso sin hueco aunque el brazo suba).
+  for (const a of arms) mesh(sphere, shirt, torso, a.shoulder.clone().add(V(-a.side * 0.012, -0.006, 0)), V(0.068, 0.062, 0.07));
 
   // ── El plato con verduritas (en la mesa: lo agrega quien lo usa). Bastoncitos de zanahoria, rodajas de pepino y tomatitos. ──
   const plate = new THREE.Group();
@@ -289,7 +397,10 @@ export function buildKid(): KidView {
   let disgust = 0;
   let sus = 0;
   let leanS = 0;
-  const handPos = arms.map((a) => a.shoulder.clone().add(V(0, -0.4, 0.05)));
+  let twist = 0;
+  let bend = 0;
+  let reaching = false;
+  const handPos = arms.map((a) => a.shoulder.clone().add(V(0, 0.1, 0.05)));
   const tmp = V(0, 0, 0);
   const inv = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -299,9 +410,8 @@ export function buildKid(): KidView {
    * brazo SE ESTIRA como de goma (más largo y más finito, con el codo apenas doblado hacia arriba: hace un arco sobre la mesa).
    */
   const solve = (a: Arm, target: THREE.Vector3): void => {
-    const S = a.shoulder.clone();
-    S.y -= leanS * 0.02;
-    S.z += leanS * 0.06;
+    // El hombro va con el torso (se inclina y gira con él).
+    const S = a.shoulder.clone().applyMatrix4(torso.matrix);
     const d = target.clone().sub(S);
     const k = Math.max(1, d.length() / ((L1 + L2) * 0.96));
     const l1 = L1 * k;
@@ -315,23 +425,25 @@ export function buildKid(): KidView {
     const pole = V(a.side * 0.8, -1, -0.4).normalize().lerp(UPV, THREE.MathUtils.clamp((k - 1) * 3, 0, 1)).normalize();
     const side = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
     const E = S.clone().add(dir.clone().multiplyScalar(Math.cos(A) * l1)).add(side.multiplyScalar(Math.sin(A) * l1));
-    const th = Math.max(0.55, 1 / Math.sqrt(k));
-    a.up.scale.set(th, k, th);
-    a.fore.scale.set(th, k, th);
-    a.elbow.scale.setScalar(0.046 * th);
-    a.up.position.copy(S);
-    a.up.quaternion.setFromUnitVectors(UPV, E.clone().sub(S).normalize());
-    a.sleeve.position.copy(S);
-    a.sleeve.quaternion.copy(a.up.quaternion);
-    a.elbow.position.copy(E);
+    const th = Math.max(0.8, Math.pow(k, -0.25));
+    const ud = E.clone().sub(S).normalize();
     const fd = T.clone().sub(E).normalize();
-    a.fore.position.copy(E);
-    a.fore.quaternion.setFromUnitVectors(UPV, fd);
+    a.upB.position.copy(S);
+    a.upB.quaternion.setFromUnitVectors(UPV, ud);
+    a.upB.scale.set(th, k, th);
+    a.foreB.position.copy(E);
+    // El antebrazo no gira sobre su eje distinto que el brazo (si no, la piel del codo se retuerce): mismo giro, más el doblez.
+    a.foreB.quaternion.setFromUnitVectors(ud, fd).multiply(a.upB.quaternion);
+    a.foreB.scale.set(th, k, th);
     a.hand.position.copy(T);
     // La mano sigue al antebrazo, con la palma hacia abajo (girada hacia adentro).
     a.hand.quaternion.setFromUnitVectors(UPV, fd);
     q.setFromAxisAngle(fd, a.side * 0.6 + Math.PI);
     a.hand.quaternion.premultiply(q);
+    a.hand.scale.setScalar(Math.max(0.85, th));
+  };
+  const curlHand = (a: Arm, c: number): void => {
+    a.joints.forEach((js, i) => js.forEach((j, k) => (j.rotation.x = c * (i === 4 ? [0.5, 0.9][k] : [1.05, 1.3, 0.9][k]) + 0.12)));
   };
 
   return {
@@ -347,9 +459,16 @@ export function buildKid(): KidView {
       leanS += (p.lean - leanS) * Math.min(1, dt * 4);
       // Torso: respira y se inclina sobre la mesa; con asco se echa para atrás.
       torso.scale.set(1 + Math.sin(t * 2.2) * 0.012, 1, 1 + Math.sin(t * 2.2) * 0.016);
-      torso.rotation.x = leanS * 0.22 - disgust * 0.12;
-      neck.position.z = 0.015 + leanS * 0.07 - disgust * 0.03;
-      neck.position.y = 0.95 - leanS * 0.02;
+      // Con la mano lejos, el cuerpo la acompaña: se inclina sobre la mesa y gira hacia donde va el brazo (y al revolear, el
+      // torso se va atrás con el envión y adelante con el tiro).
+      const hl = handPos[0];
+      const far = THREE.MathUtils.clamp((Math.hypot(hl.x, hl.z) - 0.3) / 0.6, 0, 1);
+      const wantTwist = reaching ? THREE.MathUtils.clamp(Math.atan2(hl.x + 0.1, Math.max(0.05, hl.z) + (hl.z < 0 ? -0.3 : 0)) * 0.45, -0.65, 0.65) : 0;
+      twist += (wantTwist - twist) * Math.min(1, dt * 6);
+      bend += ((reaching ? Math.max(leanS, far * 0.8) : leanS) - bend) * Math.min(1, dt * 5);
+      torso.rotation.set(bend * 0.6 - disgust * 0.12, yaw * 0.25 + twist, -twist * 0.12, 'YXZ');
+      torso.updateMatrix();
+      neck.position.set(0, 0.45, 0.015).applyMatrix4(torso.matrix);
       // Cabeza: gira (tope 75°) y cabecea hacia lo que mira; los ojos completan el resto.
       const L = toLocal(p.look);
       const hp = V(0, 1.1, 0.03);
@@ -361,7 +480,6 @@ export function buildKid(): KidView {
       yaw += (hy - yaw) * Math.min(1, dt * 7);
       pitch += (THREE.MathUtils.clamp(wantPitch, -0.85, 0.5) * 0.85 - pitch) * Math.min(1, dt * 7);
       head.rotation.set(-pitch - disgust * 0.15, yaw, sus * 0.18 - disgust * 0.05, 'YXZ');
-      torso.rotation.y = yaw * 0.3;
       // Ojos: las pupilas apuntan hacia lo que mira (más allá de lo que gira la cabeza).
       const ey = THREE.MathUtils.clamp(wantYaw - yaw, -0.5, 0.5);
       const ep = THREE.MathUtils.clamp(-wantPitch * 0.15 + (pitch - wantPitch) * 0.6, -0.5, 0.5);
@@ -399,6 +517,7 @@ export function buildKid(): KidView {
       const mouthL = V(-0.05, 1.0 - leanS * 0.02, 0.21 + leanS * 0.07);
       let target: THREE.Vector3;
       let curl = p.curl;
+      reaching = !!p.reach;
       if (p.reach) target = toLocal(p.reach);
       else if (p.eat >= 0) {
         const e = p.eat;
@@ -412,15 +531,15 @@ export function buildKid(): KidView {
       if (!(p.eat >= 0)) bite.visible = false;
       handPos[0].lerp(target, Math.min(1, dt * (p.reach ? p.reachRate ?? 9 : 7)));
       solve(arms[0], handPos[0]);
-      for (const f of arms[0].fingers) f.rotation.x = curl * 1.4;
+      curlHand(arms[0], curl);
       // Mano izquierda: apoyada en el borde de la mesa.
       const left = V(0.2, 0.765, 0.33 + leanS * 0.05);
       handPos[1].lerp(left, Math.min(1, dt * 6));
       solve(arms[1], handPos[1]);
-      for (const f of arms[1].fingers) f.rotation.x = 0.15;
+      curlHand(arms[1], 0.2);
     },
     palm(out) {
-      return arms[0].hand.localToWorld(out.set(0, 0.05, 0.02));
+      return arms[0].hand.localToWorld(out.set(0, 0.05, 0.012));
     },
     head(out) {
       return head.getWorldPosition(out);

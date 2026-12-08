@@ -18,7 +18,7 @@ scene.add(k.plate);
 const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: '#2f9fd4' }));
 table.position.set(0, 0.74, 0.62); scene.add(table);
 const look = new THREE.Vector3(...(q.get('look') ?? '0,0.75,1.4').split(',').map(Number));
-for (let i = 0; i < 90; i++) k.update(1 / 30, { look, mood: q.get('mood') ?? 'look', reach: null, curl: 0, eat: Number(q.get('eat') ?? -1), lean: Number(q.get('lean') ?? 0) });
+for (let i = 0; i < 90; i++) k.update(1 / 30, { look, mood: q.get('mood') ?? 'look', reach: q.get('reach') ? new THREE.Vector3(...q.get('reach').split(',').map(Number)) : null, curl: Number(q.get('curl') ?? 0), eat: Number(q.get('eat') ?? -1), lean: Number(q.get('lean') ?? 0) });
 const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 100);
 const [cx, cy, cz, lx, ly, lz] = (q.get('cam') ?? '1.6,1.2,3.2,0,0.7,0').split(',').map(Number);
 cam.position.set(cx, cy, cz); cam.lookAt(lx, ly, lz);
