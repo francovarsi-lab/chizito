@@ -751,6 +751,17 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   armar): el cartel muestra "Todavía SIN BRAZOS" y `adventureNeeds(…, level1)` lo frena. Al llegar a la torta: "con SHIFT corrés;
   apurate, que no falta mucho para que vengan a soplar la vela". `?mision2` arranca en la misión 2 (para capturas).
   La botella de gaseosa se corrió a la izquierda (x −0,74): tapaba la vista de la torta al bowl.
+  En la misión 1 el CONSTRUCTOR NO DEJA CLAVAR varas (palito, escarbadientes, palito de la selva, chupetín) en la zona de brazos
+  del chizito raíz: `InteractionController.pierceGuard` (lo instala la aventura) frena la punta antes de entrar con el aviso
+  "¡Todavía no! Los BRAZOS son una sorpresa…".
+- LA PRESENTACIÓN (2026-12-11, la primera vez que se sale a correr): 5 planos de cine en el motor (`film`, `FILM` en mount.ts, 26
+  s, franjas negras, cortes secos, subtítulos): la fiesta de arriba · el nene comiendo sano · el bowl de chizitos que nadie quiere ·
+  la torta desde abajo hasta la vela · tu chizito en contrapicado. Espacio/Enter/Esc la saltean; el motor no avanza mientras.
+- RENDIMIENTO (2026-12-11, "está todo EXTREMADAMENTE lento"): medido en la aventura, ~650 mil triángulos, 1254 llamadas de dibujo
+  y todo otra vez para la sombra; el JS no pesa (< 2 %): es GPU. REGULADOR DE CALIDAD GLOBAL (`Stage.autoQuality`/`setQuality`,
+  reloj propio): si no llega a 50 fps baja un escalón y no vuelve a subir: 1 resolución 1 · 2 sin AO · 3 sombra 1024 y rehecha
+  cada 2 cuadros · 4 sin desenfoque · 5 resolución 0,75. `?calidad=N` lo fija de entrada. La pelea lo apaga y usa su `degrade`.
+  Palito héroe 160×40 (antes 280×64 = 36 mil triángulos cada uno).
 - CUERPO DEL NENE (2026-12-07, "el brazo no es una conjunción de píldoras, es un brazo"): BRAZOS DE PIEL CONTINUA = `SkinnedMesh` de
   dos huesos (brazo y antebrazo, pose de atadura hacia arriba, huesos hermanos en el espacio de la raíz) con radio que varía
   (hombro, bíceps, codo, muñeca) y peso suave en el codo; manga de la remera aparte (otra malla con piel, DoubleSide). MANO con
@@ -773,7 +784,8 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   nene (`kid.ts` `solve`: si no llega, los dos huesos se alargan y afinan, codo apenas doblado hacia arriba) sale rápido por arriba
   de la mesa hasta el chizito (plano de 3/4 desde atrás y al costado del chizito, del lado del centro de la mesa, mirando al nene:
   el brazo cruza en arco, de perfil), la mano abierta baja, se cierra en la PUNTA y lo levanta colgando DEBAJO del puño y pataleando
-  (`hold()` = 2,9 cm + medio alto: el puño es más grande que el chizito; con menos quedaba adentro y no se lo veía). Después (`toss`, 130 cuadros, plano medio desde la mesa): lo trae, lo
+  (`hold()` = medio alto − 1,2 cm: la punta queda DENTRO del puño; `palmTo` corrige que `reach` mueve la MUÑECA y la palma está
+  unos cm más allá: antes lo agarraba a ~10 cm, "de un hilo invisible"). Después (`toss`, 130 cuadros, plano medio desde la mesa): lo trae, lo
   tiene LEJOS DE LA CARA con asco y lo sacude, toma envión por arriba del hombro y lo revolea hacia abajo a su derecha; mientras
   cae se limpia la mano en la remera (el tiempo de la caída sigue la animación: el motor ya terminó). `KidPose.reachRate` alto =
   la mano va exacta. Subtítulo "¡IUUU…!" 1,6 s (más largo tapaba al chizito levantado). OJO: dentro del `switch` del nene
@@ -791,6 +803,8 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   levanta los brazos y entra deslizándose (el motor lo teletransporta; el dibujo llega con `off`), y al salir igual (E o caminar;
   con E el paso termina ahí: si no, el mismo E lo volvía a meter). DEBAJO DEL VASO CAMINA (`ADV.cupSpeed` 5 cm/s) y el vaso va con
   él; la cámara pasa ADENTRO del vaso (interior de dos caras) y pies y brazos se acomodan dentro del radio (`insideCup`: no asoman).
+  Un vaso que CAMINA se ve: el nene lo ve como a un chizito caminando (`kidSees` con la tapa del vaso; si lo agarra, sale de abajo).
+  Entrar/salir: el vaso sube (0,3 s), entra caminando derecho al centro (0,15–0,6 s), baja (0,6–0,9 s) (`cupAnim.from`).
   Cubierto ya no se hunde en la mesa: el cuerpo nunca baja de la mesa según las esquinas reales de su malla (`bodyCorners`). SHIFT corre
   (×1,9; se ve el doble). DISTRAER: empujar algo fuera de la mesa → el nene mira el ruido.
 - CONTROLES (2026-12-06, "la movilidad es mala al girar con las flechas"): las flechas apuntan SEGÚN LA CÁMARA (`AdvInput.aim`: se da
@@ -819,17 +833,14 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - LA ESCALADA, LA CIMA Y EL ESQUÍ (2026-12-07): motor puro `adventure/climb.ts` (prueba `node scripts/climb-test.mjs`, 27 OK),
   dibujo y secuencia `adventure/climbMode.ts` (lo abre `mount.ts` al llegar a la torta con brazos; mientras dura la aventura no
   avanza y el nene come). Capturas: `node scripts/climb-shots.mjs [dir]`.
-  - ESCALADA v2 (2026-12-08, "con un solo botón el tipo sube, tiene que mejorar muchísimo"): se trepa ALTERNANDO Q (mano izq.) y
-    W (mano der.): cada toque es un tirón (`CLIMB.pull`); con RITMO (el toque llega dentro de `rhythmWin`) sube más y gasta menos
-    ("RITMO ×N"); la MISMA mano dos veces = se resbala (`fumble`). ← → de costado, ↓ baja. AGARRE: colgado se gasta, cada tirón
-    cuesta, en los BORDES (cada tapa) se recupera; en las chorreadas ×2. Sin agarre CUELGA de una mano (`hang`, 1,5 s): Q W Q W
-    rápido lo salva; si no, SE CAE (en cámara lenta ×0,4, mirando abajo, migas que caen, cara de miedo) y puede ATAJARSE apretando
-    Q/W al pasar un borde ("¡AGARRATE!"; apretar fuera de tiempo traba 14 cuadros); si llega a la mesa SE PARTE (las piezas en
-    pedazos, como al caerse de la mesa) y empieza DE NUEVO desde abajo. OJO: mientras está partido no se avanza el motor NI se leen
-    sus eventos (si no, el "smash" viejo lo volvía a partir cada cuadro y nunca reaparecía). Del cielo caen ARÁNDANOS, ALMENDRAS y
-    COPOS DE AVENA (todo sano), con "!" de aviso; desde el 55 % hay VIENTO: nubes que pasan y ráfagas con aviso (si pega mientras
-    estira la mano, lo vuela de costado). CÁMARA CONTRAPICADA (abajo y afuera, mirando para arriba: se ve lo que cae); C mira abajo.
-    Teclas Q/W en pantalla abajo a la DERECHA (al centro tapaban al chizito).
+  - ESCALADA v3 (2026-12-11, "es imposible escalar, debería ser sencillo"): MANTENER ↑ TREPA SOLO (las manos se turnan solas,
+    ~7 cm/s); Q/W alternadas con RITMO es el turbo; la misma mano dos veces ya no castiga. Cada BORDE da aire (`ledgeBreath` 0,3).
+    Sin agarre cuelga: ↑, Q o W (3 veces) lo salvan; si se cae, SE AGARRA SOLO en el primer borde de abajo (sólo se parte contra
+    la mesa si cae desde el primer piso). OJO: partido no se avanza el motor NI se leen sus eventos (si no, el "smash" viejo lo
+    volvía a partir cada cuadro y nunca reaparecía). Caen arándanos, almendras y copos (pegan menos que antes); viento desde el
+    55 %. CÁMARA contrapicada y suave (sin cortes automáticos a "mirar abajo": sólo con C, colgado o cayendo). Teclas Q/W abajo a
+    la derecha. Sin los sonidos de ElevenLabs de la escalada (a Franco no le gustaron): mano, agarrate, escalada-resbala,
+    arandano, viento, rompe suenan sintetizados; el tirón no suena.
   - LA DUDA al 75 % (SIN ALERO: "era simbólico, interno, no visible"; se sacó el alero de la torta): la primera vez que pasa el
     75 % se da vuelta contra la pared ("¿y si me suelto?"), CONTRAPLANO desde su cabeza (26 mm) al BOWL DE CHIZITOS chiquito y
     lejísimo (apenas se mueven), "¡Por ellos!", y sigue. Nada lo frena físicamente.

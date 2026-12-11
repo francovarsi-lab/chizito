@@ -167,7 +167,7 @@ export const ADV = {
   /** Con `aim`: qué tan rápido se da vuelta hacia donde apuntan las flechas (rad/s). */
   aimTurn: 11,
   /** Caminando debajo de un vaso dado vuelta (lo lleva puesto). */
-  cupSpeed: 0.05,
+  cupSpeed: 0.08,
   /** Según las piernas: caminar, correr (Shift), salto (m/s) y saltito automático al andar (sólo con una pierna). */
   gait: [
     { speed: 0.09, run: 0.13, jump: 0.6, hop: 0 },
@@ -267,7 +267,9 @@ export function lineOfSight(mi: Mission, e: { x: number; y: number; z: number },
 /** Cuánto te ve el nene en este cuadro (0 = nada): dentro de su mirada, a su alcance y sin nada que tape. */
 export function kidSees(mi: Mission, s: AdvState): number {
   const K = mi.kid;
-  if (!K || s.hidden >= 0 || s.phase !== 'play') return 0;
+  // Debajo de un vaso quieto no se ve nada; un vaso que CAMINA sí se ve (y llena el medidor como caminar).
+  const cupMoving = s.hidden >= 0 && Math.hypot(s.vx, s.vz) > 0.005;
+  if (!K || (s.hidden >= 0 && !cupMoving) || s.phase !== 'play') return 0;
   const k = s.kid;
   const C = ADV.kid;
   const eating = k.phase === 'eat' || k.phase === 'up';
@@ -285,8 +287,8 @@ export function kidSees(mi: Mission, s: AdvState): number {
   const ang = Math.abs(wrap(Math.atan2(dz, dx) - k.yaw));
   if (!eating && ang > fov) return 0;
   const crouched = s.cover >= 0;
-  const top = s.y + (crouched ? ADV.crouch : ADV.tall);
-  const standOn = mi.plats.findIndex((q) => !q.gone && Math.abs(q.top - s.y) < 1e-4 && Math.hypot(s.x - q.x, s.z - q.z) < q.r + ADV.radius);
+  const top = cupMoving ? mi.plats[s.hidden].top : s.y + (crouched ? ADV.crouch : ADV.tall);
+  const standOn = cupMoving ? s.hidden : mi.plats.findIndex((q) => !q.gone && Math.abs(q.top - s.y) < 1e-4 && Math.hypot(s.x - q.x, s.z - q.z) < q.r + ADV.radius);
   if (!lineOfSight(mi, { x: K.x, y: K.eye, z: K.z }, { x: s.x, y: top, z: s.z }, standOn)) return 0;
   const center = eating ? 1 : 1 - (ang / fov) ** 2 * 0.7;
   const near = clamp(1.7 / (d + 0.5), 0.3, 1.5);
@@ -738,6 +740,7 @@ function stepKid(s: AdvState, mi: Mission): void {
     k.since = 0;
     if (k.meter >= 1) {
       s.phase = 'caught';
+      s.hidden = -1;
       s.vx = s.vz = s.vy = 0;
       s.cover = -1;
       s.goCover = null;

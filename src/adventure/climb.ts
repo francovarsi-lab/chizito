@@ -40,6 +40,8 @@ export interface ClimbInput {
   down?: boolean;
   /** Mano apretada en este paso: −1 = Q (izquierda), 1 = W (derecha), 0 = ninguna. */
   hand?: number;
+  /** ↑ mantenida: trepa sola (las manos se turnan solas, a ritmo parejo). */
+  up?: boolean;
 }
 
 export type ClimbEvent =
@@ -88,6 +90,8 @@ export interface ClimbState {
   grabAt: number;
   grabLock: number;
   falls: number;
+  /** Altura desde donde empezó a caer (se agarra en el primer borde de abajo). */
+  fallFrom: number;
   drops: Drop[];
   nextDrop: number;
   /** Ráfaga: cuadros de aviso, cuadros de viento y hacia dónde sopla; cuándo viene la próxima. */
@@ -102,7 +106,7 @@ export interface ClimbState {
 export const CLIMB = {
   dt: 1 / 60,
   /** Un tirón: cuánto sube y en cuántos cuadros (con ritmo, 1,5 cuadros menos por tirón seguido). */
-  pull: 0.017,
+  pull: 0.02,
   reach: 16,
   /** Cuadros después de terminar un tirón en los que la otra mano cuenta como ritmo. */
   rhythmWin: 24,
@@ -118,6 +122,8 @@ export const CLIMB = {
   fumbleCost: 0.07,
   fumbleSlide: 0.006,
   regen: 0.6,
+  /** Agarre que devuelve cada borde al pasarlo. */
+  ledgeBreath: 0.3,
   /** Sobre una gota de yogur (dentro de `dripW` rad y en la mitad de arriba del piso) todo gasta el doble. */
   dripMul: 2,
   dripW: 0.06,
@@ -125,19 +131,19 @@ export const CLIMB = {
   ledgeTol: 0.006,
   /** Colgando de una mano: cuadros para reaccionar, alternadas que hacen falta y agarre al recuperarse. */
   hang: 90,
-  hangMash: 4,
+  hangMash: 3,
   savedGrip: 0.35,
   /** La caída: gravedad y tope (la cámara la muestra lenta), ventana para atajarse en un borde y bloqueo si se manotea a destiempo. */
   fall: { g: 0.9, max: 0.32, win: 0.014, lock: 14, caughtGrip: 0.5 },
   /** La duda: a qué altura (fracción de la torta) y cuántos cuadros. */
   doubtAt: 0.75,
   doubt: 480,
-  wind: { from: 0.55, every: [300, 480] as [number, number], warn: 75, dur: 100, push: 0.03, hangCost: 0.05, cost: 0.16, slide: 0.012 },
+  wind: { from: 0.55, every: [300, 480] as [number, number], warn: 75, dur: 100, push: 0.03, hangCost: 0.03, cost: 0.1, slide: 0.008 },
   drop: { every: [140, 240] as [number, number], warn: 55 },
   /** Lo que cae: gravedad (o velocidad fija), radio en el que pega, cuánto agarre saca y cuánto lo baja. */
   kinds: {
-    berry: { g: 1.4, v: 0, r: 0.022, cost: 0.22, knock: 0.015 },
-    almond: { g: 2.0, v: 0, r: 0.02, cost: 0.32, knock: 0.025 },
+    berry: { g: 1.4, v: 0, r: 0.022, cost: 0.15, knock: 0.01 },
+    almond: { g: 2.0, v: 0, r: 0.02, cost: 0.22, knock: 0.018 },
     flake: { g: 0, v: 0.1, r: 0.03, cost: 0.08, knock: 0 },
   } as Record<DropKind, { g: number; v: number; r: number; cost: number; knock: number }>,
 };
@@ -164,7 +170,7 @@ export function ledgeAt(w: ClimbWorld, h: number, tol = CLIMB.ledgeTol): number 
 export function createClimb(w: ClimbWorld, a0: number): ClimbState {
   return {
     a: a0, h: 0, grip: 1, phase: 'climb', t: 0, frame: 0, ledge: true, moving: false, doubted: false, next: 0, lastHand: 0, buf: 0, reach: 0, reachV: 0, gap: 999, streak: 0,
-    mash: 0, vy: 0, grabAt: -1, grabLock: 0, falls: 0, drops: [], nextDrop: 200, gust: { warn: 0, t: 0, dir: 1, blew: false }, nextGust: 400, rng: w.seed >>> 0 || 1, events: [], stride: 0,
+    mash: 0, vy: 0, grabAt: -1, grabLock: 0, falls: 0, fallFrom: 0, drops: [], nextDrop: 200, gust: { warn: 0, t: 0, dir: 1, blew: false }, nextGust: 400, rng: w.seed >>> 0 || 1, events: [], stride: 0,
   };
 }
 
@@ -201,7 +207,7 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   }
   if (s.phase === 'hang') {
     // Colgando de una mano: Q W alternadas rápido lo vuelven a agarrar.
-    if (hand && hand !== s.lastHand) {
+    if (hand || (inp.up && s.t % 12 === 0)) {
       s.mash++;
       s.lastHand = hand;
       if (s.mash >= C.hangMash) {
@@ -218,6 +224,7 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
       s.phase = 'fall';
       s.t = 0;
       s.vy = 0;
+      s.fallFrom = s.h;
       s.grabLock = 0;
       s.falls++;
       s.events.push({ type: 'fall' });
@@ -235,6 +242,21 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
     for (let i = 0; i <= last; i++) if (Math.abs(s.h - w.tiers[i].top) < F.win) near = i;
     if (near >= 0 && near !== s.grabAt) s.events.push({ type: 'grabNow' });
     s.grabAt = near;
+    // Se agarra SOLO en el primer borde que pasa (antes había que acertar Q/W justo y era imposible); apretar lo agarra antes.
+    const fell = s.fallFrom - s.h;
+    if (near >= 0 && fell > 0.02 && w.tiers[near].top < s.fallFrom - 0.005) {
+      s.h = w.tiers[near].top;
+      s.phase = 'climb';
+      s.t = 0;
+      s.vy = 0;
+      s.ledge = true;
+      s.grip = Math.max(s.grip, F.caughtGrip);
+      s.next = 0;
+      s.gap = 999;
+      s.grabAt = -1;
+      s.events.push({ type: 'catch' });
+      return;
+    }
     if (hand) {
       if (near >= 0 && s.grabLock <= 0) {
         s.h = w.tiers[near].top;
@@ -268,15 +290,9 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   const drip = onDrip(s, w);
   const gusting = s.gust.t > 0;
   const startPull = (hd: number): void => {
-    if (s.next !== 0 && hd !== s.next) {
-      // La misma mano dos veces: manotazo (patina un poco).
-      s.grip = Math.max(0, s.grip - C.fumbleCost);
-      if (!s.ledge) s.h = Math.max(0, s.h - C.fumbleSlide);
-      s.streak = 0;
-      s.events.push({ type: 'fumble' });
-      return;
-    }
-    if (s.lastHand !== 0 && s.gap <= C.rhythmWin) {
+    // La misma mano dos veces ya no castiga: sólo no suma ritmo.
+    if (s.next !== 0 && hd !== s.next) s.streak = 0;
+    else if (s.lastHand !== 0 && s.gap <= C.rhythmWin) {
       s.streak = Math.min(4, s.streak + 1);
       if (s.streak >= 2) s.events.push({ type: 'rhythm' });
     } else s.streak = 0;
@@ -291,6 +307,11 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   if (hand) {
     if (s.reach > 0) s.buf = hand;
     else startPull(hand);
+  } else if (inp.up && s.reach === 0 && !inp.down) {
+    // ↑ mantenida: la mano que toca, sin ritmo (parejo, más lento que Q W con ritmo).
+    s.streak = 0;
+    s.gap = 999;
+    startPull(s.next || 1);
   }
   const h0 = s.h;
   if (s.reach > 0) {
@@ -327,6 +348,8 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
       s.h = top;
       s.reach = 0;
       s.gap = 0;
+      // Cada borde da aire (sin esto, trepando seguido se quedaba sin agarre).
+      s.grip = Math.min(1, s.grip + C.ledgeBreath);
       s.events.push({ type: 'ledge' });
     }
   }

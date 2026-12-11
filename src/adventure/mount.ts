@@ -15,6 +15,7 @@ import { fighterFromSnapshot, type FighterModel } from '../creature/fight/fighte
 import { creatureView, type FighterView } from '../creature/fight/render';
 import { qAxis, qFromTo, QI, type Q } from '../creature/fight/quat';
 import { ownMeshes, resolveSnapshot } from '../creature/resolve';
+import { zoneOf } from '../creature/zones';
 import { ALL_DEFINITIONS } from '../pieces/definitions';
 import { PieceRegistry } from '../pieces/PieceRegistry';
 import { BUILDER_FACE, DEFAULT_COMBAT_UP } from '../model/Construction';
@@ -43,7 +44,7 @@ const STORY: Record<string, { lines: string[]; goal?: string; back?: boolean }> 
   },
   torta: { back: true, lines: ['¡Llegaste a la TORTA! Es altísima: TORTA DE AVENA PROTEICA.', 'Para treparla vas a necesitar BRAZOS. Volvé a la ZONA DE ARMADO, donde empezaste, a ponértelos.', 'No te olvides: con SHIFT corrés. Apurate, que no falta mucho para que vengan a soplar la vela.'], goal: 'Volvé a la ZONA DE ARMADO (donde empezaste)' },
   armado: { back: true, lines: ['¡Zona de armado! Ponele DOS BRAZOS a tu chizito y volvé a la torta.'] },
-  torta2: { back: true, lines: ['¡Llegaste a la torta con BRAZOS! Arriba está la VELA: tu última chance de tostarte.', 'Trepá A MANO: Q y W alternadas, una mano y la otra, con ritmo. Colgado se te va el AGARRE: recuperalo parado en los BORDES. Desde arriba cae comida sana: mirá para arriba.'] },
+  torta2: { back: true, lines: ['¡Llegaste a la torta con BRAZOS! Arriba está la VELA: tu última chance de tostarte.', 'Mantené ↑ para trepar (Q y W alternadas con ritmo: más rápido). Cada BORDE te da aire. Desde arriba cae comida sana: ¡ojo!'] },
 };
 /** Misiones del cartel del constructor ("armar y rearmar" antes de cada etapa). */
 const MISSIONS = [
@@ -249,7 +250,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let arrive: { t: number } | null = null;
   let cakeTop = 1;
   /** Vaso dado vuelta que se levanta (al meterse abajo o al salir): índice de `plats` y segundos. */
-  let cupAnim: { i: number; t: number } | null = null;
+  /** Vaso que se levanta: 0–0,3 s sube, se queda arriba mientras entra/sale caminando (`from` = corrimiento del dibujo al empezar), 0,6–0,9 s baja. */
+  let cupAnim: { i: number; t: number; from: THREE.Vector3 | null } | null = null;
+  const CUP_T = 0.9;
   let hiddenAt = -1;
   /** Corrimiento del DIBUJO cuando el motor lo teletransporta (meterse debajo del vaso, salir): se va a cero, así se ve llegar. */
   const off = new THREE.Vector3();
@@ -268,6 +271,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let subT = 0;
   let told = { up: 0, cover: 0 };
   let story: { lines: string[]; back?: boolean; then?: () => void } | null = null;
+  /** LA PRESENTACIÓN (la primera vez): planos de cine con subtítulos; Espacio, Enter o Esc la saltean. */
+  let film: { t: number; shot: number; then: () => void } | null = null;
+  let filmSeen = false;
   /** Lo tiraron (el nene): la caída arranca de su mano. */
   let thrown = false;
   /**
@@ -326,6 +332,24 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     storyEl.classList.remove('on');
     then?.();
   };
+
+  const endFilm = (): void => {
+    if (!film) return;
+    const then = film.then;
+    film = null;
+    sub.classList.remove('on');
+    camInit = false;
+    then();
+  };
+  /** Los planos de la presentación: [desde cuándo (s), subtítulo]. */
+  const FILM: [number, string][] = [
+    [0, 'Un cumpleañito. Los papás son JIPIS: acá nadie come chatarra.'],
+    [5, 'Bastones de zanahoria, avena, yogur… El nene come sano y mira todo.'],
+    [10, 'Los chizitos llegaron POR ERROR. Nadie los va a comer.'],
+    [15, 'Su última chance: TOSTARSE en la llama de la vela, arriba de la torta. Tostaditos, nadie se les resiste.'],
+    [21, 'Eligieron a TU chizito. Llegá a la torta… sin que te vea el nene.'],
+  ];
+  const FILM_END = 26;
 
   const readInput = (): AdvInput => {
     const h = (...c: string[]): boolean => c.some((k) => keys.has(k));
@@ -634,7 +658,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** Dónde va el chizito en la mano del nene: agarrado de la punta con los dedos, colgando (y pataleando). */
   // El puño del nene es más grande que el chizito: lo tiene de la PUNTA, colgando debajo de los dedos (con 0,3 del alto quedaba
   // adentro del puño y no se lo veía).
-  const hold = (): number => 0.029 + tall * 0.5;
+  // La punta del chizito queda DENTRO del puño (1,2 cm): antes colgaba 3 cm debajo, como de un hilo invisible.
+  const hold = (): number => tall * 0.5 - 0.012;
+  /** Para que la PALMA (no la muñeca) llegue a `p`: `reach` mueve la muñeca y la palma está unos cm más allá. */
+  const palmTo = (p: THREE.Vector3): THREE.Vector3 => p.clone().sub(kid!.palm(new THREE.Vector3()).sub(kid!.wrist(new THREE.Vector3())));
   const heldAt = (): THREE.Vector3 => kid!.palm(new THREE.Vector3()).add(new THREE.Vector3(0, -hold(), 0));
 
   /** Pataleo de la caída y de cuando lo tienen agarrado (en tiempo real). */
@@ -657,12 +684,12 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (e.type === 'cover' && told.cover++ < 2) say('ESCONDIDO<small>← → espiá por el otro lado</small>', 1.6);
       if (e.type === 'hide') {
         hiddenAt = s.hidden;
-        cupAnim = { i: s.hidden, t: 0 };
+        cupAnim = { i: s.hidden, t: 0, from: null };
         a.play('drop', 0.5);
         say('ESCONDIDO<small>debajo del vaso no te ve nadie</small>', 1.6);
       }
       if (e.type === 'unhide' && hiddenAt >= 0) {
-        cupAnim = { i: hiddenAt, t: 0 };
+        cupAnim = { i: hiddenAt, t: 0, from: null };
         a.play('drop', 0.4);
       }
       if (e.type === 'pushed') a.play('drop', 0.2);
@@ -869,7 +896,12 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     game().stage.camera.setFocalLength(20);
     $('.end').classList.remove('on');
     sub.classList.remove('on');
-    if (level === 1) tell('intro', () => say('¡A CORRER!<small>la torta está al fondo, a la derecha · ojo con el nene</small>', 2.2));
+    const go = (): void => say('¡A CORRER!<small>la torta está al fondo, a la derecha · ojo con el nene</small>', 2.2);
+    if (level === 1 && !filmSeen) {
+      filmSeen = true;
+      $('.goal span').textContent = STORY.intro.goal!;
+      film = { t: 0, shot: -1, then: go };
+    } else if (level === 1) tell('intro', go);
     else {
       $('.goal span').textContent = 'Volvé a la TORTA (ahora tenés brazos)';
       say('¡A LA TORTA!<small>ojo con el nene</small>', 2);
@@ -894,7 +926,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (subT > 0 && (subT -= dt) <= 0) sub.classList.remove('on');
       return;
     }
-    if (!story && !arrive && !fall) {
+    if (!story && !arrive && !fall && !film) {
       acc += dt;
       let n = 0;
       while (acc >= ADV.dt && n < 6 && !story && !fall) {
@@ -911,8 +943,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (n === 6) acc = 0;
     } else acc = 0;
     const k = s.kid;
-    off.multiplyScalar(Math.exp(-dt * 7));
-    if (cupAnim && (cupAnim.t += dt) > 0.75) cupAnim = null;
+    if (cupAnim) {
+      // Entra (o sale) caminando derecho mientras el vaso está arriba: el corrimiento baja parejo de 0,15 a 0,6 s.
+      cupAnim.from ??= off.clone();
+      cupAnim.t += dt;
+      off.copy(cupAnim.from).multiplyScalar(1 - THREE.MathUtils.smoothstep(cupAnim.t, 0.15, 0.6));
+      if (cupAnim.t > CUP_T) cupAnim = null;
+    } else off.multiplyScalar(Math.exp(-dt * 7));
     const sp = Math.hypot(s.vx, s.vz);
     let heading = s.heading;
     let pitch = (s.running ? 0.26 : 0.12) * Math.min(1, sp / ADV.gait[2].speed) + (s.cover >= 0 ? -0.08 : 0);
@@ -969,9 +1006,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         const top = at.clone().add(new THREE.Vector3(0, hold(), 0));
         const hover = top.clone().add(new THREE.Vector3(0, 0.04, 0));
         const rest = kid.root.localToWorld(new THREE.Vector3(-0.2, 0.95, 0.3));
-        if (u < 0.4) reach = rest.lerp(hover, 1 - (1 - u / 0.4) ** 3);
-        else if (u < 0.62) reach = hover.lerp(top, THREE.MathUtils.smoothstep(u, 0.46, 0.62));
-        else reach = top.add(new THREE.Vector3(0, 0.1 * THREE.MathUtils.smoothstep(u, 0.74, 1), 0));
+        if (u < 0.4) reach = rest.lerp(palmTo(hover), 1 - (1 - u / 0.4) ** 3);
+        else if (u < 0.62) reach = palmTo(hover.lerp(top, THREE.MathUtils.smoothstep(u, 0.46, 0.62)));
+        else reach = palmTo(top.add(new THREE.Vector3(0, 0.1 * THREE.MathUtils.smoothstep(u, 0.74, 1), 0)));
         curl = THREE.MathUtils.smoothstep(u, 0.6, 0.72) * 0.95;
         lookAt.copy(at);
         mood = 'disgust';
@@ -1098,7 +1135,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       const p = mi.plats[cupAnim.i];
       const o = p.obj !== undefined ? objs[p.obj] : null;
       if (o) {
-        const lift = Math.sin(Math.PI * Math.min(1, cupAnim.t / 0.75));
+        const lift = THREE.MathUtils.smoothstep(cupAnim.t, 0, 0.3) * (1 - THREE.MathUtils.smoothstep(cupAnim.t, 0.6, CUP_T));
         const base = o.pos.clone().add(new THREE.Vector3(p.x - (p.home?.x ?? p.x), 0, p.z - (p.home?.z ?? p.z)));
         const d = new THREE.Vector3(s.x + off.x - p.x, 0, s.z + off.z - p.z);
         if (d.lengthSq() < 1e-6) d.set(Math.sin(s.heading), 0, -Math.cos(s.heading));
@@ -1107,7 +1144,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         const pivot = new THREE.Vector3(p.x, base.y, p.z).addScaledVector(d, -p.r);
         o.o.position.copy(base).sub(pivot).applyQuaternion(qa).add(pivot);
         o.o.quaternion.setFromEuler(o.rot).premultiply(qa);
-        if (cupAnim.t + dt > 0.75) {
+        if (cupAnim.t + dt > CUP_T) {
           o.o.position.copy(base);
           o.o.rotation.copy(o.rot);
         }
@@ -1141,7 +1178,62 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     let rate = 6;
     let lens = 20;
     let cine = false;
-    if (fall) {
+    if (film) {
+      // ── LA PRESENTACIÓN ──
+      film.t += dt;
+      const t = film.t;
+      let shot = 0;
+      while (shot + 1 < FILM.length && t >= FILM[shot + 1][0]) shot++;
+      if (shot !== film.shot) {
+        film.shot = shot;
+        camInit = false; // corte seco
+        subtitle(FILM[shot][1], (FILM[shot + 1]?.[0] ?? FILM_END) - FILM[shot][0] - 0.3);
+      }
+      const u = (t - FILM[shot][0]) / ((FILM[shot + 1]?.[0] ?? FILM_END) - FILM[shot][0]);
+      const me = new THREE.Vector3(s.x, s.y, s.z);
+      const tiers = g.stage.scene.getObjectByName('torta')?.userData.tiers as Plat[] | undefined;
+      const cake = tiers ? new THREE.Vector3(tiers[0].x, 0, tiers[0].z) : me.clone();
+      const cakeTop = tiers ? tiers[tiers.length - 1].top : 1;
+      const bowl = g.stage.scene.getObjectByName('hinchada')?.getWorldPosition(new THREE.Vector3()) ?? me.clone();
+      const mid = me.clone().lerp(cake, 0.5);
+      const toKid = kidHead.clone().setY(0).sub(mid.clone().setY(0)).normalize();
+      const side = new THREE.Vector3(-toKid.z, 0, toKid.x);
+      rate = 2.5;
+      if (shot === 0) {
+        // La fiesta entera, de arriba, con un empuje lento.
+        tp = mid.clone().addScaledVector(side, -1.1 + 0.25 * u).add(new THREE.Vector3(0, 0.75 - 0.15 * u, 0));
+        tl = mid.clone().add(new THREE.Vector3(0, 0.1, 0));
+        lens = 22;
+      } else if (shot === 1) {
+        // El nene comiendo, cerca, con un paneo lateral.
+        const fromMe = me.clone().setY(kidHead.y).sub(kidHead).normalize();
+        const lat = new THREE.Vector3(-fromMe.z, 0, fromMe.x);
+        tp = kidHead.clone().addScaledVector(fromMe, 0.55).addScaledVector(lat, -0.12 + 0.24 * u).add(new THREE.Vector3(0, -0.06, 0));
+        tl = kidHead.clone().add(new THREE.Vector3(0, -0.08, 0));
+        lens = 42;
+      } else if (shot === 2) {
+        // El bowl de chizitos que nadie quiere: casi a la altura de la mesa, acercándose despacio.
+        const dir = me.clone().sub(bowl).setY(0).normalize();
+        tp = bowl.clone().addScaledVector(dir, 0.3 - 0.08 * u).add(new THREE.Vector3(0, 0.06 + 0.02 * u, 0));
+        tl = bowl.clone().add(new THREE.Vector3(0, 0.03, 0));
+        lens = 38;
+      } else if (shot === 3) {
+        // LA TORTA: desde abajo, la mirada sube de la base a la vela.
+        const dir = me.clone().sub(cake).setY(0).normalize();
+        tp = cake.clone().addScaledVector(dir, 0.9).add(new THREE.Vector3(0, 0.04 + 0.1 * u, 0));
+        tl = cake.clone().add(new THREE.Vector3(0, THREE.MathUtils.lerp(0.15, cakeTop + 0.05, THREE.MathUtils.smoothstep(u, 0.05, 0.85)), 0));
+        lens = 24;
+      } else {
+        // TU CHIZITO: contrapicado de héroe, la cámara se acerca y él mira hacia la torta.
+        const dir = cake.clone().sub(me).setY(0).normalize();
+        const lat = new THREE.Vector3(-dir.z, 0, dir.x);
+        tp = me.clone().addScaledVector(dir, 0.16 - 0.06 * u).addScaledVector(lat, 0.05).add(new THREE.Vector3(0, 0.006, 0));
+        tl = me.clone().add(new THREE.Vector3(0, tall * 0.7, 0));
+        lens = 26;
+      }
+      if (t >= FILM_END) endFilm();
+      cine = true;
+    } else if (fall) {
       // PLANO CENITAL que CAE CON ÉL: arriba, mirando derecho hacia abajo, con su cabeza arriba del cuadro. La cámara cae apenas
       // más lenta (se va viendo el piso que se acerca) y frena antes: él sigue y se parte.
       const prog = THREE.MathUtils.clamp((fall.y0 - fall.p.y) / (fall.y0 - ROOM.floorY), 0, 1);
@@ -1220,7 +1312,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       tp = new THREE.Vector3(s.x, s.y + (climbing ? 0.07 : 0.034), s.z).addScaledVector(f, climbing ? -0.2 : -0.14);
       tl = new THREE.Vector3(s.x, s.y + (climbing ? 0.05 : 0.03), s.z).addScaledVector(f, climbing ? 0 : 0.22);
     }
-    if (!fall && k.phase !== 'toss' && !(s.hidden >= 0 && !cupAnim))
+    if (!fall && !film && k.phase !== 'toss' && !(s.hidden >= 0 && !cupAnim))
       for (const p of mi.plats) {
         const d = Math.hypot(tp.x - p.x, tp.z - p.z);
         if (tp.y < p.top + 0.01 && d < p.r + 0.01) {
@@ -1302,6 +1394,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!down) return void keys.delete(e.code);
+    if (film && !e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) return endFilm();
     if (e.code === 'Escape') return controller.close();
     if (story && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) return advanceStory();
     if (!e.repeat) edges.add(e.code);
@@ -1323,7 +1416,25 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   // la construcción (resolverla cuesta).
   let sig = '';
   let counts = { legs: 0, arms: 0, face: false };
+  // Misión 1: los brazos son SORPRESA (para trepar la torta): el constructor no deja clavar varas en la zona de brazos.
+  const ARM_RODS = new Set(['palito', 'escarbadientes', 'palito-selva', 'chupetin']);
+  const pierceGuard = (type: string, parent: { data: { type: string }; object: THREE.Object3D } | null, entry: THREE.Vector3): string | null => {
+    const g = game();
+    if (level !== 1 || !ARM_RODS.has(type) || !parent || parent !== (g.construction.root as unknown)) return null;
+    const root = g.construction.root;
+    root.object.updateWorldMatrix(true, true);
+    const inv = root.object.matrixWorld.clone().invert();
+    const bb = new THREE.Box3();
+    for (const m of ownMeshes(root)) {
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      bb.union(m.geometry.boundingBox!.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld)));
+    }
+    const half = (bb.max.x - bb.min.x) / 2;
+    const along = entry.x - (bb.max.x + bb.min.x) / 2;
+    return zoneOf(along, half) === 'arm' ? '¡Todavía no! Los BRAZOS son una sorpresa para más adelante: ahora sólo PIERNAS (abajo)' : null;
+  };
   window.setInterval(() => {
+    (game().interaction as { pierceGuard?: unknown }).pierceGuard = pierceGuard;
     btn.hidden = open || (document.getElementById('cf-btn')?.hidden ?? true);
     card.hidden = btn.hidden;
     if (btn.hidden) return;
@@ -1409,7 +1520,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       const sc = sun.shadow.camera;
       // Mapa de sombra de 2048 (no 4096): con ±0,5 m alcanza (medio milímetro por punto) y se dibuja 4 veces más rápido.
       shadowSize = sun.shadow.mapSize.x;
-      sun.shadow.mapSize.set(2048, 2048);
+      const sz = Math.min(2048, shadowSize);
+      sun.shadow.mapSize.set(sz, sz);
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
       sc.left = sc.bottom = -0.5;

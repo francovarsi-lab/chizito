@@ -149,7 +149,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const grabEl = ui.querySelector('.grabp') as HTMLElement;
   const keysEl = ui.querySelector('.keys') as HTMLElement;
   const keysTxt = keysEl.textContent;
-  keysEl.textContent = 'Q W alternadas: trepar (una mano y la otra, con ritmo) · ← → de costado · ↓ bajar · en los BORDES recuperás el agarre · C mirar para abajo · Esc salir';
+  keysEl.textContent = '↑ mantenida: trepar · Q W alternadas con ritmo: más rápido · ← → de costado · ↓ bajar · los BORDES te dan aire · C mirar para abajo · Esc salir';
   ui.classList.add('climbing');
 
   const cake = scene.getObjectByName('torta')!;
@@ -312,29 +312,27 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   let broke: { t: number; parts: { o: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3 }[]; hidden: THREE.Object3D[] } | null = null;
   let pressT = { q: 0, w: 0 };
   const audio = (id: Parameters<Game['audio']['play']>[0], k = 1): void => g.audio.play(id, k);
-  ctx.say('¡A TREPAR!<small>Q y W alternadas: una mano y la otra</small>', 2.6);
+  ctx.say('¡A TREPAR!<small>mantené ↑ para subir · Q W alternadas: más rápido</small>', 2.8);
 
-  const input = (): { lr: number; down: boolean; hand: number; jump: boolean; tuck: boolean; look: boolean } => {
+  const input = (): { lr: number; down: boolean; up: boolean; hand: number; jump: boolean; tuck: boolean; look: boolean } => {
     const h = (...c: string[]): boolean => c.some((k) => ctx.keys.has(k));
     const e = (c: string): boolean => ctx.edges.has(c);
     const hand = e('KeyQ') ? -1 : e('KeyW') ? 1 : 0;
     if (hand < 0) pressT.q = 0.12;
     if (hand > 0) pressT.w = 0.12;
-    const r = { lr: (h('ArrowLeft', 'KeyA') ? 1 : 0) - (h('ArrowRight', 'KeyD') ? 1 : 0), down: h('ArrowDown', 'KeyS'), hand, jump: e('Space'), tuck: h('ArrowDown', 'KeyS'), look: h('KeyC') };
+    const r = { lr: (h('ArrowLeft', 'KeyA') ? 1 : 0) - (h('ArrowRight', 'KeyD') ? 1 : 0), down: h('ArrowDown', 'KeyS'), up: h('ArrowUp'), hand, jump: e('Space'), tuck: h('ArrowDown', 'KeyS'), look: h('KeyC') };
     ctx.edges.clear();
     return r;
   };
 
   const climbEvents = (): void => {
     for (const e of s.events) {
-      if (e.type === 'pull') audio('mano', 0.25);
       if (e.type === 'rhythm' && !told.rhythm) {
         told.rhythm = true;
         ctx.say('¡RITMO!<small>con ritmo trepás más rápido y te cansás menos</small>', 1.6);
       }
       if (e.type === 'fumble') {
         audio('escalada-resbala', 0.4);
-        peek = Math.max(peek, 0.5);
         crumbs.emit(g.pivot.position, UP.clone().negate(), 1);
         if (!told.fumble) {
           told.fumble = true;
@@ -352,14 +350,14 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
         audio('escalada-resbala', 0.9);
         audio('miedo', 0.9);
         shake = 0.01;
-        ctx.say('¡SE SUELTA!<small>Q W Q W rápido: ¡agarrate!</small>', 1.5);
+        ctx.say('¡SE SUELTA!<small>apretá ↑, Q o W: ¡agarrate!</small>', 1.5);
       }
       if (e.type === 'saved') {
         audio('agarrate', 0.8);
         ctx.say('¡UFF!', 1);
       }
       if (e.type === 'fall') {
-        audio('caida', 0.8);
+        audio('miedo', 0.8);
         ctx.subtitle('—¡Nooo…!', 1.4);
       }
       if (e.type === 'grabNow') audio('pick', 0.5);
@@ -374,7 +372,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
         const d = s.drops[e.i];
         audio('arandano', d?.kind === 'almond' ? 1 : 0.7);
         shake = d?.kind === 'flake' ? 0.004 : 0.012;
-        peek = Math.max(peek, 0.8);
         crumbs.emit(g.pivot.position, UP.clone().negate(), 2);
         ctx.say(d?.kind === 'almond' ? '¡TOC!<small>una almendra: mirá arriba, el "!" avisa</small>' : d?.kind === 'flake' ? '¡FLAP!<small>un copo de avena</small>' : '¡PLAF!<small>un arándano: mirá arriba, el "!" avisa</small>', 1.3);
       }
@@ -390,7 +387,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (e.type === 'blown') {
         audio('escalada-resbala', 0.8);
         shake = 0.016;
-        peek = Math.max(peek, 1);
         crumbs.emit(g.pivot.position, UP.clone().negate(), 3);
         ctx.say('¡TE SOPLÓ!<small>con viento, quieto</small>', 1.3);
       }
@@ -591,7 +587,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       lastShot = -1;
       const from = c.clone().addScaledVector(o, 0.11).addScaledVector(side, 0.04).add(new THREE.Vector3(0, -0.085, 0));
       from.y = Math.max(0.015, from.y);
-      camTo(from, head.clone().add(new THREE.Vector3(0, 0.1, 0)).addScaledVector(o, -0.01), 5, 17, dt);
+      camTo(from, head.clone().add(new THREE.Vector3(0, 0.1, 0)).addScaledVector(o, -0.01), 2.5, 17, dt);
       g.stage.dof.focusBand = 10;
       g.stage.focusTarget.copy(head);
     }
@@ -878,7 +874,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     if (mode === 'climb') {
       // Partido no avanza el motor: sus eventos viejos no se vuelven a leer (si no, se partía cada cuadro).
       if (broke) return;
-      stepClimb(s, world, { lr: inp.lr, down: inp.down, hand: inp.hand });
+      stepClimb(s, world, { lr: inp.lr, down: inp.down, up: inp.up, hand: inp.hand });
       climbEvents();
     } else if (mode === 'ski' && ski) stepSki(ski, skiWorld, { lr: inp.lr, tuck: inp.tuck, jump: inp.jump });
   };

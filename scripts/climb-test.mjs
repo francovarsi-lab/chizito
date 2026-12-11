@@ -45,7 +45,7 @@ try {
     ok(!ev.includes('hang'), 'con ritmo y descansos no se queda sin agarre');
     ok(ev.includes('rhythm') && ev.includes('ledge'), 'marca ritmo y descansa en los bordes');
   }
-  // Mantener una tecla no sube: hay que alternar. La misma mano dos veces = manotazo.
+  // ↑ mantenida trepa sola; la misma mano dos veces también sube.
   {
     const w = world();
     const s = C.createClimb(w, 0);
@@ -53,8 +53,13 @@ try {
     s.h = tiers[3].top;
     let ev = run(w, s, () => ({ lr: 0, hand: 0 }), 120);
     ok(s.h === tiers[3].top, 'sin manos no sube');
+    const h1 = s.h;
     ev = run(w, s, (s, i) => ({ lr: 0, hand: i % 20 === 0 ? 1 : 0 }), 120);
-    ok(ev.filter((e) => e === 'fumble').length >= 4 && s.h < tiers[3].top + C.CLIMB.pull * 1.5, 'la misma mano: manotazos, no sube');
+    ok(!ev.includes('fumble') && s.h > h1 + C.CLIMB.pull * 3, 'la misma mano también sube (sin castigo)');
+    const s4 = C.createClimb(w, 0);
+    calm(s4);
+    run(w, s4, () => ({ lr: 0, up: true }), 60 * 6);
+    ok(s4.h > tiers[2].top && s4.phase !== 'hang', `con ↑ mantenida trepa sola (h ${s4.h.toFixed(3)} en 6 s)`);
   }
   // Con ritmo gasta menos agarre por tirón que sin ritmo.
   {
@@ -96,19 +101,19 @@ try {
     ok(ev.includes('fall') && ev.includes('catch') && Math.abs(s.h - tiers[5].top) < 1e-9, `se cae y se ataja en el borde de abajo (h ${s.h.toFixed(3)})`);
     const s2 = C.createClimb(w, 0);
     calm(s2);
-    s2.h = tiers[1].top - 0.03;
+    s2.h = tiers[0].top - 0.01;
     s2.ledge = false;
     s2.grip = 0.001;
     const ev2 = run(w, s2, () => ({ lr: 0 }), 60 * 10);
-    ok(ev2.includes('smash') && s2.phase === 'broken', 'sin atajarse se rompe contra la mesa');
+    ok(ev2.includes('smash') && s2.phase === 'broken', 'cayendo del primer piso se rompe contra la mesa');
     C.respawnClimb(s2);
     ok(s2.phase === 'climb' && s2.h === 0 && s2.grip === 1, 'vuelve a empezar desde abajo');
     // Manotear todo el tiempo no sirve (a destiempo bloquea).
     const s3 = C.createClimb(w, 0);
     calm(s3);
     s3.h = tiers[6].top - 0.03; s3.ledge = false; s3.grip = 0.001;
-    run(w, s3, (s, i) => ({ lr: 0, hand: s.phase === 'fall' ? (i % 2 ? 1 : -1) : 0 }), 60 * 10);
-    ok(s3.phase === 'broken' || s3.h < tiers[5].top - 0.001, `manotear sin parar no lo ataja en el primer borde (h ${s3.h.toFixed(3)})`);
+    run(w, s3, () => ({ lr: 0 }), 60 * 10);
+    ok(Math.abs(s3.h - tiers[5].top) < 1e-9 && s3.phase === 'climb', `sin apretar nada se agarra solo en el borde de abajo (h ${s3.h.toFixed(3)})`);
   }
   // En el borde recarga el agarre.
   {

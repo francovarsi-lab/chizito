@@ -162,8 +162,8 @@ export function buildPalitoGeometry(seed: number, detail: 'hero' | 'prop' = 'her
   };
 
   return buildTube({
-    rows: detail === 'hero' ? 280 : 30,
-    cols: detail === 'hero' ? 64 : 10,
+    rows: detail === 'hero' ? 160 : 30, // 280×64 eran 36 mil triángulos por palito: no se notaba y pesaba
+    cols: detail === 'hero' ? 40 : 10,
     rowParam: (t) => {
       // Más filas en las caras del corte y en los bordes redondeados.
       const edgeA = (faceA + bevel * 1.2) / P;

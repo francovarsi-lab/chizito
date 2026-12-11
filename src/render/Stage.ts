@@ -37,6 +37,12 @@ export class Stage {
   /** Punto que la profundidad de campo mantiene en foco (el chizito o la pieza en la mano). */
   readonly focusTarget = new THREE.Vector3();
   private focusDistance = 0.2;
+  /** Regulador de calidad: si no llega a ~50 fps baja un escalón (nunca vuelve a subir). La pelea lo apaga y usa el suyo. */
+  autoQuality = !new URLSearchParams(location.search).has('capture');
+  /** Escalón actual (0 = todo; `?calidad=N` lo fija de entrada). */
+  quality = 0;
+  private ao: { enabled: boolean } | null = null;
+  private gov = { acc: 0, n: 0, warm: 2.5, frame: 0, last: 0 };
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -96,7 +102,10 @@ export class Stage {
     ao.configuration.depthAwareUpsampling = true;
     ao.configuration.gammaCorrection = false;
     ao.configuration.color = new THREE.Color(0.08, 0.04, 0.02);
-    if (!new URLSearchParams(location.search).has('noao')) this.composer.addPass(ao);
+    if (!new URLSearchParams(location.search).has('noao')) {
+      this.composer.addPass(ao);
+      this.ao = ao;
+    }
 
     this.dof = new BokehDofPass(this.camera);
     this.dof.focusBand = CONFIG.dof.focusBand;
@@ -131,6 +140,52 @@ export class Stage {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+    const q0 = Number(new URLSearchParams(location.search).get('calidad') ?? 0);
+    for (let i = 1; i <= q0; i++) this.setQuality(i);
+  }
+
+  /** Escalones: 1 resolución 1 · 2 sin AO · 3 sombra 1024 y cada dos cuadros · 4 sin desenfoque · 5 resolución 0,75. */
+  setQuality(q: number): void {
+    this.quality = q;
+    const pr = window.devicePixelRatio;
+    if (q === 1) this.renderer.setPixelRatio(Math.min(1, pr, CONFIG.pixelRatioMax));
+    if (q === 2 && this.ao) this.ao.enabled = false;
+    if (q === 3) {
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      (this.sun.shadow as { map: unknown }).map = null;
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (q === 4) this.dof.enabled = false;
+    if (q === 5) this.renderer.setPixelRatio(0.75);
+    this.resize();
+  }
+
+  private govern(): void {
+    const g = this.gov;
+    // Reloj propio: el dt del bucle viene recortado a 1/20 y no sirve para medir.
+    const now = performance.now();
+    const dt = g.last ? (now - g.last) / 1000 : 0;
+    g.last = now;
+    // Desde el escalón 3 la sombra se rehace cada dos cuadros.
+    if (this.quality >= 3) this.renderer.shadowMap.needsUpdate = (++g.frame & 1) === 0;
+    if (!this.autoQuality || this.quality >= 5) return;
+    // Un tirón suelto (carga, compilación) no cuenta: espera un rato antes de medir otra vez.
+    if (dt > 0.25) {
+      g.warm = Math.max(g.warm, 1);
+      return;
+    }
+    if ((g.warm -= dt) > 0) return;
+    g.acc += dt;
+    g.n++;
+    if (g.acc < 1.2) return;
+    const fps = g.n / g.acc;
+    g.acc = g.n = 0;
+    if (fps < 50) {
+      this.setQuality(this.quality + 1);
+      g.warm = 1.5;
+    }
   }
 
   resize(): void {
@@ -149,5 +204,6 @@ export class Stage {
     this.focusDistance += (d - this.focusDistance) * Math.min(1, dt * 6);
     this.dof.focusDistance = this.focusDistance;
     this.composer.render(dt);
+    this.govern();
   }
 }

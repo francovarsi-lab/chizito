@@ -32,6 +32,8 @@ export interface KidView {
   update(dt: number, p: KidPose): void;
   /** Palma derecha (mundo): de ahí sale lo que tira. */
   palm(out: THREE.Vector3): THREE.Vector3;
+  /** Muñeca (mundo): el punto que sigue `reach`. */
+  wrist(out: THREE.Vector3): THREE.Vector3;
   /** Centro de la cabeza (mundo). */
   head(out: THREE.Vector3): THREE.Vector3;
   dispose(): void;
@@ -540,6 +542,9 @@ export function buildKid(): KidView {
     },
     palm(out) {
       return arms[0].hand.localToWorld(out.set(0, 0.05, 0.012));
+    },
+    wrist(out) {
+      return arms[0].hand.getWorldPosition(out);
     },
     head(out) {
       return head.getWorldPosition(out);

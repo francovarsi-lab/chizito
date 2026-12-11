@@ -98,6 +98,10 @@ try {
   const shw = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true, home: { x: 0, z: -0.06 } }] });
   const walk = run(shw, (s, i) => ({ ...idle, act: i === 2, move: i > 5 ? 1 : 0 }), 90);
   ok(walk.s.hidden === 0 && Math.hypot(shw.plats[0].x - 0, shw.plats[0].z + 0.06) > 0.02 && shw.plats[0].x === walk.s.x, `debajo del vaso camina y el vaso va con él (${shw.plats[0].x.toFixed(3)}, ${shw.plats[0].z.toFixed(3)})`);
+  // Un vaso que camina se ve: el nene mirando llena el medidor; quieto, no.
+  const shs = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true, home: { x: 0, z: -0.06 } }] });
+  const mov = run(shs, (s, i) => ({ ...idle, act: i === 2, move: i > 5 ? 1 : 0 }), 60 * 3, 2, stare(0, -0.06));
+  ok(mov.s.kid.meter > 0.3 || mov.s.phase === 'caught', `el nene ve el vaso que camina (medidor ${mov.s.kid.meter.toFixed(2)}, ${mov.s.phase})`);
   // Distraer: tirar un vaso de la mesa hace que el nene mire para allá.
   const pe = withKid({ ...base(), bounds: { x0: -1, x1: 1, z0: -0.2, z1: 0.3 }, plats: [{ x: 0, z: -0.1, r: 0.035, top: 0.09, push: true, home: { x: 0, z: -0.1 } }] });
   const pr = run(pe, () => ({ turn: 0, move: pe.plats[0].gone ? 0 : 1 }), 240);

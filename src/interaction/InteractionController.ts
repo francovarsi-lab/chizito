@@ -125,6 +125,9 @@ export class InteractionController {
   onChange: (() => void) | null = null;
   /** Se dispara al reiniciar (para limpiar migas, etc.). */
   onReset: (() => void) | null = null;
+  /** Quien juega puede prohibir clavar acá (la aventura: brazos en la misión 1). Recibe tipo, padre y punto de entrada (marco del padre); devuelve el aviso o null. */
+  pierceGuard: ((type: string, parent: PieceNode | null, entry: THREE.Vector3) => string | null) | null = null;
+  private guardWarn = 0;
 
   readonly commands: CommandStack;
   /** false durante la intro: el juego no responde al mouse ni al teclado. */
@@ -373,6 +376,10 @@ export class InteractionController {
     aim.depth += THREE.MathUtils.clamp(this.wheelTarget - aim.depth, -step, step);
     if (aim.depth > before && this.blockedByBall(a)) {
       // Choca con la bola de un chupetín: se queda donde estaba.
+      aim.depth = before;
+      this.wheelTarget = before;
+    }
+    if (before <= 0 && aim.depth > 0 && !a.node && this.guarded(a)) {
       aim.depth = before;
       this.wheelTarget = before;
     }
@@ -740,6 +747,19 @@ export class InteractionController {
     const hit = findBallHit({ root: c.root.object, active: a.object, pieceObjects, parent: a.parent?.object ?? null });
     if (!hit) return false;
     this.warnBall(hit);
+    return true;
+  }
+
+  /** ¿`pierceGuard` prohíbe clavar acá? Avisa (no más de una vez por segundo). */
+  private guarded(a: ActivePiece): boolean {
+    if (!this.pierceGuard || a.mount || a.def.frame === 'free') return false;
+    const why = this.pierceGuard(a.def.type, a.parent, a.aim.entry);
+    if (!why) return false;
+    const now = performance.now();
+    if (now - this.guardWarn > 1000) {
+      this.guardWarn = now;
+      this.d.overlay.flash(why, 2600);
+    }
     return true;
   }
 
@@ -1373,6 +1393,7 @@ export class InteractionController {
       const before = aim.depth;
       aim.depth = Math.min(this.maxDepth(a), aim.depth + PUSH_SPEED * accel * crust * dt);
       if (aim.depth > before && this.blockedByBall(a)) aim.depth = before; // la bola de un chupetín no se atraviesa
+      if (before <= 0 && aim.depth > 0 && !a.node && this.guarded(a)) aim.depth = before;
       if (before <= 0 && aim.depth > 0) this.commit(a);
       else if (aim.depth > 0 && aim.depth > before) this.emit('inserting', this.info(a, dt));
     } else if (this.press === 'pull') {
