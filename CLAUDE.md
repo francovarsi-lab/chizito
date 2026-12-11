@@ -756,7 +756,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   "¡Todavía no! Los BRAZOS son una sorpresa…".
 - LA PRESENTACIÓN (2026-12-11, la primera vez que se sale a correr): 5 planos de cine en el motor (`film`, `FILM` en mount.ts, 26
   s, franjas negras, cortes secos, subtítulos): la fiesta de arriba · el nene comiendo sano · el bowl de chizitos que nadie quiere ·
-  la torta desde abajo hasta la vela · tu chizito en contrapicado. Espacio/Enter/Esc la saltean; el motor no avanza mientras.
+  la torta desde abajo hasta la vela · tu chizito en contrapicado. Espacio/Enter/Esc la saltean; el motor no avanza mientras. `?pelicula` la fuerza (capturas, con `&mision2`).
 - RENDIMIENTO (2026-12-11, "está todo EXTREMADAMENTE lento"): medido en la aventura, ~650 mil triángulos, 1254 llamadas de dibujo
   y todo otra vez para la sombra; el JS no pesa (< 2 %): es GPU. REGULADOR DE CALIDAD GLOBAL (`Stage.autoQuality`/`setQuality`,
   reloj propio): si no llega a 50 fps baja un escalón y no vuelve a subir: 1 resolución 1 · 2 sin AO · 3 sombra 1024 y rehecha

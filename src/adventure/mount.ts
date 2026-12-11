@@ -897,7 +897,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     $('.end').classList.remove('on');
     sub.classList.remove('on');
     const go = (): void => say('¡A CORRER!<small>la torta está al fondo, a la derecha · ojo con el nene</small>', 2.2);
-    if (level === 1 && !filmSeen) {
+    if ((level === 1 || new URLSearchParams(location.search).has('pelicula')) && !filmSeen) {
       filmSeen = true;
       $('.goal span').textContent = STORY.intro.goal!;
       film = { t: 0, shot: -1, then: go };
@@ -1208,15 +1208,16 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         // El nene comiendo, cerca, con un paneo lateral.
         const fromMe = me.clone().setY(kidHead.y).sub(kidHead).normalize();
         const lat = new THREE.Vector3(-fromMe.z, 0, fromMe.x);
-        tp = kidHead.clone().addScaledVector(fromMe, 0.55).addScaledVector(lat, -0.12 + 0.24 * u).add(new THREE.Vector3(0, -0.06, 0));
-        tl = kidHead.clone().add(new THREE.Vector3(0, -0.08, 0));
-        lens = 42;
+        tp = kidHead.clone().addScaledVector(fromMe, 1.25).addScaledVector(lat, -0.2 + 0.4 * u).add(new THREE.Vector3(0, -0.18, 0));
+        tl = kidHead.clone().add(new THREE.Vector3(0, -0.2, 0));
+        lens = 32;
       } else if (shot === 2) {
         // El bowl de chizitos que nadie quiere: casi a la altura de la mesa, acercándose despacio.
         const dir = me.clone().sub(bowl).setY(0).normalize();
-        tp = bowl.clone().addScaledVector(dir, 0.3 - 0.08 * u).add(new THREE.Vector3(0, 0.06 + 0.02 * u, 0));
+        // Alta y de 3/4: casi a ras de la mesa lo tapaba el bowl de papitas de adelante.
+        tp = bowl.clone().addScaledVector(dir, 0.3 - 0.07 * u).add(new THREE.Vector3(0, 0.17 - 0.03 * u, 0));
         tl = bowl.clone().add(new THREE.Vector3(0, 0.03, 0));
-        lens = 38;
+        lens = 34;
       } else if (shot === 3) {
         // LA TORTA: desde abajo, la mirada sube de la base a la vela.
         const dir = me.clone().sub(cake).setY(0).normalize();
