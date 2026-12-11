@@ -179,9 +179,17 @@
 - Preguntas que siguen abiertas: nombre del modo; ¿desbloquear piezas con la aventura?; ¿si te comen perdés el chizito armado o
   sólo la misión?
 
+## Tanda 2026-12-08 (pedidos de Franco)
+- Escalada nueva: Q/W alternadas con ritmo, colgarse, caerse en cámara lenta y atajarse en un borde, partirse contra la mesa y
+  volver a empezar; arándanos, almendras y copos que caen; viento y nubes arriba; cámara contrapicada. Sin alero (la duda del 75 %
+  es interna). Misión 1 sin brazos; aviso de SHIFT al llegar a la torta; debajo del vaso camina y la cámara va adentro; cubierto
+  no se hunde en la mesa; botella corrida; 19 sonidos de ElevenLabs.
+- Pendiente: que Franco lo juegue (ritmo y dificultad de la escalada sin probar con manos de verdad), voces de ElevenLabs,
+  combo/apagon/drop/miedo, revisar capturas de la aventura (piernas y vaso por dentro).
+
 ## Cómo probar
 - `node scripts/creature-fight-test.mjs` (240 OK), `node scripts/replay-test.mjs`, `node scripts/api-test.mjs`,
-  `node scripts/adventure-test.mjs`, `npm run typecheck`, `npm run build`.
+  `node scripts/adventure-test.mjs`, `node scripts/climb-test.mjs`, `npm run typecheck`, `npm run build`.
 - Navegador (WebGL por software, lento): `npx vite --port 5173` y `CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
   node scripts/adventure-shots.mjs <dir>` (~25 min), `node scripts/run-browser-test.mjs`. No editar `src/` mientras corren.
 - Balance de la pelea: `node scripts/fight-matrix.mjs 8` (~50 s). Referencia: aporrea 46/0/14 · ia 80/13/9 · listo 100/75/54.

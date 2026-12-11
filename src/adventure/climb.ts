@@ -1,13 +1,14 @@
 /**
  * LA ESCALADA de la torta de avena proteica y la BAJADA ESQUIANDO (motor puro, determinista, 60 Hz; sin three.js).
  *
- * ESCALADA: el chizito (con brazos) va pegado a la pared de la torta: ← → lo mueven alrededor, ↑ ↓ sube y baja. Colgado gasta
- * AGARRE (más moviéndose, mucho más sobre las gotas de yogur, que resbalan, y debajo del alero); parado en el BORDE de cada piso
- * (la tapa de yogur sobresale) lo recupera. Sin agarre se RESBALA hasta el borde de abajo. Desde arriba caen ARÁNDANOS (avisan
- * antes, con un "!" en el borde de donde se sueltan): hay que correrse. Al 75 % está EL ALERO (el yogur del piso 10 se derritió y
- * sobresale): no se puede pasar salvo por la GRIETA (marcada con una frutilla colgando); el borde de abajo está chorreado (no se
- * descansa). La primera vez que llega al alero: LA DUDA (piensa en soltarse, mira hacia el bowl de chizitos que va a salvar y
- * sigue: recupera todo el agarre). Arriba: la cima (la secuencia de la vela la cuenta `mount.ts`).
+ * ESCALADA (2026-12-08, "apretando un solo botón el tipo sube"): se trepa A MANO, alternando Q (mano izquierda) y W (mano
+ * derecha). Cada tirón sube ~1,7 cm; con RITMO (la otra mano enseguida de terminar la anterior) cada tirón es más rápido y gasta
+ * menos; la misma mano dos veces es un MANOTAZO (gasta agarre y patina). ← → de costado, ↓ baja. Colgado se gasta el AGARRE
+ * (más sobre las gotas de yogur); parado en el BORDE de cada piso se recupera. Desde arriba caen cosas SANAS (avisan antes):
+ * arándanos, almendras (pesadas y rápidas) y copos de avena (lentos, se mecen). Pasado el 55 %: RÁFAGAS de viento (avisan): si
+ * te agarra estirando un brazo, te sopla. Al 75 %: LA DUDA (sólo por dentro: no hay ningún obstáculo).
+ * SIN AGARRE: queda colgando de una mano (miedo): Q W alternadas rápido para volver a agarrarse. Si no, SE CAE: en cada borde
+ * que pasa, Q o W justo ahí lo ataja; si llega a la mesa, se ROMPE (y vuelve a empezar desde abajo).
  *
  * ESQUÍ: el yogur derretido baja en espiral alrededor de la torta (un río). El chizito baja esquiando sobre sus piernas: ← →
  * cruza el río, ESPACIO salta, ↓ se agacha (más rápido). Hay frutas en el río: chocarlas lo hace rodar (pierde velocidad y
@@ -29,24 +30,26 @@ export interface ClimbWorld {
   tiers: Tier[];
   /** Gotas de yogur que chorrean: piso y ángulo (alrededor del centro del piso). */
   drips: { tier: number; a: number }[];
-  /** El alero: piso, ángulo de la grieta y ancho de la grieta (rad). */
-  eave: { tier: number; crack: number; gap: number };
   seed: number;
 }
 
 export interface ClimbInput {
   /** −1 … 1: ← → alrededor de la torta (positivo = ángulo creciente). */
   lr: number;
-  /** −1 … 1: ↓ ↑. */
-  ud: number;
-  jump?: boolean;
+  /** ↓ mantenida: baja. */
+  down?: boolean;
+  /** Mano apretada en este paso: −1 = Q (izquierda), 1 = W (derecha), 0 = ninguna. */
+  hand?: number;
 }
 
 export type ClimbEvent =
-  | { type: 'grip' | 'slip' | 'caught' | 'ledge' | 'eave' | 'doubt' | 'resolve' | 'crack' | 'summit' }
-  | { type: 'berryWarn' | 'berryHit' | 'berryMiss'; i: number };
+  | { type: 'pull' | 'rhythm' | 'fumble' | 'ledge' | 'hang' | 'saved' | 'fall' | 'grabNow' | 'catch' | 'miss' | 'smash' | 'doubt' | 'resolve' | 'summit' | 'gustWarn' | 'gust' | 'blown' }
+  | { type: 'dropWarn' | 'dropHit' | 'dropMiss'; i: number };
 
-export interface Berry {
+export type DropKind = 'berry' | 'almond' | 'flake';
+
+export interface Drop {
+  kind: DropKind;
   a: number;
   h: number;
   /** Cuadros de aviso que quedan (antes de soltarse). */
@@ -60,7 +63,7 @@ export interface ClimbState {
   a: number;
   h: number;
   grip: number;
-  phase: 'climb' | 'slip' | 'doubt' | 'summit';
+  phase: 'climb' | 'hang' | 'fall' | 'doubt' | 'summit' | 'broken';
   /** Cuadros de la fase actual. */
   t: number;
   frame: number;
@@ -69,9 +72,27 @@ export interface ClimbState {
   moving: boolean;
   /** Ya dudó (la duda pasa una sola vez). */
   doubted: boolean;
-  slipTo: number;
-  berries: Berry[];
-  nextBerry: number;
+  /** Mano que toca (−1 Q, 1 W, 0 cualquiera), la última que tiró y la apretada antes de tiempo (se usa al terminar el tirón). */
+  next: number;
+  lastHand: number;
+  buf: number;
+  /** Cuadros que le quedan al tirón, cuánto sube por cuadro y cuadros desde que terminó el último. */
+  reach: number;
+  reachV: number;
+  gap: number;
+  /** Tirones seguidos con ritmo (0…4). */
+  streak: number;
+  /** Colgando de una mano: alternadas que lleva. Cayendo: velocidad, borde al alcance y bloqueo por manotear a destiempo. */
+  mash: number;
+  vy: number;
+  grabAt: number;
+  grabLock: number;
+  falls: number;
+  drops: Drop[];
+  nextDrop: number;
+  /** Ráfaga: cuadros de aviso, cuadros de viento y hacia dónde sopla; cuándo viene la próxima. */
+  gust: { warn: number; t: number; dir: number; blew: boolean };
+  nextGust: number;
   rng: number;
   events: ClimbEvent[];
   /** Paso de trepada (para animar brazos y piernas). */
@@ -80,29 +101,45 @@ export interface ClimbState {
 
 export const CLIMB = {
   dt: 1 / 60,
-  up: 0.05,
-  down: 0.07,
-  side: 0.065,
+  /** Un tirón: cuánto sube y en cuántos cuadros (con ritmo, 1,5 cuadros menos por tirón seguido). */
+  pull: 0.017,
+  reach: 16,
+  /** Cuadros después de terminar un tirón en los que la otra mano cuenta como ritmo. */
+  rhythmWin: 24,
+  side: 0.06,
   /** Caminando por el borde, de costado. */
   ledgeSide: 0.1,
-  /** Agarre por segundo: colgado quieto, moviéndose; recarga en el borde. */
-  drainStill: 0.05,
-  drainMove: 0.11,
-  regen: 0.55,
-  /** Multiplicadores: sobre una gota de yogur (dentro de `dripW` rad y en la mitad de arriba del piso) y debajo del alero. */
-  dripMul: 3,
+  down: 0.07,
+  /** Agarre: colgado por segundo (más moviéndose de costado), por tirón (menos con ritmo), por manotazo; recarga en el borde. */
+  drainHang: 0.022,
+  drainSide: 0.05,
+  pullCost: 0.03,
+  rhythmSave: 0.12,
+  fumbleCost: 0.07,
+  fumbleSlide: 0.006,
+  regen: 0.6,
+  /** Sobre una gota de yogur (dentro de `dripW` rad y en la mitad de arriba del piso) todo gasta el doble. */
+  dripMul: 2,
   dripW: 0.06,
-  eaveMul: 2.2,
-  /** Debajo del alero: los pies se frenan a esta distancia de la tapa (la cabeza toca el yogur que sobresale). */
-  eaveHead: 0.062,
   /** Qué tan cerca de la tapa cuenta como estar en el borde (m). */
   ledgeTol: 0.006,
-  slipSpeed: 0.45,
-  /** Agarre al atajarse después de resbalar. */
-  caughtGrip: 0.4,
-  berry: { every: [150, 260] as [number, number], warn: 55, g: 1.4, hit: 0.022, cost: 0.38, knock: 0.025 },
-  /** La duda (cuadros). */
+  /** Colgando de una mano: cuadros para reaccionar, alternadas que hacen falta y agarre al recuperarse. */
+  hang: 90,
+  hangMash: 4,
+  savedGrip: 0.35,
+  /** La caída: gravedad y tope (la cámara la muestra lenta), ventana para atajarse en un borde y bloqueo si se manotea a destiempo. */
+  fall: { g: 0.9, max: 0.32, win: 0.014, lock: 14, caughtGrip: 0.5 },
+  /** La duda: a qué altura (fracción de la torta) y cuántos cuadros. */
+  doubtAt: 0.75,
   doubt: 480,
+  wind: { from: 0.55, every: [300, 480] as [number, number], warn: 75, dur: 100, push: 0.03, hangCost: 0.05, cost: 0.16, slide: 0.012 },
+  drop: { every: [140, 240] as [number, number], warn: 55 },
+  /** Lo que cae: gravedad (o velocidad fija), radio en el que pega, cuánto agarre saca y cuánto lo baja. */
+  kinds: {
+    berry: { g: 1.4, v: 0, r: 0.022, cost: 0.22, knock: 0.015 },
+    almond: { g: 2.0, v: 0, r: 0.02, cost: 0.32, knock: 0.025 },
+    flake: { g: 0, v: 0.1, r: 0.03, cost: 0.08, knock: 0 },
+  } as Record<DropKind, { g: number; v: number; r: number; cost: number; knock: number }>,
 };
 
 const rand = (s: { rng: number }): number => {
@@ -125,8 +162,23 @@ export function ledgeAt(w: ClimbWorld, h: number, tol = CLIMB.ledgeTol): number 
 }
 
 export function createClimb(w: ClimbWorld, a0: number): ClimbState {
-  return { a: a0, h: 0, grip: 1, phase: 'climb', t: 0, frame: 0, ledge: true, moving: false, doubted: false, slipTo: 0, berries: [], nextBerry: 200, rng: w.seed >>> 0 || 1, events: [], stride: 0 };
+  return {
+    a: a0, h: 0, grip: 1, phase: 'climb', t: 0, frame: 0, ledge: true, moving: false, doubted: false, next: 0, lastHand: 0, buf: 0, reach: 0, reachV: 0, gap: 999, streak: 0,
+    mash: 0, vy: 0, grabAt: -1, grabLock: 0, falls: 0, drops: [], nextDrop: 200, gust: { warn: 0, t: 0, dir: 1, blew: false }, nextGust: 400, rng: w.seed >>> 0 || 1, events: [], stride: 0,
+  };
 }
+
+/** Después de romperse contra la mesa: de nuevo al pie de la torta, entero (la duda no se repite). */
+export function respawnClimb(s: ClimbState): void {
+  Object.assign(s, { h: 0, grip: 1, phase: 'climb', t: 0, ledge: true, next: 0, buf: 0, reach: 0, gap: 999, streak: 0, mash: 0, vy: 0, grabAt: -1, drops: [], nextDrop: 200 });
+  s.gust = { warn: 0, t: 0, dir: 1, blew: false };
+}
+
+const onDrip = (s: ClimbState, w: ClimbWorld): boolean => {
+  const ti = tierAt(w, s.h);
+  const t = w.tiers[ti];
+  return s.h > (t.y0 + t.top) / 2 && w.drips.some((p) => p.tier === ti && Math.abs(wrap(p.a - s.a)) < CLIMB.dripW);
+};
 
 export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   const C = CLIMB;
@@ -134,10 +186,10 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   s.events = [];
   s.frame++;
   s.t++;
-  const E = w.eave;
-  const eaveTop = w.tiers[E.tier].top;
   const last = w.tiers.length - 1;
-  if (s.phase === 'summit') return;
+  const topY = w.tiers[last].top;
+  const hand = Math.sign(inp.hand ?? 0);
+  if (s.phase === 'summit' || s.phase === 'broken') return;
   if (s.phase === 'doubt') {
     if (s.t >= C.doubt) {
       s.phase = 'climb';
@@ -147,130 +199,249 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
     }
     return;
   }
-  if (s.phase === 'slip') {
-    s.h -= C.slipSpeed * dt;
-    if (s.h <= s.slipTo) {
-      s.h = s.slipTo;
-      s.phase = 'climb';
-      s.t = 0;
-      s.grip = C.caughtGrip;
-      s.events.push({ type: 'caught' });
+  if (s.phase === 'hang') {
+    // Colgando de una mano: Q W alternadas rápido lo vuelven a agarrar.
+    if (hand && hand !== s.lastHand) {
+      s.mash++;
+      s.lastHand = hand;
+      if (s.mash >= C.hangMash) {
+        s.phase = 'climb';
+        s.t = 0;
+        s.grip = C.savedGrip;
+        s.next = -hand;
+        s.gap = 999;
+        s.events.push({ type: 'saved' });
+        return;
+      }
     }
-    stepBerries(s, w);
+    if (s.t >= C.hang) {
+      s.phase = 'fall';
+      s.t = 0;
+      s.vy = 0;
+      s.grabLock = 0;
+      s.falls++;
+      s.events.push({ type: 'fall' });
+    }
+    stepDrops(s, w);
     return;
   }
-  // ── Moverse ──
-  const tier = tierAt(w, s.h);
-  const T = w.tiers[tier];
-  const ld = ledgeAt(w, s.h);
-  // El borde chorreado debajo del alero no es borde: ahí no se descansa (resbala).
-  const rest = ld >= 0 && ld !== E.tier - 1;
-  const lr = clamp(inp.lr, -1, 1);
-  let ud = clamp(inp.ud, -1, 1);
-  const crackD = Math.abs(wrap(s.a - E.crack));
-  const inCrack = crackD < E.gap / 2;
-  // El alero no se pasa salvo por la grieta.
-  const eaveBlock = eaveTop - C.eaveHead;
-  if (ud > 0 && s.h >= eaveBlock - 1e-6 && s.h < eaveTop + 0.01 && !inCrack) {
-    ud = 0;
-    s.h = Math.min(s.h, eaveBlock);
-    if (!s.doubted) {
-      s.doubted = true;
-      s.phase = 'doubt';
+  if (s.phase === 'fall') {
+    const F = C.fall;
+    s.vy = Math.min(F.max, s.vy + F.g * dt);
+    s.h -= s.vy * dt;
+    if (s.grabLock > 0) s.grabLock--;
+    // Un borde al alcance: Q o W justo ahí lo ataja.
+    let near = -1;
+    for (let i = 0; i <= last; i++) if (Math.abs(s.h - w.tiers[i].top) < F.win) near = i;
+    if (near >= 0 && near !== s.grabAt) s.events.push({ type: 'grabNow' });
+    s.grabAt = near;
+    if (hand) {
+      if (near >= 0 && s.grabLock <= 0) {
+        s.h = w.tiers[near].top;
+        s.phase = 'climb';
+        s.t = 0;
+        s.vy = 0;
+        s.ledge = true;
+        s.grip = Math.max(s.grip, F.caughtGrip);
+        s.next = 0;
+        s.gap = 999;
+        s.grabAt = -1;
+        s.events.push({ type: 'catch' });
+        return;
+      }
+      if (s.grabLock <= 0) {
+        s.grabLock = F.lock;
+        s.events.push({ type: 'miss' });
+      }
+    }
+    if (s.h <= 0) {
+      s.h = 0;
+      s.phase = 'broken';
       s.t = 0;
-      s.events.push({ type: 'eave' }, { type: 'doubt' });
+      s.events.push({ type: 'smash' });
+    }
+    return;
+  }
+  // ── Trepar ──
+  const lr = clamp(inp.lr, -1, 1);
+  const T = w.tiers[tierAt(w, s.h)];
+  const drip = onDrip(s, w);
+  const gusting = s.gust.t > 0;
+  const startPull = (hd: number): void => {
+    if (s.next !== 0 && hd !== s.next) {
+      // La misma mano dos veces: manotazo (patina un poco).
+      s.grip = Math.max(0, s.grip - C.fumbleCost);
+      if (!s.ledge) s.h = Math.max(0, s.h - C.fumbleSlide);
+      s.streak = 0;
+      s.events.push({ type: 'fumble' });
       return;
     }
+    if (s.lastHand !== 0 && s.gap <= C.rhythmWin) {
+      s.streak = Math.min(4, s.streak + 1);
+      if (s.streak >= 2) s.events.push({ type: 'rhythm' });
+    } else s.streak = 0;
+    const frames = Math.round(C.reach - s.streak * 1.5);
+    s.reach = frames;
+    s.reachV = C.pull / frames;
+    s.grip -= C.pullCost * (1 - C.rhythmSave * s.streak) * (drip ? C.dripMul : 1);
+    s.next = -hd;
+    s.lastHand = hd;
+    s.events.push({ type: 'pull' });
+  };
+  if (hand) {
+    if (s.reach > 0) s.buf = hand;
+    else startPull(hand);
   }
-  const sideV = (rest ? C.ledgeSide : C.side) / Math.max(0.05, T.r);
-  s.a = wrap(s.a + lr * sideV * dt);
   const h0 = s.h;
-  if (ud > 0) s.h += C.up * ud * dt;
-  // No pasarse del alero en el mismo paso en que se llega.
-  if (ud > 0 && !inCrack && h0 < eaveBlock && s.h > eaveBlock) s.h = eaveBlock;
-  if (ud < 0) s.h = Math.max(0, s.h + C.down * ud * dt);
-  if (s.h >= w.tiers[last].top) {
-    s.h = w.tiers[last].top;
+  if (s.reach > 0) {
+    if (gusting && !s.gust.blew) {
+      // La ráfaga lo agarra con un brazo estirado: lo sopla.
+      s.gust.blew = true;
+      s.reach = 0;
+      s.buf = 0;
+      s.grip = Math.max(0, s.grip - C.wind.cost);
+      s.h = Math.max(0, s.h - C.wind.slide);
+      s.streak = 0;
+      s.events.push({ type: 'blown' });
+    } else {
+      s.h += s.reachV;
+      if (--s.reach === 0) {
+        s.gap = 0;
+        if (s.buf) {
+          const b = s.buf;
+          s.buf = 0;
+          startPull(b);
+        }
+      }
+    }
+  } else s.gap++;
+  if (inp.down) {
+    s.h = Math.max(0, s.h - C.down * dt);
+    s.reach = 0;
+    s.next = 0;
+  }
+  // Al pasar una tapa subiendo, se para en el borde (el tirón termina ahí).
+  for (let i = 0; i <= last; i++) {
+    const top = w.tiers[i].top;
+    if (h0 < top - 1e-6 && s.h >= top - 1e-6) {
+      s.h = top;
+      s.reach = 0;
+      s.gap = 0;
+      s.events.push({ type: 'ledge' });
+    }
+  }
+  if (s.h >= topY - 1e-6) {
+    s.h = topY;
     s.phase = 'summit';
     s.t = 0;
     s.events.push({ type: 'summit' });
     return;
   }
-  // Al pasar una tapa subiendo, se para en el borde (frena ahí; hay que volver a apretar para seguir: no se pasa de largo).
-  for (let i = 0; i <= last; i++) {
-    const top = w.tiers[i].top;
-    if (h0 < top - 1e-6 && s.h >= top - 1e-6 && i !== E.tier - 1) {
-      s.h = top;
-      s.events.push({ type: 'ledge' });
-      if (i === E.tier && inCrack) s.events.push({ type: 'crack' });
-    }
+  const sideV = (s.ledge ? C.ledgeSide : C.side) / Math.max(0.05, T.r);
+  s.a = wrap(s.a + lr * sideV * dt + (gusting ? (s.gust.dir * C.wind.push * dt) / T.r : 0));
+  s.moving = Math.abs(lr) > 0.01 || s.reach > 0;
+  s.stride += s.reach > 0 ? 0.12 : Math.abs(lr) * 0.08;
+  // LA DUDA: por dentro (no hay obstáculo).
+  if (!s.doubted && s.h >= C.doubtAt * topY) {
+    s.doubted = true;
+    s.phase = 'doubt';
+    s.t = 0;
+    s.reach = 0;
+    s.events.push({ type: 'doubt' });
+    return;
   }
-  s.moving = Math.abs(lr) > 0.01 || Math.abs(ud) > 0.01;
-  s.stride += (Math.abs(ud) * C.up + Math.abs(lr) * C.side) * dt * 40;
   // ── Agarre ──
-  const nowLedge = ledgeAt(w, s.h);
-  s.ledge = nowLedge >= 0 && nowLedge !== E.tier - 1 || s.h <= 0;
+  s.ledge = ledgeAt(w, s.h) >= 0 || s.h <= 0;
   if (s.ledge) s.grip = Math.min(1, s.grip + C.regen * dt);
   else {
-    let d = s.moving ? C.drainMove : C.drainStill;
-    const tt = w.tiers[tierAt(w, s.h)];
-    const upperHalf = s.h > (tt.y0 + tt.top) / 2;
-    if (upperHalf && w.drips.some((p) => p.tier === tierAt(w, s.h) && Math.abs(wrap(p.a - s.a)) < C.dripW)) d *= C.dripMul;
-    if (s.h > eaveTop - C.eaveHead - 0.03 && s.h < eaveTop + 0.005) d *= C.eaveMul;
+    let d = C.drainHang + (Math.abs(lr) > 0.01 ? C.drainSide : 0) + (gusting ? C.wind.hangCost : 0);
+    if (drip) d *= C.dripMul;
     s.grip -= d * dt;
-    if (s.moving && s.frame % 24 === 0) s.events.push({ type: 'grip' });
-    if (s.grip <= 0) {
-      s.grip = 0;
-      s.phase = 'slip';
-      s.t = 0;
-      // Hasta el borde de abajo donde se puede descansar (o la mesa).
-      let to = 0;
-      for (let i = 0; i <= last; i++) if (w.tiers[i].top < s.h - 0.002 && i !== E.tier - 1) to = w.tiers[i].top;
-      s.slipTo = to;
-      s.events.push({ type: 'slip' });
-      return;
-    }
   }
-  stepBerries(s, w);
+  if (s.grip <= 0) {
+    s.grip = 0;
+    s.phase = 'hang';
+    s.t = 0;
+    s.mash = 0;
+    s.reach = 0;
+    s.buf = 0;
+    s.events.push({ type: 'hang' });
+    return;
+  }
+  stepGust(s, w);
+  stepDrops(s, w);
 }
 
-/** Arándanos que se sueltan de un borde de más arriba, cerca de donde está (avisan antes). */
-function stepBerries(s: ClimbState, w: ClimbWorld): void {
-  const B = CLIMB.berry;
+/** Ráfagas de viento pasada la mitad: avisan, soplan de costado y se van. */
+function stepGust(s: ClimbState, w: ClimbWorld): void {
+  const W = CLIMB.wind;
+  const g = s.gust;
+  if (g.t > 0) {
+    if (--g.t === 0) g.blew = false;
+    return;
+  }
+  if (g.warn > 0) {
+    if (--g.warn === 0) {
+      g.t = W.dur;
+      g.blew = false;
+      s.events.push({ type: 'gust' });
+    }
+    return;
+  }
+  if (s.h < W.from * w.tiers[w.tiers.length - 1].top) return;
+  if (--s.nextGust <= 0) {
+    const [lo, hi] = W.every;
+    s.nextGust = Math.round(lo + rand(s) * (hi - lo));
+    g.warn = W.warn;
+    g.dir = rand(s) < 0.5 ? -1 : 1;
+    s.events.push({ type: 'gustWarn' });
+  }
+}
+
+/** Lo que cae de un borde de más arriba, cerca de donde está (avisa antes): arándanos, almendras, copos de avena. */
+function stepDrops(s: ClimbState, w: ClimbWorld): void {
+  const B = CLIMB.drop;
   const dt = CLIMB.dt;
   const last = w.tiers.length - 1;
-  if (--s.nextBerry <= 0 && s.h > 0.05) {
+  const k = s.h / w.tiers[last].top;
+  if (--s.nextDrop <= 0 && s.h > 0.05) {
     const [lo, hi] = B.every;
     // Más seguido cuanto más alto.
-    s.nextBerry = Math.round((lo + rand(s) * (hi - lo)) * (1 - 0.4 * (s.h / w.tiers[last].top)));
+    s.nextDrop = Math.round((lo + rand(s) * (hi - lo)) * (1 - 0.4 * k));
     // Desde dos pisos más arriba (si hay), casi encima suyo: a veces justo, a veces al lado.
     const from = Math.min(last, tierAt(w, s.h) + 2);
     const off = rand(s) < 0.5 ? 0 : (rand(s) - 0.5) * 0.5;
-    s.berries.push({ a: wrap(s.a + off), h: w.tiers[from].top, warn: B.warn, vy: 0, done: false });
-    s.events.push({ type: 'berryWarn', i: s.berries.length - 1 });
+    const r = rand(s);
+    const kind: DropKind = k > 0.35 && r < 0.3 ? 'almond' : r < 0.55 ? 'flake' : 'berry';
+    s.drops.push({ kind, a: wrap(s.a + off), h: w.tiers[from].top, warn: B.warn, vy: 0, done: false });
+    s.events.push({ type: 'dropWarn', i: s.drops.length - 1 });
   }
-  s.berries.forEach((b, i) => {
+  s.drops.forEach((b, i) => {
     if (b.done) return;
     if (b.warn > 0) return void b.warn--;
+    const K = CLIMB.kinds[b.kind];
     const h0 = b.h;
-    b.vy -= B.g * dt;
+    if (K.v) b.vy = -K.v;
+    else b.vy -= K.g * dt;
     b.h += b.vy * dt;
+    // El copo se mece al caer.
+    if (b.kind === 'flake') b.a = wrap(b.a + Math.sin(b.h * 90) * 0.004);
     const r = w.tiers[tierAt(w, Math.max(0, s.h))].r;
-    const near = Math.abs(wrap(b.a - s.a)) * r < B.hit;
+    const near = Math.abs(wrap(b.a - s.a)) * r < K.r;
     // Pasa por la altura del chizito (entre sus pies y su cabeza) en este paso.
-    if (s.phase === 'climb' && near && h0 >= s.h && b.h <= s.h + 0.05) {
+    if ((s.phase === 'climb' || s.phase === 'hang') && near && h0 >= s.h && b.h <= s.h + 0.05) {
       b.done = true;
-      s.grip = Math.max(0, s.grip - B.cost);
-      if (!s.ledge) s.h = Math.max(0, s.h - B.knock);
-      s.events.push({ type: 'berryHit', i });
+      s.grip = Math.max(0, s.grip - K.cost);
+      if (!s.ledge) s.h = Math.max(0, s.h - K.knock);
+      s.events.push({ type: 'dropHit', i });
       return;
     }
     if (b.h < -0.02) {
       b.done = true;
-      s.events.push({ type: 'berryMiss', i });
+      s.events.push({ type: 'dropMiss', i });
     }
   });
-  if (s.berries.length > 30) s.berries = s.berries.filter((b) => !b.done);
+  if (s.drops.length > 30) s.drops = s.drops.filter((b) => !b.done);
 }
 
 // ═══════════════════════════════ ESQUÍ ═══════════════════════════════

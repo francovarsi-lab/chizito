@@ -149,7 +149,7 @@ export function buildBackdrop(assets: AssetRegistry): Backdrop {
 
   // Pocos objetos y lejos: el centro de la mesa queda despejado para el juego.
   farProps.add(makeCup('#b9d8f2', -0.5, -0.95));
-  farProps.add(makeBottle(0.22, -1.05));
+  farProps.add(makeBottle(-0.74, -1.08)); // fuera de la línea torta → bowl de chizitos (tapaba el contraplano de la escalada)
   farProps.add(makePartyHat(-0.16, -0.9));
   const party = buildParty();
   farProps.add(party.group);

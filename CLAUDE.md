@@ -747,7 +747,10 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   en vivo; se recuenta sólo cuando cambia la construcción). El botón rojo ¡A CORRER! late cuando está listo. PELEAR sigue directo.
   Lógica "armar y rearmar": misión 1 (piernas) = ir a la torta y VOLVER A LA ZONA DE ARMADO (el centro de la mesa, donde se
   arranca); al llegar, al constructor con la misión 2 "¡A TREPAR!" (brazos; el botón dice ¡A LA TORTA!); con brazos en la torta:
-  LA ESCALADA (ver abajo). Llegar a la torta NO reinicia.
+  LA ESCALADA (ver abajo). Llegar a la torta NO reinicia. En la misión 1 NO se puede salir con brazos (si no, no hace falta volver a
+  armar): el cartel muestra "Todavía SIN BRAZOS" y `adventureNeeds(…, level1)` lo frena. Al llegar a la torta: "con SHIFT corrés;
+  apurate, que no falta mucho para que vengan a soplar la vela". `?mision2` arranca en la misión 2 (para capturas).
+  La botella de gaseosa se corrió a la izquierda (x −0,74): tapaba la vista de la torta al bowl.
 - CUERPO DEL NENE (2026-12-07, "el brazo no es una conjunción de píldoras, es un brazo"): BRAZOS DE PIEL CONTINUA = `SkinnedMesh` de
   dos huesos (brazo y antebrazo, pose de atadura hacia arriba, huesos hermanos en el espacio de la raíz) con radio que varía
   (hombro, bíceps, codo, muñeca) y peso suave en el codo; manga de la remera aparte (otra malla con piel, DoubleSide). MANO con
@@ -786,7 +789,9 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   METERTE ABAJO DEL VASO, SALIR). DEBAJO DE UN VASO DADO VUELTA (shelter) no lo ve nadie, pero SÓLO CON BRAZOS (`AdvState.arms`; sin
   brazos el vaso sirve para cubrirse detrás): el vaso se LEVANTA pivotando en el borde de atrás (`cupAnim`, 0,75 s), el chizito
   levanta los brazos y entra deslizándose (el motor lo teletransporta; el dibujo llega con `off`), y al salir igual (E o caminar;
-  con E el paso termina ahí: si no, el mismo E lo volvía a meter). SHIFT corre
+  con E el paso termina ahí: si no, el mismo E lo volvía a meter). DEBAJO DEL VASO CAMINA (`ADV.cupSpeed` 5 cm/s) y el vaso va con
+  él; la cámara pasa ADENTRO del vaso (interior de dos caras) y pies y brazos se acomodan dentro del radio (`insideCup`: no asoman).
+  Cubierto ya no se hunde en la mesa: el cuerpo nunca baja de la mesa según las esquinas reales de su malla (`bodyCorners`). SHIFT corre
   (×1,9; se ve el doble). DISTRAER: empujar algo fuera de la mesa → el nene mira el ruido.
 - CONTROLES (2026-12-06, "la movilidad es mala al girar con las flechas"): las flechas apuntan SEGÚN LA CÁMARA (`AdvInput.aim`: se da
   vuelta a 11 rad/s y camina, más lento mientras gira); sin `aim` el motor sigue con tanque (las pruebas). CÁMARA PEREZOSA: no gira
@@ -810,20 +815,24 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   bizcochuelo de avena con copos y semillas y capas de YOGUR griego, ≈ 1,42 m + la vela, apenas torcida; frutillas, arándanos con
   menta y rodajas de banana; vela de cera de abejas. Frutas y gotas = `InstancedMesh`. SÓLIDA: cada piso choca entero en la
   aventura (`cake.userData.tiers`; antes la caja girada de cada piso pasaba 0,25 y `scenePlats` lo salteaba: se atravesaba).
-  Exporta también `userData.drips` (dos chorreadas largas y brillantes por piso desde el 2) y `userData.eave` (EL ALERO: piso 10,
-  la tapa derretida sobresale 3 cm con cortina de gotas, abierta sólo en la GRIETA, `crack` 2,4 rad, con una frutilla colgando).
-- LA ESCALADA, LA CIMA Y EL ESQUÍ (2026-12-07): motor puro `adventure/climb.ts` (prueba `node scripts/climb-test.mjs`, 19 OK),
+  Exporta también `userData.drips` (dos chorreadas largas y brillantes por piso desde el 2). (El alero se sacó.)
+- LA ESCALADA, LA CIMA Y EL ESQUÍ (2026-12-07): motor puro `adventure/climb.ts` (prueba `node scripts/climb-test.mjs`, 27 OK),
   dibujo y secuencia `adventure/climbMode.ts` (lo abre `mount.ts` al llegar a la torta con brazos; mientras dura la aventura no
   avanza y el nene come). Capturas: `node scripts/climb-shots.mjs [dir]`.
-  - ESCALADA: pegado a la pared mirándola; ↑ ↓ trepa, ← → alrededor (según la pantalla). AGARRE (barra a la izquierda): colgado
-    se gasta (más moviéndose, ×3 en la mitad de arriba de una chorreada, ×2,2 debajo del alero); parado en un BORDE (cada tapa)
-    se recupera; sin agarre RESBALA hasta el borde de abajo. Al pasar una tapa se para en el borde. ARÁNDANOS: se sueltan de dos
-    pisos más arriba, cerca suyo, con un "!" de aviso (55 cuadros); pegan agarre y lo bajan. C = mirar para abajo (el recorrido).
-    Barra de altura con marcas de pisos (el alero en rojo).
-  - EL ALERO al 75 %: los pies frenan a `eaveHead` (6,2 cm) de la tapa (la cabeza toca el yogur) salvo en la grieta; el borde de
-    abajo está chorreado (no se descansa). La primera vez: LA DUDA (8 s): se da vuelta contra la pared ("¿y si me suelto?"), la
-    cámara muestra el RECORRIDO hacia abajo hasta el BOWL DE CHIZITOS (la hinchada se mece mirándolo), "¡Por ellos!", vuelve a la
-    pared con el agarre lleno y el cartel de la frutilla.
+  - ESCALADA v2 (2026-12-08, "con un solo botón el tipo sube, tiene que mejorar muchísimo"): se trepa ALTERNANDO Q (mano izq.) y
+    W (mano der.): cada toque es un tirón (`CLIMB.pull`); con RITMO (el toque llega dentro de `rhythmWin`) sube más y gasta menos
+    ("RITMO ×N"); la MISMA mano dos veces = se resbala (`fumble`). ← → de costado, ↓ baja. AGARRE: colgado se gasta, cada tirón
+    cuesta, en los BORDES (cada tapa) se recupera; en las chorreadas ×2. Sin agarre CUELGA de una mano (`hang`, 1,5 s): Q W Q W
+    rápido lo salva; si no, SE CAE (en cámara lenta ×0,4, mirando abajo, migas que caen, cara de miedo) y puede ATAJARSE apretando
+    Q/W al pasar un borde ("¡AGARRATE!"; apretar fuera de tiempo traba 14 cuadros); si llega a la mesa SE PARTE (las piezas en
+    pedazos, como al caerse de la mesa) y empieza DE NUEVO desde abajo. OJO: mientras está partido no se avanza el motor NI se leen
+    sus eventos (si no, el "smash" viejo lo volvía a partir cada cuadro y nunca reaparecía). Del cielo caen ARÁNDANOS, ALMENDRAS y
+    COPOS DE AVENA (todo sano), con "!" de aviso; desde el 55 % hay VIENTO: nubes que pasan y ráfagas con aviso (si pega mientras
+    estira la mano, lo vuela de costado). CÁMARA CONTRAPICADA (abajo y afuera, mirando para arriba: se ve lo que cae); C mira abajo.
+    Teclas Q/W en pantalla abajo a la DERECHA (al centro tapaban al chizito).
+  - LA DUDA al 75 % (SIN ALERO: "era simbólico, interno, no visible"; se sacó el alero de la torta): la primera vez que pasa el
+    75 % se da vuelta contra la pared ("¿y si me suelto?"), CONTRAPLANO desde su cabeza (26 mm) al BOWL DE CHIZITOS chiquito y
+    lejísimo (apenas se mueven), "¡Por ellos!", y sigue. Nada lo frena físicamente.
   - LA CIMA (~13 s): camina hasta la vela, la LEVANTA sobre la cabeza y la mece (brillo aditivo = la señal); corte al bowl (saltan:
     "¡LA SEÑAL!"); un GLOBO rojo pasa cerca de la llama y se prende fuego (bola de fuego, chispas, aberración); la bola baja sobre
     él y lo TUESTA (los materiales del chizito van a marrón tostado; se devuelven al salir); la torta SE DERRITE: el río se revela
@@ -833,7 +842,12 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
     frena; tres seguidos sin recuperarse = se cae del río y vuelve 25 cm. En cada borde de piso, un saltito. Cámara que lo
     persigue desde atrás y afuera. Al llegar abajo: cartel "¡BAJASTE ESQUIANDO!".
   - Sonidos nuevos (ids para grabar; sin archivo suenan con un alias): `escalada-agarre`, `escalada-resbala`, `arandano`, `duda`,
-    `vela-levanta`, `globo-fuego`, `derrite`, `esqui`.
+    `vela-levanta`, `globo-fuego`, `derrite`, `esqui`, `viento`, `mano`, `agarrate`, `rompe`, `miedo`.
+- SONIDOS DE ELEVENLABS (2026-12-08, plan gratis: 10 000 créditos/mes, 50 por efecto; ojo, el plan gratis pide atribución y no
+  permite uso comercial): `public/assets/sounds/` tiene `golpe`, `golpe-pesado`, `bloqueo`, `pifio`, `escudo`, `ko`, `round`,
+  `pick`, `crack` (recortado a 0,9 s), `viento`, `mano`, `agarrate`, `escalada-resbala`, `arandano`, `rompe`, `globo-fuego`,
+  `vela-levanta`, `derrite`, `esqui` (silencio inicial recortado con ffmpeg). NO se puso el de `caida` (3 s: la caída dura lo que
+  el audio y quedaba más corta). Faltan: combo, apagon, drop, miedo y las voces.
 - CAÍDA DE LA MESA (cuenta apenas pasa el borde, `ADV.fallY` −2 cm, o cuando el nene lo tira): PLANO CENITAL que cae CON el chizito,
   en cámara SÚPER LENTA (~6,5 s hasta el piso; si existe `public/assets/sounds/caida.(mp3|ogg|wav)`, suena al empezar y la caída dura
   lo que el audio, entre 3 y 14 s). Se da vuelta BOCA ARRIBA con la cara (la que dibujó) mirando a la cámara, la cabeza hacia atrás de

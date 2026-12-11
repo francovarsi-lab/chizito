@@ -164,8 +164,7 @@ export function buildParty(): Party {
   let oz = 0;
   const bodyGeo = new THREE.CylinderGeometry(1, 1, 1, 48);
   const tiers: { x: number; z: number; r: number; y0: number; top: number }[] = [];
-  // ESCALADA: gotas grandes (resbalan) y EL ALERO (piso 10, ~75 % del recorrido) con su grieta. Ángulo a: dirección (cos a, sin a).
-  const EAVE = { tier: 10, crack: 2.4, gap: 0.22 };
+  // ESCALADA: gotas grandes (resbalan). Ángulo a: dirección (cos a, sin a). (El alero del 75 % se sacó: la duda es por dentro.)
   const climbDrips: { tier: number; a: number }[] = [];
   const bigDrips: THREE.Matrix4[] = [];
   for (let k = 0; k < TIERS; k++) {
@@ -211,32 +210,10 @@ export function buildParty(): Party {
         const len = tierH * 0.55;
         bigDrips.push(new THREE.Matrix4().compose(new THREE.Vector3(ox + Math.cos(a) * (r + 0.003), top - layerH - len / 2 + 0.006, oz + Math.sin(a) * (r + 0.003)), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a), new THREE.Vector3(1.9, len / 0.02, 0.8)));
       }
-    if (k === EAVE.tier) {
-      // EL ALERO: la tapa se derritió y sobresale 3 cm, con cortina de gotas; abierto sólo en la grieta (frutilla colgando).
-      const prof = [[r - 0.01, 0.006], [r + 0.022, 0.004], [r + 0.032, -0.004], [r + 0.03, -0.012], [r + 0.018, -0.01], [r - 0.01, -0.006]].map(([x, y]) => new THREE.Vector2(x, y));
-      prof.push(prof[0].clone());
-      const eave = new THREE.Mesh(new THREE.LatheGeometry(prof, 72, Math.PI / 2 - EAVE.crack + EAVE.gap / 2, Math.PI * 2 - EAVE.gap), yogurt);
-      eave.position.set(ox, top, oz);
-      eave.userData.adv = 'skip';
-      cake.add(eave);
-      const nE = 46;
-      for (let i = 0; i < nE; i++) {
-        const a = EAVE.crack + EAVE.gap / 2 + 0.03 + (i / (nE - 1)) * (Math.PI * 2 - EAVE.gap - 0.06);
-        const len = 0.01 + rnd() * 0.035;
-        drips.push(new THREE.Matrix4().compose(new THREE.Vector3(ox + Math.cos(a) * (r + 0.028), top - 0.012 - len / 2 + 0.004, oz + Math.sin(a) * (r + 0.028)), new THREE.Quaternion(), new THREE.Vector3(1, len / 0.02, 1)));
-      }
-      fruitAt.push({ p: new THREE.Vector3(ox + Math.cos(EAVE.crack) * (r + 0.012), top + 0.004, oz + Math.sin(EAVE.crack) * (r + 0.012)), kind: 0, yaw: -EAVE.crack });
-      const hang = new THREE.Mesh(new THREE.SphereGeometry(0.008, 14, 10), new THREE.MeshPhysicalMaterial({ color: '#d81e2c', roughness: 0.3, clearcoat: 0.6 }));
-      hang.scale.set(1, 1.35, 1);
-      hang.position.set(ox + Math.cos(EAVE.crack + EAVE.gap / 2 + 0.05) * (r + 0.03), top - 0.03, oz + Math.sin(EAVE.crack + EAVE.gap / 2 + 0.05) * (r + 0.03));
-      hang.userData.adv = 'skip';
-      cake.add(hang);
-    }
     y0 = top;
   }
   cake.userData.tiers = tiers;
   cake.userData.drips = climbDrips;
-  cake.userData.eave = EAVE;
   // Frutas: 0 frutilla (con su coronita), 1 arándano, 2 rodaja de banana parada, 3 hojita de menta.
   const strawGeo = new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => {
     const t = i / 8;

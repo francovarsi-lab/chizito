@@ -166,6 +166,8 @@ export const ADV = {
   turnSpeed: 2.8,
   /** Con `aim`: qué tan rápido se da vuelta hacia donde apuntan las flechas (rad/s). */
   aimTurn: 11,
+  /** Caminando debajo de un vaso dado vuelta (lo lleva puesto). */
+  cupSpeed: 0.05,
   /** Según las piernas: caminar, correr (Shift), salto (m/s) y saltito automático al andar (sólo con una pierna). */
   gait: [
     { speed: 0.09, run: 0.13, jump: 0.6, hop: 0 },
@@ -383,22 +385,39 @@ function move(s: AdvState, mi: Mission, inp: AdvInput): void {
       return;
     }
   }
-  // ── Escondido debajo de un vaso: no se ve. E o moverse = sale (hacia donde apuntan las flechas, si no por donde mira). ──
+  // ── Escondido debajo de un vaso: no se ve. Caminando, el vaso va con él (despacio, sin ver nada); E = sale por donde mira. ──
   if (s.hidden >= 0) {
     const p = mi.plats[s.hidden];
-    if (inp.act || inp.move || inp.aim !== undefined) {
+    if (inp.act) {
       s.hidden = -1;
-      if (inp.aim !== undefined) s.heading = inp.aim;
       const d = p.r + ADV.radius + 0.004;
       s.x = p.x + Math.sin(s.heading) * d;
       s.z = p.z - Math.cos(s.heading) * d;
+      s.vx = s.vz = 0;
       s.events.push({ type: 'unhide' });
-      // Con E sale y nada más (si no, el mismo E lo volvía a meter debajo del vaso en este paso).
-      if (inp.act) return;
-    } else {
-      s.heading += inp.turn * ADV.turnSpeed * dt;
       return;
     }
+    let mv = inp.move;
+    if (inp.aim !== undefined) {
+      mv = 1;
+      s.heading += clamp(wrap(inp.aim - s.heading), -ADV.turnSpeed * dt, ADV.turnSpeed * dt);
+    } else s.heading += inp.turn * ADV.turnSpeed * dt;
+    s.vx = s.vz = 0;
+    if (mv) {
+      const v = ADV.cupSpeed * mv;
+      const nx = s.x + Math.sin(s.heading) * v * dt;
+      const nz = s.z - Math.cos(s.heading) * v * dt;
+      const b = mi.bounds;
+      const free = nx - p.r > b.x0 && nx + p.r < b.x1 && nz - p.r > b.z0 && nz + p.r < b.z1 && !mi.plats.some((o, i) => i !== s.hidden && !o.gone && Math.hypot(o.x - nx, o.z - nz) < o.r + p.r);
+      if (free) {
+        s.vx = (nx - s.x) / dt;
+        s.vz = (nz - s.z) / dt;
+        s.x = p.x = nx;
+        s.z = p.z = nz;
+        s.stride += v * dt;
+      }
+    }
+    return;
   }
   // ── Yendo a cubrirse: rodea la cosa (pegado a ella) hasta el lado contrario al nene. E otra vez = cancela. ──
   if (s.goCover) {
