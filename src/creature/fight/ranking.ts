@@ -7,18 +7,18 @@ import type { DuelReplay, RunReplay } from './run';
 import { msToWeekEnd } from './run';
 
 const css = `
-#rk-btn{position:fixed;right:212px;bottom:78px;z-index:41;border:0;border-radius:14px;padding:11px 16px 10px;cursor:pointer;font:400 13px/1 "Bungee",Impact,sans-serif;letter-spacing:.04em;color:#0d1024;background:#ffd23f;box-shadow:0 0 0 3px #0d1024,0 5px 0 3px #0d1024;transition:transform .12s}
+#rk-btn{position:fixed;right:214px;top:24px;z-index:41;border:0;border-radius:14px;padding:11px 16px 10px;cursor:pointer;font:800 14px/1 var(--text);letter-spacing:.04em;color:#0d1024;background:#ffd23f;box-shadow:0 0 0 3px #0d1024,0 5px 0 3px #0d1024;transition:transform .12s}
 #rk-btn:hover{transform:translateY(-2px)}#rk-btn[hidden]{display:none}
 #rk{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,10,28,.62);backdrop-filter:blur(3px)}
 #rk.on{display:flex}
-#rk .card{width:min(440px,92vw);max-height:86vh;overflow:auto;padding:22px 24px;border-radius:22px;background:#13163a;color:#fff;box-shadow:0 0 0 3px #ffd23f,0 20px 60px rgba(0,0,0,.5);font:700 15px/1.35 "Baloo 2",Nunito,sans-serif}
-#rk h2{margin:0 0 2px;font:400 32px/1 "Bungee",sans-serif;color:#ffd23f;text-shadow:0 3px 0 #000}
+#rk .card{width:min(440px,92vw);max-height:86vh;overflow:auto;padding:22px 24px;border-radius:22px;background:#13163a;color:#fff;box-shadow:0 0 0 3px #ffd23f,0 20px 60px rgba(0,0,0,.5);font:700 15px/1.35 var(--text)}
+#rk h2{margin:0 0 8px;font:400 36px/1 var(--display);color:#ffd23f;text-shadow:0 3px 0 #000}
 #rk .sub{margin:0 0 12px;color:#cfd3f5}
-#rk table{width:100%;border-collapse:collapse}#rk td{padding:3px 6px}#rk td:last-child{text-align:right;font:400 15px/1 "Bungee",sans-serif;color:#ffd23f}
+#rk table{width:100%;border-collapse:collapse}#rk td{padding:3px 6px}#rk td:last-child{text-align:right;font:400 17px/1 var(--display);color:#ffd23f}
 #rk tr.me td{background:#ffd23f22}#rk tr:nth-child(-n+3) td:first-child{color:#ffd23f}
-#rk h3{margin:16px 0 4px;font:400 15px/1 "Bungee",sans-serif;color:#7ee0ff}
-#rk input{width:100%;box-sizing:border-box;margin:6px 0;padding:8px 10px;border:2px solid #ffd23f;border-radius:10px;background:#0d1024;color:#fff;font:700 15px/1 "Baloo 2",sans-serif}
-#rk button{margin:12px 8px 0 0;border:0;border-radius:12px;padding:10px 16px 9px;cursor:pointer;font:400 13px/1 "Bungee",sans-serif;background:#ffd23f;color:#0d1024}
+#rk h3{margin:16px 0 4px;font:400 17px/1 var(--display);color:#7ee0ff}
+#rk input{width:100%;box-sizing:border-box;margin:6px 0;padding:8px 10px;border:2px solid #ffd23f;border-radius:10px;background:#0d1024;color:#fff;font:700 15px/1 var(--text)}
+#rk button{margin:12px 8px 0 0;border:0;border-radius:12px;padding:10px 16px 9px;cursor:pointer;font:800 14px/1 var(--text);background:#ffd23f;color:#0d1024}
 #rk button.alt{background:#fff}
 `;
 

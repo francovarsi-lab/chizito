@@ -38,7 +38,7 @@ function label(): THREE.CanvasTexture {
   x.fillRect(0, 150, 512, 10);
   x.fillStyle = '#1f7a45';
   x.textAlign = 'center';
-  x.font = '400 62px Bungee, Impact, sans-serif';
+  x.font = '400 68px "Bagel Fat One", Impact, sans-serif';
   x.fillText('COMIDA SANA', 256, 84);
   x.font = '800 38px "Baloo 2", sans-serif';
   x.fillStyle = '#d8402f';

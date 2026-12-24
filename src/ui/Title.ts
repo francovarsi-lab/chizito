@@ -6,7 +6,7 @@
  */
 export type TitleStyle = 'arcade' | 'globo' | 'neon';
 
-const CANDY = ['#ff6f91', '#ffb547', '#3cc9b4', '#8f6be8', '#4d9cf0', '#ff8fb8'];
+const CANDY = ['#ff3d5a', '#ffb000', '#12b886', '#7b3ff2', '#1d8cf8', '#ff6a2b'];
 
 export class Title {
   private readonly el: HTMLElement;

@@ -43,7 +43,7 @@ function sachetMaterial(): THREE.MeshPhysicalMaterial {
   g.ellipse(110, 104, 12, 7, -0.6, 0, Math.PI * 2);
   g.fill();
   g.fillStyle = '#c62f2a';
-  g.font = 'bold 34px Nunito, sans-serif';
+  g.font = '800 36px "Baloo 2", sans-serif';
   g.textAlign = 'center';
   g.fillText('KETCHUP', 128, 248);
   const tex = new THREE.CanvasTexture(c);

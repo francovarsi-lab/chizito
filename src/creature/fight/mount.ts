@@ -75,19 +75,19 @@ declare global {
 
 const btnCss = `
 #cf-btn{position:fixed;right:22px;bottom:22px;z-index:41;display:flex;align-items:center;gap:10px;border:0;border-radius:18px;padding:13px 24px 12px 18px;cursor:pointer;
-  font:400 19px/1 "Bungee",Impact,sans-serif;letter-spacing:.04em;color:#0d1024;background:linear-gradient(#fff7a8,#ffd23f 50%,#ff9f1c);
+  font:400 21px/1 var(--display);letter-spacing:.04em;color:#0d1024;background:linear-gradient(#fff7a8,#ffd23f 50%,#ff9f1c);
   box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024,0 18px 36px rgba(13,16,36,.35);transition:transform .12s,filter .15s;animation:cfb 2.4s ease-in-out infinite}
 #cf-btn:hover{transform:translateY(-3px) scale(1.03);filter:brightness(1.08)}
 #cf-btn:active{transform:translateY(2px)}
 #cf-btn svg{width:26px;height:26px}
 #cf-btn[hidden]{display:none}
-#cf-vs{position:fixed;right:212px;bottom:26px;z-index:41;border:0;border-radius:14px;padding:11px 16px 10px;cursor:pointer;font:400 13px/1 "Bungee",Impact,sans-serif;letter-spacing:.04em;color:#0d1024;background:#fff;box-shadow:0 0 0 3px #0d1024,0 5px 0 3px #0d1024;transition:transform .12s}
+#cf-vs{position:fixed;right:24px;top:24px;z-index:41;border:0;border-radius:14px;padding:11px 16px 10px;cursor:pointer;font:800 14px/1 var(--text);letter-spacing:.04em;color:#0d1024;background:#fff;box-shadow:0 0 0 3px #0d1024,0 5px 0 3px #0d1024;transition:transform .12s}
 #cf-vs:hover{transform:translateY(-2px)}#cf-vs[hidden]{display:none}
-#cf-room{position:fixed;right:22px;bottom:150px;z-index:41;width:300px;padding:14px 16px;border-radius:16px;background:#fff8ee;color:#0d1024;font:700 14px/1.35 Nunito,system-ui,sans-serif;box-shadow:0 0 0 3px #0d1024,0 10px 30px rgba(13,16,36,.3)}
-#cf-room[hidden]{display:none}#cf-room b{display:block;font:400 15px/1.1 "Bungee",Impact,sans-serif;margin-bottom:6px;color:#e2231a}
+#cf-room{position:fixed;right:22px;top:82px;z-index:41;width:300px;padding:14px 16px;border-radius:16px;background:#fff8ee;color:#0d1024;font:700 14px/1.35 var(--text);box-shadow:0 0 0 3px #0d1024,0 10px 30px rgba(13,16,36,.3)}
+#cf-room[hidden]{display:none}#cf-room b{display:block;font:400 17px/1.1 var(--display);margin-bottom:6px;color:#e2231a}
 #cf-room input{width:100%;box-sizing:border-box;margin:8px 0 6px;padding:7px 8px;border:2px solid #0d1024;border-radius:8px;font:600 12px/1 ui-monospace,monospace;background:#fff}
-#cf-room button{border:0;border-radius:9px;padding:7px 12px;margin-right:6px;cursor:pointer;font:800 13px/1 Nunito,system-ui,sans-serif;background:#ffd23f;color:#0d1024;box-shadow:0 0 0 2px #0d1024}
-#cf-room button.alt{background:#fff}#cf-black{position:fixed;inset:0;z-index:30;background:#000;opacity:0;pointer-events:none}#cf-nag{position:fixed;right:22px;bottom:92px;z-index:41;max-width:300px;padding:12px 16px;border-radius:16px;background:#fff8ee;color:#b3121f;font:800 17px/1.25 "Baloo 2",Nunito,sans-serif;box-shadow:0 10px 28px rgba(120,40,40,.28),inset 0 0 0 2px #e8352b;pointer-events:none;opacity:0;transform:translateY(10px) scale(.9);transform-origin:90% 100%;transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1)}#cf-nag:after{content:'';position:absolute;right:46px;bottom:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fff8ee}#cf-nag.on{opacity:1;transform:none}
+#cf-room button{border:0;border-radius:9px;padding:7px 12px;margin-right:6px;cursor:pointer;font:800 13px/1 var(--text);background:#ffd23f;color:#0d1024;box-shadow:0 0 0 2px #0d1024}
+#cf-room button.alt{background:#fff}#cf-black{position:fixed;inset:0;z-index:30;background:#000;opacity:0;pointer-events:none}#cf-nag{position:fixed;right:22px;bottom:92px;z-index:41;max-width:300px;padding:12px 16px;border-radius:16px;background:#fff8ee;color:#b3121f;font:800 17px/1.25 var(--text);box-shadow:0 10px 28px rgba(120,40,40,.28),inset 0 0 0 2px #e8352b;pointer-events:none;opacity:0;transform:translateY(10px) scale(.9);transform-origin:90% 100%;transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1)}#cf-nag:after{content:'';position:absolute;right:46px;bottom:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fff8ee}#cf-nag.on{opacity:1;transform:none}
 @keyframes cfb{0%,100%{box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024,0 18px 36px rgba(13,16,36,.35)}50%{box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024,0 18px 44px rgba(255,159,28,.6)}}
 `;
 const SWORDS = `<svg viewBox="0 0 24 24" fill="none" stroke="#0d1024" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4M7 17l-3 3M3 19l2 2"/></svg>`;

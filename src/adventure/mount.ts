@@ -28,6 +28,7 @@ import { CONFIG } from '../config';
 import { ADV, coverSpot, createAdventure, gaitOf, groundAt, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
 import { worriedFace, type WorriedFace } from './face';
 import { buildBlob } from './blob';
+import { keyHints } from '../ui/keyHints';
 import { buildKid, loadKid, type KidMood, type KidView } from './kid';
 import { startClimb, type ClimbCtx, type ClimbMode } from './climbMode';
 import type { PaperId } from './fly';
@@ -67,54 +68,55 @@ const KID_PLATE = { x: 2.9, z: -2.68 };
 /** Zoom de la vista global (C o la rueda): entra casi toda la mesa. */
 const FAR = 3.4;
 
+const WALK_KEYS = '← ↑ ↓ → caminar · SHIFT correr (se te ve más) · ESPACIO saltar · E esconderte · C ver toda la mesa · ESC salir';
 const css = `
-#adv-btn{position:fixed;right:22px;bottom:96px;z-index:41;display:flex;align-items:center;gap:8px;border:0;border-radius:18px;padding:12px 22px 11px 18px;cursor:pointer;font:400 20px/1 "Bungee",Impact,sans-serif;letter-spacing:.03em;color:#fff;background:linear-gradient(#ff4d3d,#e2231a);box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024;transition:transform .12s}
+#adv-btn{position:fixed;right:206px;bottom:22px;z-index:41;display:flex;align-items:center;gap:8px;border:0;border-radius:18px;padding:12px 22px 11px 18px;cursor:pointer;font:400 22px/1 var(--display);letter-spacing:.03em;color:#fff;background:linear-gradient(#ff4d3d,#e2231a);box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024;transition:transform .12s}
 #adv-btn:hover{transform:translateY(-3px) scale(1.03)}#adv-btn[hidden]{display:none}
-#cf-nag{bottom:164px!important}
 body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #help,body.adv #cf-nag,body.adv #info{display:none!important}
-#adv{position:fixed;inset:0;z-index:45;pointer-events:none;display:none;font:800 16px/1.2 "Baloo 2",Nunito,sans-serif;color:#fff}
+#adv{position:fixed;inset:0;z-index:45;pointer-events:none;display:none;font:800 16px/1.2 var(--text);color:#fff}
 #adv.on{display:block}
 #adv .top{position:absolute;left:0;right:0;top:16px;display:flex;justify-content:space-between;align-items:flex-start;padding:0 22px}
 #adv .eye{width:150px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 #adv .eye svg{width:54px;height:32px;filter:drop-shadow(0 3px 0 #0d1024)}
-#adv .eye b{font:400 12px/1 "Bungee",sans-serif;letter-spacing:.03em;text-shadow:0 2px 0 #0d1024;opacity:.9}
+#adv .eye b{font:800 13px/1 var(--text);letter-spacing:.03em;-webkit-text-stroke:.3em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024}
 #adv .meter{width:120px;height:9px;border-radius:6px;background:#0d1024aa;box-shadow:0 0 0 2px #fff6}#adv .meter i{display:block;height:100%;border-radius:6px;width:0;background:#ffd23f;transition:background .2s}
-#adv .goal{padding:8px 16px;border-radius:14px;background:#0d1024cc;text-align:center;max-width:46vw}#adv .goal b{display:block;font:400 13px/1 "Bungee",sans-serif;color:#ffd23f;margin-bottom:3px}
-#adv .clock{font:400 22px/1 "Bungee",sans-serif;text-shadow:0 3px 0 #0d1024;text-align:right;width:150px}#adv .clock small{display:block;font:800 13px/1.2 "Baloo 2",sans-serif}
-#adv .big{position:absolute;left:0;right:0;top:17%;text-align:center;font:400 42px/1 "Bungee",sans-serif;color:#ffd23f;text-shadow:0 4px 0 #0d1024,0 0 30px #0008;opacity:0;transition:opacity .2s}
-#adv .big.on{opacity:1}#adv .big small{display:block;margin-top:10px;font:800 20px/1.2 "Baloo 2",sans-serif;color:#fff}
-#adv .bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font:400 46px/1 "Bungee",sans-serif;color:#fff;text-shadow:0 4px 0 #0d1024,0 0 18px #000a;opacity:0;transition:opacity .15s}
+#adv .goal{padding:8px 16px;border-radius:14px;background:#0d1024cc;text-align:center;max-width:46vw}#adv .goal b{display:block;font:800 14px/1 var(--text);color:#ffd23f;margin-bottom:3px}
+#adv .clock{font:400 25px/1 var(--display);-webkit-text-stroke:.2em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;text-align:right;width:150px}#adv .clock small{display:block;font:800 15px/1.4 var(--text);-webkit-text-stroke-width:.3em}
+#adv .big{position:absolute;left:0;right:0;top:17%;text-align:center;font:400 clamp(48px,5.6vw,84px)/1 var(--display);color:#ffd23f;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;opacity:0;transition:opacity .2s}
+#adv .big.on{opacity:1}#adv .big small{word-spacing:.12em;display:block;margin-top:.7em;font:800 clamp(19px,1.9vw,27px)/1.2 var(--text);color:#fff;-webkit-text-stroke-width:.28em}
+#adv .bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font:400 52px/1 var(--display);color:#fff;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;opacity:0;transition:opacity .15s}
 #adv .bubble.on{opacity:1}#adv .bubble.alarm{color:#ff3b30;font-size:64px}
 #adv .bubble.warn{color:#ffd23f;font-size:58px;animation:adv-bob .28s ease-in-out infinite alternate}@keyframes adv-bob{to{transform:translate(-50%,-118%) scale(1.08)}}
 #adv .eye.warn svg{animation:adv-warn .3s ease-in-out infinite alternate}@keyframes adv-warn{to{transform:scale(1.3);filter:drop-shadow(0 0 12px #ffb000) drop-shadow(0 3px 0 #0d1024)}}
 #adv .eye.warn b{color:#ffd23f}
-#adv .act{position:absolute;left:50%;bottom:88px;transform:translateX(-50%) translateY(8px);display:flex;align-items:center;gap:10px;padding:7px 16px 7px 7px;border-radius:16px;background:#0d1024dd;box-shadow:0 0 0 3px #ffd23f;font:400 17px/1 "Bungee",sans-serif;letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .15s,transform .15s}
+#adv .act{position:absolute;left:50%;bottom:88px;transform:translateX(-50%) translateY(8px);display:flex;align-items:center;gap:10px;padding:7px 16px 7px 7px;border-radius:16px;background:#0d1024dd;box-shadow:0 0 0 3px #ffd23f;font:400 19px/1 var(--display);letter-spacing:.02em;white-space:nowrap;opacity:0;transition:opacity .15s,transform .15s}
 #adv .act.on{opacity:1;transform:translateX(-50%)}
-#adv .act kbd{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#ffd23f;color:#0d1024;font:400 22px/1 "Bungee",sans-serif;box-shadow:0 4px 0 #b8901c}
-#adv .act small{font:800 14px/1 "Baloo 2",sans-serif;opacity:.85;margin-left:2px;letter-spacing:0}
-#adv .sub{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;background:#000c;font:800 26px/1.2 "Baloo 2",sans-serif;opacity:0;transition:opacity .2s;white-space:nowrap}#adv .sub.on{opacity:1}
-#adv .story{position:absolute;left:50%;bottom:9%;width:min(720px,88vw);transform:translateX(-50%);padding:18px 24px 14px;border-radius:18px;background:#0d1024e6;box-shadow:0 0 0 3px #ffd23f;font:700 21px/1.35 "Baloo 2",sans-serif;opacity:0;transition:opacity .25s}
-#adv .story.on{opacity:1}#adv .story small{display:block;margin-top:8px;font:400 11px/1 "Bungee",sans-serif;color:#ffd23f;text-align:right}
-#adv .keys{position:absolute;left:22px;bottom:18px;max-width:min(980px,90vw);padding:8px 12px;border-radius:12px;background:#0d1024aa;font-size:13px}
+#adv .act kbd{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#ffd23f;color:#0d1024;font:400 25px/1 var(--display);box-shadow:0 4px 0 #b8901c}
+#adv .act small{font:800 14px/1 var(--text);opacity:.85;margin-left:2px;letter-spacing:0}
+#adv .sub{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;background:#000c;font:800 26px/1.2 var(--text);opacity:0;transition:opacity .2s;white-space:nowrap}#adv .sub.on{opacity:1}
+#adv .story{position:absolute;left:50%;bottom:9%;width:min(720px,88vw);transform:translateX(-50%);padding:18px 24px 14px;border-radius:18px;background:#0d1024e6;box-shadow:0 0 0 3px #ffd23f;font:700 21px/1.35 var(--text);opacity:0;transition:opacity .25s}
+#adv .story.on{opacity:1}#adv .story small{display:block;margin-top:8px;font:800 13px/1 var(--text);color:#ffd23f;text-align:right}
+#adv .keys{position:absolute;left:22px;bottom:16px;display:flex;flex-wrap:wrap;gap:6px 14px;max-width:calc(100vw - 44px);box-sizing:border-box;padding:7px 14px 7px 8px;border-radius:14px;background:#0d1024c4;font:700 14px/1 var(--text)}
+#adv .keys span{display:flex;align-items:center;gap:4px}#adv .keys kbd{display:grid;place-items:center;min-width:14px;height:22px;padding:1px 6px 0;border-radius:7px;background:#fff;color:#0d1024;font:800 12px/1 var(--text);letter-spacing:.02em;box-shadow:0 2px 0 #9aa0c0}#adv .keys kbd:last-of-type{margin-right:3px}
 #adv .end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(8,10,28,.45)}
 #adv .end.on{display:flex}
 #adv .card{max-width:min(560px,90vw);padding:24px 30px;border-radius:22px;background:#13163a;box-shadow:0 0 0 3px #ffd23f;text-align:center}
-#adv .card h2{margin:0 0 6px;font:400 40px/1 "Bungee",sans-serif;color:#ffd23f}#adv .card p{margin:0 0 16px;color:#cfd3f5}
-#adv .card button{margin:0 6px;border:0;border-radius:12px;padding:11px 18px 10px;cursor:pointer;font:400 14px/1 "Bungee",sans-serif;background:#ffd23f;color:#0d1024}#adv .card button.alt{background:#fff}
-#adv .drama{position:absolute;left:0;right:0;bottom:21%;display:flex;justify-content:center;gap:.02em;font:400 clamp(64px,9.5vw,150px)/1 "Bungee",Impact,sans-serif;color:#fff;-webkit-text-stroke:.045em #0d1024;paint-order:stroke fill;text-shadow:0 .07em 0 #e2231a,0 .09em .3em #0009;transform:rotate(-3deg);opacity:0;transition:opacity .18s}
+#adv .card h2{margin:0 0 6px;font:400 45px/1 var(--display);color:#ffd23f}#adv .card p{margin:0 0 16px;color:#cfd3f5}
+#adv .card button{text-transform:uppercase;margin:0 6px;border:0;border-radius:12px;padding:11px 18px 10px;cursor:pointer;font:800 15px/1 var(--text);background:#ffd23f;color:#0d1024}#adv .card button.alt{background:#fff}
+#adv .drama{position:absolute;left:0;right:0;bottom:21%;display:flex;justify-content:center;gap:.02em;font:400 clamp(64px,9.5vw,150px)/1 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #e2231a,0 .09em .3em #0009;transform:rotate(-3deg);opacity:0;transition:opacity .18s}
 #adv .drama.on{opacity:1}#adv .drama i{font-style:normal;display:inline-block;white-space:pre;animation:adv-slam .34s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
-#adv-mission{position:fixed;left:22px;top:22px;z-index:31;width:min(340px,calc(100vw - 44px));padding:14px 18px;border-radius:18px;background:#fff8ee;color:#3a2328;font:700 15px/1.3 "Baloo 2",Nunito,sans-serif;box-shadow:0 10px 28px rgba(120,40,40,.22),inset 0 0 0 2px #e8352b}
+#adv-mission{position:fixed;left:22px;top:22px;z-index:31;width:min(340px,calc(100vw - 44px));padding:14px 18px;border-radius:18px;background:#fff8ee;color:#3a2328;font:700 15px/1.3 var(--text);box-shadow:0 10px 28px rgba(120,40,40,.22),inset 0 0 0 2px #e8352b}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
-#adv-mission b.t{display:block;font:400 12px/1 "Bungee",sans-serif;color:#e8352b;margin-bottom:5px;letter-spacing:.04em}
-#adv-mission h3{margin:0 0 6px;font:400 24px/1 "Bungee",Impact,sans-serif;color:#0d1024}#adv-mission p{margin:0 0 10px}
+#adv-mission b.t{display:block;font:800 13px/1 var(--text);color:#e8352b;margin-bottom:5px;letter-spacing:.04em}
+#adv-mission h3{margin:0 0 6px;font:400 27px/1 var(--display);color:#0d1024}#adv-mission p{margin:0 0 10px}
 #adv-mission .chk{margin-top:6px;display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px #f1d6c8}
 #adv-mission .chk i{flex:none;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px #e8352b;display:grid;place-items:center;font:900 14px/1 sans-serif;color:#fff}
 #adv-mission .chk.ok i{background:#3fb950;box-shadow:none}#adv-mission .chk.ok i::after{content:'✔'}#adv-mission .chk span{flex:1}#adv-mission .chk em{font-style:normal;color:#e8352b}#adv-mission .chk.ok em{color:#3fb950}
 #adv-mission .paper{display:flex;gap:8px;margin-top:8px}#adv-mission .paper button{flex:1;border:0;border-radius:12px;padding:10px 8px;cursor:pointer;background:#fff;color:#3a2328;box-shadow:inset 0 0 0 2px #f1d6c8;text-align:left}
-#adv-mission .paper b{display:block;font:400 13px/1.05 "Bungee",sans-serif}#adv-mission .paper small{font:700 13px/1.2 "Baloo 2",sans-serif}#adv-mission .paper .on{background:#ffd23f;box-shadow:inset 0 0 0 3px #0d1024}#adv-mission .paper button:focus-visible{outline:3px solid #2f9fd4}
+#adv-mission .paper b{display:block;font:800 14px/1.05 var(--text)}#adv-mission .paper small{font:700 13px/1.2 var(--text)}#adv-mission .paper .on{background:#ffd23f;box-shadow:inset 0 0 0 3px #0d1024}#adv-mission .paper button:focus-visible{outline:3px solid #2f9fd4}
 #adv-btn.ready{animation:adv-pulse 1.1s ease-in-out infinite}@keyframes adv-pulse{50%{transform:translateY(-3px) scale(1.07);filter:brightness(1.12)}}
 `;
 
@@ -235,7 +237,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   ui.id = 'adv';
   ui.innerHTML = `<div class="top"><div class="eye"><svg viewBox="0 0 54 32"><path d="M3 16 Q27 -6 51 16 Q27 38 3 16Z" fill="#fff"/><circle class="pup" cx="27" cy="16" r="8" fill="#2b1a10"/><path class="lid" d="M3 16 Q27 -6 51 16 Q27 -6 3 16Z" fill="#f1b995"/></svg><div class="meter"><i></i></div><b></b></div><div class="goal"><b>MISIÓN</b><span></span></div><div class="clock">0:00<small></small></div></div>
 <div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="drama"></div><div class="act"><kbd>E</kbd><span></span></div><div class="story"><span></span><small>ESPACIO PARA SEGUIR</small></div>
-<div class="keys">FLECHAS caminar · SHIFT correr (se te ve más) · ESPACIO saltar · E esconderte · C ver toda la mesa (o la rueda) · Esc salir</div>
+<div class="keys">${keyHints(WALK_KEYS)}</div>
 <div class="end"><div class="card"><h2></h2><p></p><button data-a="again">EMPEZAR DE NUEVO</button><button class="alt" data-a="exit">VOLVER A ARMAR</button></div></div>`;
   document.body.append(btn, card, ui);
   const $ = <T extends HTMLElement>(s: string): T => ui.querySelector(s) as T;
@@ -983,6 +985,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (flight) kid.update(dt, { look: flight.at(), mood: 'sus', reach: null, curl: 0, eat: -1, lean: 0.3, reachRate: 9 });
       else kid.update(dt, { look: new THREE.Vector3(KID_PLATE.x, 0, KID_PLATE.z), mood: 'eat', reach: null, curl: 0, eat: (eatT % 2.6) / 2.6, lean: 0.6, reachRate: 9 });
       climbM.update(dt);
+      if (!open) return; // la emboscada terminó: ya se cerró y está entrando la pelea
       goalRing!.visible = false;
       myBlob!.visible = false;
       actEl.classList.remove('on');

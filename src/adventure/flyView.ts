@@ -206,7 +206,7 @@ export function buildFlyView(scene: THREE.Scene, o: FlyWorld): FlyView {
           x.lineWidth = 12;
           x.strokeRect(10, 10, 108, 108);
           x.fillStyle = x.strokeStyle;
-          x.font = '400 78px Bungee, Impact, sans-serif';
+          x.font = '400 86px "Bagel Fat One", Impact, sans-serif';
           x.textAlign = 'center';
           x.textBaseline = 'middle';
           x.fillText(ch, 64, 70);
@@ -249,7 +249,7 @@ export function buildFlyView(scene: THREE.Scene, o: FlyWorld): FlyView {
       x.fillRect(0, 0, 1024, 512);
       x.textAlign = 'center';
       x.fillStyle = '#d8281e';
-      x.font = '400 190px Bungee, Impact, sans-serif';
+      x.font = '400 210px "Bagel Fat One", Impact, sans-serif';
       x.fillText('KIOSCO', 512, 230);
       x.fillStyle = '#5a3414';
       x.font = '800 62px "Baloo 2", sans-serif';

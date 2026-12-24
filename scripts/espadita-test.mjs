@@ -45,9 +45,10 @@ const hold = async (n, shift = false) => {
 // Girar un poco para tener una cara frontal amplia.
 await page.evaluate(() => { const c = window.__chizito; c.pivot.quaternion.setFromEuler(new c.THREE.Euler(0.5, -0.2, 0.05)); });
 
+// El vasito se busca antes de acercar la cámara (de cerca no entra en cuadro).
+await click(...(await findBowl('escarbadientes:espadita')));
 await page.evaluate(() => { const c = window.__chizito; c.pivot.quaternion.setFromEuler(new c.THREE.Euler(0, -0.5, Math.PI / 2)); c.rig.targetDistance = 0.22; });
 await frames(30);
-await click(...(await findBowl('escarbadientes:espadita'))); await frames(8);
 const pt = await screenOfLocal([0.004, 0.003, 0.0102]);
 await page.mouse.move(pt[0], pt[1], { steps: 4 }); await frames(6);
 await click(...pt);

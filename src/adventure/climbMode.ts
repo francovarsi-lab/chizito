@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import type { Game } from '../creature/fight/mount';
+import { keyHints } from '../ui/keyHints';
 import type { V3 } from '../creature/types';
 import { ownMeshes } from '../creature/resolve';
 import { CONFIG } from '../config';
@@ -58,13 +59,13 @@ export interface ClimbMode {
 
 const CSS = `
 #adv.climbing .eye,#adv.climbing .clock,#adv.climbing .goal{display:none}
-#adv .grip{position:absolute;left:24px;top:50%;transform:translateY(-50%);width:20px;height:210px;border-radius:12px;background:rgba(20,12,6,.45);box-shadow:0 0 0 3px rgba(255,255,255,.85);overflow:hidden;display:none}
+#adv .grip{position:absolute;left:24px;top:50%;transform:translateY(-50%);width:20px;height:210px;border-radius:12px;background:rgba(20,12,6,.45);box-shadow:0 0 0 3px rgba(255,255,255,.85);display:none}
 #adv.climbing .grip{display:block}
-#adv .grip i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ffe36b,#ffb02e);transition:background .2s}
+#adv .grip i{border-radius:12px;position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ffe36b,#ffb02e);transition:background .2s}
 #adv .grip.low i{background:linear-gradient(#ff7a59,#e0262b);animation:advGrip .35s infinite alternate}
-#adv .grip b{position:absolute;left:30px;bottom:-4px;font:900 14px/1 Nunito,system-ui;color:#fff;text-shadow:0 2px 0 #0008;white-space:nowrap;transform:rotate(-90deg);transform-origin:left bottom}
+#adv .grip b{position:absolute;left:-4px;top:calc(100% + 12px);font:800 14px/1 var(--text);color:#fff;-webkit-text-stroke:.3em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;white-space:nowrap}
 @keyframes advGrip{to{opacity:.55}}
-#adv .bwarn{position:absolute;font:900 34px/1 Bungee,Nunito,system-ui;color:#ffd23f;text-shadow:0 3px 0 #a3410f,0 0 12px #000a;transform:translate(-50%,-120%);display:none;animation:advBw .25s infinite alternate}
+#adv .bwarn{position:absolute;font:400 38px/1 var(--display);color:#ffd23f;-webkit-text-stroke:.2em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;transform:translate(-50%,-120%);display:none;animation:advBw .25s infinite alternate}
 @keyframes advBw{to{transform:translate(-50%,-140%) scale(1.15)}}
 #adv .height{position:absolute;left:58px;top:50%;transform:translateY(-50%);height:210px;width:6px;border-radius:3px;background:rgba(255,255,255,.35);display:none}
 #adv.climbing .height{display:block}
@@ -72,14 +73,14 @@ const CSS = `
 #adv .height s{position:absolute;left:-4px;width:14px;height:3px;background:#fff}
 #adv .hands{position:absolute;right:36px;bottom:70px;display:none;gap:14px;align-items:flex-end}
 #adv.climbing .hands{display:flex}
-#adv .hands kbd{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;background:#fff8;color:#3a2410;font:900 26px/1 Bungee,Nunito,system-ui;box-shadow:0 5px 0 #0005;transition:transform .12s,background .12s}
-#adv .hands kbd small{display:block;font:800 10px/1 Nunito,system-ui;margin-top:-10px}
+#adv .hands kbd{display:grid;place-items:center;width:54px;height:54px;border-radius:12px;background:#fff8;color:#3a2410;font:400 29px/1 var(--display);box-shadow:0 5px 0 #0005;transition:transform .12s,background .12s}
+#adv .hands kbd small{display:block;font:800 10px/1 var(--text);margin-top:-10px}
 #adv .hands kbd.on{background:#ffd23f;transform:translateY(-6px) scale(1.12);box-shadow:0 6px 0 #a3410f}
 #adv .hands kbd.press{transform:translateY(3px) scale(.95);box-shadow:0 1px 0 #0005}
-#adv .hands b{font:900 15px/1 Bungee,Nunito,system-ui;color:#ffd23f;text-shadow:0 2px 0 #a3410f;min-width:90px;text-align:center;opacity:0;transition:opacity .2s;align-self:center}
+#adv .hands b{font:400 17px/1 var(--display);color:#ffd23f;-webkit-text-stroke:.24em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;min-width:90px;text-align:center;opacity:0;transition:opacity .2s;align-self:center}
 #adv .hands b.on{opacity:1}
-#adv .grabp{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:900 58px/1 Bungee,Nunito,system-ui;color:#fff;text-shadow:0 5px 0 #e0262b,0 0 22px #000c;display:none;text-align:center}
-#adv .grabp small{display:block;font:900 22px/1.4 Nunito,system-ui;color:#ffd23f}
+#adv .grabp{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:400 clamp(64px,7.4vw,112px)/1 var(--display);color:#fff;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #e0262b;display:none;text-align:center}
+#adv .grabp small{display:block;font:800 26px/1.5 var(--text);color:#ffd23f;-webkit-text-stroke-width:.26em;text-shadow:none}
 #adv .grabp.on{display:block;animation:advGrab .18s infinite alternate}
 #adv .run{position:absolute;left:26px;top:50%;transform:translateY(-50%);display:none;align-items:center;gap:16px}
 #adv.sloping .run{display:flex}#adv.sloping .grip,#adv.sloping .height,#adv.sloping .hands{display:none!important}
@@ -120,8 +121,8 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const grabEl = ui.querySelector('.grabp') as HTMLElement;
   const runEl = ui.querySelector('.run') as HTMLElement;
   const keysEl = ui.querySelector('.keys') as HTMLElement;
-  const keysTxt = keysEl.textContent;
-  keysEl.textContent = '↑ mantenida: trepar · Q W alternadas con ritmo: más rápido · ← → de costado · ↓ bajar · los BORDES te dan aire · C mirar para abajo · Esc salir';
+  const keysOld = keysEl.innerHTML;
+  keysEl.innerHTML = keyHints('↑ mantenela: trepar · Q W alternadas, con ritmo: más rápido · ← → de costado · ↓ bajar · C mirar para abajo · ESC salir');
   ui.classList.add('climbing');
 
   const cake = scene.getObjectByName('torta')!;
@@ -893,7 +894,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       m.style.top = `${(gt.s / slope.len) * 100}%`;
       bar.appendChild(m);
     }
-    keysEl.textContent = '← → doblar · ↓ agacharte (más rápido) · ↑ frenar · ESPACIO saltar · los banderines avivan la vela · Esc salir';
+    keysEl.innerHTML = keyHints('← → doblar · ↓ agacharte (más rápido) · ↑ frenar · ESPACIO saltar · ESC salir');
     ctx.say('¡QUE NO SE APAGUE!<small>llevá la vela hasta el bowl · pasá entre los banderines</small>', 2.8);
     audio('esqui', 0.7);
   };
@@ -1145,7 +1146,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       g.stage.aberration.offset.set(0, 0);
       ui.classList.remove('climbing', 'sloping');
       [gripEl, heightEl, bwarn, handsEl, grabEl, runEl].forEach((e) => e.remove());
-      keysEl.textContent = keysTxt;
+      keysEl.innerHTML = keysOld;
       st.remove();
     },
     debug: () => ({ mode, climb: { a: s.a, h: s.h, grip: s.grip, phase: s.phase, t: s.t, ledge: s.ledge }, sT, run: run && { ...run, events: 0 }, len: slope.len, slope }),

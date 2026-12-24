@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { Game } from '../creature/fight/mount';
+import { keyHints } from '../ui/keyHints';
 import type { V3 } from '../creature/types';
 import { CONFIG } from '../config';
 import { Crumbs } from '../fx/Crumbs';
@@ -28,7 +29,7 @@ export interface FlyMode extends ClimbMode {
 
 const CSS = `
 #adv.flying .eye,#adv.flying .clock{display:none}
-#adv .fly{position:absolute;right:28px;top:26px;display:none;align-items:center;gap:16px;font:400 15px/1 Bungee,sans-serif;text-shadow:0 2px 0 #0d1024}
+#adv .fly{position:absolute;right:28px;top:26px;display:none;align-items:center;gap:16px;font:400 17px/1 var(--display);-webkit-text-stroke:.22em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024}
 #adv.flying:not(.cine) .fly{display:flex}
 #adv .fly .rings{display:flex;align-items:center;gap:8px;font-size:24px}
 #adv .fly .rings i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 7px #ff9a1f,0 0 0 3px #0d1024}
@@ -62,8 +63,8 @@ export function startFly(ctx: FlyCtx): FlyMode {
   const ringN = hud.querySelector('b') as HTMLElement;
   const spd = hud.querySelector('.spd i') as HTMLElement;
   const keysEl = ui.querySelector('.keys') as HTMLElement;
-  const oldKeys = keysEl.textContent;
-  keysEl.textContent = '← → inclinar · ↑ sube (gasta velocidad) · ↓ pica (la gana) · Esc salir';
+  const oldKeys = keysEl.innerHTML;
+  keysEl.innerHTML = keyHints('← → inclinar · ↑ sube (gasta velocidad) · ↓ pica (la gana) · ESC salir');
 
   const paper = PAPERS[ctx.paper];
   const w = createFly(paper, ctx.model.mass / 0.008, ctx.side, ctx.blocks);
@@ -447,7 +448,7 @@ export function startFly(ctx: FlyCtx): FlyMode {
       hud.remove();
       arrow.remove();
       st.remove();
-      keysEl.textContent = oldKeys;
+      keysEl.innerHTML = oldKeys;
     },
     at: () => new THREE.Vector3(p.x, p.y, p.z),
     auto(n) {
