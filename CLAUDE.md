@@ -92,7 +92,7 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
   la mesa). El chizito y lo clavado están en `HERO_LAYER` y NO proyectan la sombra dura del sol.
 - Habitación real y simple (`render/Room.ts`, medidas lógicas): mesa de cumpleaños 1,9 × 1,5 m (x ±0,95, z −1,2…+0,3)
   con patas y el mantel cayendo 30 cm por los cuatro lados, piso a −0,75 m, pared del fondo a z −1,23 (PEGADA a la mesa: el borde de atrás queda contra la pared), paredes
-  laterales a x ±1,7, techo a 1,6 m, zócalo blanco. Paredes LISAS; las guirnaldas cuelgan de chinches clavadas en la
+  laterales a x ±1,7, techo a 2,3 m (a 1,6 cortaba el globo por la mitad), zócalo blanco. Paredes LISAS; las guirnaldas cuelgan de chinches clavadas en la
   pared del fondo (catenaria a 2 cm de la pared, los banderines se mecen sólo hacia adelante). Globos (2026-12-05):
   SUELTOS, de helio, contra el TECHO con el hilo colgando (dos medio desinflados más abajo, uno cerca de la vela de la torta,
   para la historia); atados a la mesa "no tenía sentido". La
@@ -134,18 +134,17 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
   Trackball con cuaterniones, inercia y amortiguación. La cámara NUNCA rota.
 - Clic en el vaso de palitos: palito en la mano (suministro infinito). Sobre el chizito: anillo sutil en el punto de
   entrada + palito fantasma perpendicular (normal suavizada con 4 rayos vecinos, el chizito es grumoso).
-- Clic sobre el chizito fija el punto (AIMING): mover el mouse pivota la cola alrededor de la punta
-  (0,32°/px, máx. 85° respecto de la normal); flechas 1° (Shift: 5°). Ángulo discreto "X 90° · Y 26°"
-  (ángulo respecto de la superficie en cada eje; 90° = perpendicular).
-- Mantener clic izquierdo = hundir (INSERTING): 2 cm/s (proporcional al largo) con arranque suave y resistencia en los primeros 4 mm
-  (la "costra"); al entrar la punta el ángulo queda trabado. Soltar = PLACED. Volver a mantener = más adentro.
+- CLAVAR ES UN SOLO GESTO (2026-12-24, "eliminemos el 2do click que establece el ángulo, donde se pone se empieza a clavar"): APRETAR
+  sobre el chizito clava ahí mismo, perpendicular (INSERTING, 2 cm/s proporcional al largo): un toque la deja firme, MANTENER la
+  hunde y ARRASTRAR mientras entra la inclina. Soltar = PLACED; volver a mantener = más adentro. No hay más paso de ángulo.
   **Shift + mantener clic izquierdo = sacar** (único gesto para sacar); si sale del todo vuelve a la mano.
-  Atraviesa el chizito (y lo que haya en el camino); siempre queda afuera el 20 % del largo (≈ 7 mm).
+  Atraviesa el chizito (y lo que haya en el camino); siempre queda afuera el 20 % del largo (≈ 7 mm). Prueba:
+  `node scripts/clavar-test.mjs`.
 - Rueda = zoom de la cámara. **Ctrl + rueda = profundidad** (alejarla clava, acercarla saca: "ir hacia atrás"), suave; sirve al
   apuntar y con piezas clavadas o seleccionadas. Si sale del todo, vuelve a la mano. Cada gesto se puede deshacer.
 - En PLACED: mantener actúa siempre sobre el palito recién clavado (el cursor suele quedar lejos tras apuntar);
   clic en el bowl = otro palito (el anterior queda clavado). Esc: devuelve
-  (HOLDING), vuelve a la mano (AIMING) o suelta (PLACED).
+  (HOLDING) o suelta (PLACED).
 - Papitas (bowl abajo a la izquierda): se clavan de canto con la misma mecánica (profundidad máx. 8 mm);
   Q / E giran la pieza sobre su eje en cualquier momento (en la mano, apuntando, mientras entra o ya clavada).
   B (en la mano) parte la papita: cada mordisco es una semilla guardada en `PieceData.params.bites`, así
@@ -202,12 +201,13 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
   pega más fuerte pero más lento.
 - Chizito extra (DESCARTADO por el usuario como pieza suelta: no hay bowl ni se va a agregar; el mecanismo `mountsOnTail` queda porque lo usa la aceituna): se ensarta en la cola libre de un palito/escarbadientes
   (`tailMount`). En la mano: clic en el palito → el chizito se presenta sobre la punta (HOLDING con `active.mount`);
-  pasar el mouse muestra el anillo; clic en el chizito = punto de entrada → AIMING (mouse = ángulo, invertido porque se
+  pasar el mouse muestra el anillo; clic en el chizito = punto de entrada (mouse = ángulo, invertido porque se
   mueve el chizito), mantener / Ctrl + rueda = ensartar, Esc vuelve a la presentación. Matemática: la cola del palito es
   una "punta virtual" (`tailFrame`, calculada de la malla) clavada en el chizito con el mismo `Aim`, en el marco del
   chizito; pose del chizito = cola · inversa(punta). `PieceData.mount = 'tail'` (entryPoint/direction en coordenadas de
   la propia pieza). Profundidad máx. = lo que queda del palito afuera − 3 mm. El chizito nuevo se puede atravesar: la
-  torre sigue (chizito + palito + chizito + palito…). Prueba: `node scripts/mount-test.mjs <dir>`.
+  torre sigue (chizito + palito + chizito + palito…). La aceituna ensartada la prueba `fixes-test.mjs` (`mount-test.mjs` ya no
+  corre: buscaba el bowl de chizitos que se sacó).
 - Ketchup (estado DRAWING): clic en el platito de sobrecitos (desde cualquier estado; lo que hubiera en la mano se
   suelta o se devuelve) → el sobrecito sigue al cursor con el pico hacia la pieza. Mantener apretado pinta un cordón
   rojo brillante SOLO sobre piezas (la mesa no). Cada trazo es un nodo `ketchup` hijo de la pieza pintada (frame
@@ -269,7 +269,7 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
 - `assets/` AssetRegistry + generadores procedurales.
 - `pieces/` PieceDefinition (datos) + PieceRegistry. Agregar un snack = agregar una definición.
 - `model/` Construction: árbol de piezas; la raíz es el chizito (una pieza más).
-- `interaction/` máquina de estados (IDLE → HOLDING → AIMING → INSERTING → PLACED, SELECTED_PLACED_PIECE) y trackball.
+- `interaction/` máquina de estados (IDLE → HOLDING → INSERTING → PLACED, SELECTED_PLACED_PIECE) y trackball.
 - `input/` mouse/teclado normalizados. `commands/` deshacer/rehacer. `audio/` sonidos. `fx/` sacudida y migas.
   `ui/` ayudas y ángulo. `persistence/` archivo de criatura (`CreatureFile.ts`: formato, validación) y
   guardar/cargar/autoguardar (`Persistence.ts`).
@@ -363,7 +363,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - REGLA DEL USUARIO: cada vara clavada en el chizito (palito, escarbadientes, palito de la selva) es un BRAZO o una PIERNA
   rígida con la articulación en su punto de clavado, SOBRE EL PERÍMETRO del chizito, esté donde esté ("un brazo fuera de lugar
   igual se mueve como brazo y golpea"). SECCIONES (`src/creature/zones.ts`, compartidas con el constructor): según DÓNDE se
-  clava a lo largo del eje largo: PIERNAS = el pedazo de abajo (25 % del largo, `legBelow`), CABEZA = arriba (`headAbove`: no es
+  clava a lo largo del eje largo: PIERNAS = el pedazo de abajo (37 % del largo, `legBelow` −0,25), CABEZA = arriba (`headAbove`: no es
   brazo, lo que tenga pesa y protege, sin botón), BRAZOS = el medio. Izquierda/derecha como se arma (de frente): izquierda =
   +Y del chizito raíz. Todas las
   piernas apoyan: la postura de cada una sale de una IK que la estira hasta el piso común (`stance`, tope `stanceMax`), y con 2+
@@ -745,15 +745,17 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - EL JUEGO ARRANCA POR LA AVENTURA: después de la intro no sale el cartel de ingredientes (tecla I) sino el CARTEL DE MISIÓN
   (`#adv-mission`, arriba a la izquierda) con dos casillas: CARA de ketchup (obligatoria, como para pelear) y DOS PIERNAS (cuenta
   en vivo; se recuenta sólo cuando cambia la construcción). El botón rojo ¡A CORRER! late cuando está listo. PELEAR sigue directo.
-  Lógica "armar y rearmar": misión 1 (piernas) = ir a la torta y VOLVER A LA ZONA DE ARMADO (el centro de la mesa, donde se
-  arranca); al llegar, al constructor con la misión 2 "¡A TREPAR!" (brazos; el botón dice ¡A LA TORTA!); con brazos en la torta:
-  LA ESCALADA (ver abajo). Llegar a la torta NO reinicia. En la misión 1 NO se puede salir con brazos (si no, no hace falta volver a
-  armar): el cartel muestra "Todavía SIN BRAZOS" y `adventureNeeds(…, level1)` lo frena. Al llegar a la torta: "con SHIFT corrés;
-  apurate, que no falta mucho para que vengan a soplar la vela". `?mision2` arranca en la misión 2 (para capturas).
+  UNA SOLA CONTINUIDAD en 4 MISIONES (`MISSIONS` en mount.ts; se arma de nuevo antes de cada una): 1 ¡A CORRER! (piernas: llegar a la
+  torta y VOLVER A LA ZONA DE ARMADO) → 2 ¡A TREPAR! (brazos: escalada, cima, derretida, bajada con la vela y EMBOSCADA) → 3
+  ¡GUERRA! (la pelea de siempre contra los 3) → 4 ¡A VOLAR! (avión de papel hasta la caja del KIOSCO) → vuelve a la 1.
+  `?mision=2|3|4` arranca en esa etapa. En la misión 1 NO se puede salir con brazos ("Todavía SIN BRAZOS"). Historia entera de
+  corrido en el navegador: `node scripts/story-test.mjs` (12 OK, ~70 s).
   La botella de gaseosa se corrió a la izquierda (x −0,74): tapaba la vista de la torta al bowl.
-  En la misión 1 el CONSTRUCTOR NO DEJA CLAVAR varas (palito, escarbadientes, palito de la selva, chupetín) en la zona de brazos
-  del chizito raíz: `InteractionController.pierceGuard` (lo instala la aventura) frena la punta antes de entrar con el aviso
-  "¡Todavía no! Los BRAZOS son una sorpresa…".
+  PIERNAS SIN FALSOS "BRAZO" (2026-12-24, "no se puede poner piernas porque interpreta que son brazos"): en la misión 1 toda vara que
+  se clava en el chizito raíz ES una pierna; si se la pone alta, se desliza sola a la zona de piernas. Ya no rebota con un cartel.
+- CÁMARA GLOBAL (2026-12-24): más alta y lejos (se ve la mesa y para dónde ir); C alterna entre cerca y general. Movimiento según el
+  ARMADO: largo de piernas, peso y reparto cambian velocidad, salto, giro e inclinación.
+- `adventure/rig.ts`: pose de extremidades compartida por la escalada, la bajada y el vuelo (no copiarla en cada modo).
 - LA PRESENTACIÓN (2026-12-11, la primera vez que se sale a correr): 5 planos de cine en el motor (`film`, `FILM` en mount.ts, 26
   s, franjas negras, cortes secos, subtítulos): la fiesta de arriba · el nene comiendo sano · el bowl de chizitos que nadie quiere ·
   la torta desde abajo hasta la vela · tu chizito en contrapicado. Espacio/Enter/Esc la saltean; el motor no avanza mientras. `?pelicula` la fuerza (capturas, con `&mision2`).
@@ -762,15 +764,11 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   reloj propio): si no llega a 50 fps baja un escalón y no vuelve a subir: 1 resolución 1 · 2 sin AO · 3 sombra 1024 y rehecha
   cada 2 cuadros · 4 sin desenfoque · 5 resolución 0,75. `?calidad=N` lo fija de entrada. La pelea lo apaga y usa su `degrade`.
   Palito héroe 160×40 (antes 280×64 = 36 mil triángulos cada uno).
-- CUERPO DEL NENE (2026-12-07, "el brazo no es una conjunción de píldoras, es un brazo"): BRAZOS DE PIEL CONTINUA = `SkinnedMesh` de
-  dos huesos (brazo y antebrazo, pose de atadura hacia arriba, huesos hermanos en el espacio de la raíz) con radio que varía
-  (hombro, bíceps, codo, muñeca) y peso suave en el codo; manga de la remera aparte (otra malla con piel, DoubleSide). MANO con
-  palma redondeada, eminencia del pulgar, 4 dedos de 3 falanges con uñas y pulgar de 2 (`curlHand`). Al estirarse de goma los
-  huesos escalan (largo k, grosor ≥ 0,8). El torso se TUERCE y se INCLINA hacia la mano cuando alcanza. Piernas de torno
-  (tobillo, pantorrilla, rodilla, muslo). Laboratorio: `lab/nene.html?mood=&reach=x,y,z&curl=`.
-- EL NENE GORDO JIPI (`adventure/kid.ts`, por partes en código; referencia de personaje de Franco, no de estilo): parado al lado de
-  la mesa a la derecha (x 3,33, z −2,6; el plato al borde en (2,9; −2,68)), mira hacia −x. Remera batik, vincha con margarita,
-  pantalón de corderoy con parche, medias rayadas, sandalias. Ciclo (`engine.ts`, `Kid`): COME bastones de zanahoria mirando el
+- NENE JIPI v3 (2026-12-24, "armate en 3d algo mejor que ese diseño"): dos GLB (`nene-cabeza.glb`, `nene-cuerpo.glb`; Higgsfield: imagen →
+  SAM 3D; concepto en `docs/arte/nene-concepto.jpg`), `loadKid()` los pide en ratos libres; los brazos siguen siendo `SkinnedMesh` de dos
+  huesos (goma) con manga y mano en código. Come BROCOLOQUITOS (brócolis chicos con cara). Laboratorios: `lab/nene.html`, `lab/glb.html`.
+- EL NENE GORDO JIPI (`adventure/kid.ts`): parado al lado de
+  la mesa a la derecha (x 3,33, z −2,6; el plato al borde en (2,9; −2,68)), mira hacia −x. Ciclo (`engine.ts`, `Kid`): COME mirando el
   plato (sólo ve a 75 cm del plato) → LEVANTA LA CABEZA (aviso, `kidUp`) → BARRE la mesa (±1,35 rad con pausa) → come. SOSPECHA
   ("?", sigue mirando donde te vio), MIRA el ruido de lo que cae de la mesa. Medidor (`meter`): × centro de la mirada × cercanía
   × movimiento (quieto 0,35, caminando 0,85, corriendo 1,7) × agachado 0,55; en 1: cara de ASCO en primer plano (70 mm, "¡IUUU,
@@ -798,13 +796,8 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   cámara pasa ADELANTE del chizito, baja y al costado de la cosa (se lo ve de espaldas a ella y al nene comiendo asomado por el
   borde; la mirada va a la bisectriz entre los dos, 22 mm, banda nítida amplia); ← → espía por el otro lado; ↑, E o saltar sale
   MIRANDO HACIA DONDE IBA (`coverFrom`; la cámara no se movió). CARTEL DE LA E (`.act`): dice qué hace la E ahí (ESCONDERTE DETRÁS,
-  METERTE ABAJO DEL VASO, SALIR). DEBAJO DE UN VASO DADO VUELTA (shelter) no lo ve nadie, pero SÓLO CON BRAZOS (`AdvState.arms`; sin
-  brazos el vaso sirve para cubrirse detrás): el vaso se LEVANTA pivotando en el borde de atrás (`cupAnim`, 0,75 s), el chizito
-  levanta los brazos y entra deslizándose (el motor lo teletransporta; el dibujo llega con `off`), y al salir igual (E o caminar;
-  con E el paso termina ahí: si no, el mismo E lo volvía a meter). DEBAJO DEL VASO CAMINA (`ADV.cupSpeed` 5 cm/s) y el vaso va con
-  él; la cámara pasa ADENTRO del vaso (interior de dos caras) y pies y brazos se acomodan dentro del radio (`insideCup`: no asoman).
-  Un vaso que CAMINA se ve: el nene lo ve como a un chizito caminando (`kidSees` con la tapa del vaso; si lo agarra, sale de abajo).
-  Entrar/salir: el vaso sube (0,3 s), entra caminando derecho al centro (0,15–0,6 s), baja (0,6–0,9 s) (`cupAnim.from`).
+  SALIR). METERSE ABAJO
+  DE UN VASO se SACÓ entero (2026-12-24, Franco: "un movimiento de mierda con brazos a 4 cm… eliminalo"): no volver a ponerlo.
   Cubierto ya no se hunde en la mesa: el cuerpo nunca baja de la mesa según las esquinas reales de su malla (`bodyCorners`). SHIFT corre
   (×1,9; se ve el doble). DISTRAER: empujar algo fuera de la mesa → el nene mira el ruido.
 - CONTROLES (2026-12-06, "la movilidad es mala al girar con las flechas"): las flechas apuntan SEGÚN LA CÁMARA (`AdvInput.aim`: se da
@@ -830,35 +823,32 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   menta y rodajas de banana; vela de cera de abejas. Frutas y gotas = `InstancedMesh`. SÓLIDA: cada piso choca entero en la
   aventura (`cake.userData.tiers`; antes la caja girada de cada piso pasaba 0,25 y `scenePlats` lo salteaba: se atravesaba).
   Exporta también `userData.drips` (dos chorreadas largas y brillantes por piso desde el 2). (El alero se sacó.)
-- LA ESCALADA, LA CIMA Y EL ESQUÍ (2026-12-07): motor puro `adventure/climb.ts` (prueba `node scripts/climb-test.mjs`, 27 OK),
-  dibujo y secuencia `adventure/climbMode.ts` (lo abre `mount.ts` al llegar a la torta con brazos; mientras dura la aventura no
-  avanza y el nene come). Capturas: `node scripts/climb-shots.mjs [dir]`.
-  - ESCALADA v3 (2026-12-11, "es imposible escalar, debería ser sencillo"): MANTENER ↑ TREPA SOLO (las manos se turnan solas,
-    ~7 cm/s); Q/W alternadas con RITMO es el turbo; la misma mano dos veces ya no castiga. Cada BORDE da aire (`ledgeBreath` 0,3).
-    Sin agarre cuelga: ↑, Q o W (3 veces) lo salvan; si se cae, SE AGARRA SOLO en el primer borde de abajo (sólo se parte contra
-    la mesa si cae desde el primer piso). OJO: partido no se avanza el motor NI se leen sus eventos (si no, el "smash" viejo lo
-    volvía a partir cada cuadro y nunca reaparecía). Caen arándanos, almendras y copos (pegan menos que antes); viento desde el
-    55 %. CÁMARA contrapicada y suave (sin cortes automáticos a "mirar abajo": sólo con C, colgado o cayendo). Teclas Q/W abajo a
-    la derecha. Sin los sonidos de ElevenLabs de la escalada (a Franco no le gustaron): mano, agarrate, escalada-resbala,
-    arandano, viento, rompe suenan sintetizados; el tirón no suena.
-  - LA DUDA al 75 % (SIN ALERO: "era simbólico, interno, no visible"; se sacó el alero de la torta): la primera vez que pasa el
-    75 % se da vuelta contra la pared ("¿y si me suelto?"), CONTRAPLANO desde su cabeza (26 mm) al BOWL DE CHIZITOS chiquito y
-    lejísimo (apenas se mueven), "¡Por ellos!", y sigue. Nada lo frena físicamente.
-  - LA CIMA (~13 s): camina hasta la vela, la LEVANTA sobre la cabeza y la mece (brillo aditivo = la señal); corte al bowl (saltan:
-    "¡LA SEÑAL!"); un GLOBO rojo pasa cerca de la llama y se prende fuego (bola de fuego, chispas, aberración); la bola baja sobre
-    él y lo TUESTA (los materiales del chizito van a marrón tostado; se devuelven al salir); la torta SE DERRITE: el río se revela
-    de arriba abajo. Nota para Franco: el helio no se prende; lo que arde es el látex (se dejó así, es dibujo animado).
-  - ESQUÍ: el río de yogur es una hélice de 5 vueltas pegada a la pared (5 cm de ancho con bordecito); ← → lo cruza, ↓ se agacha
-    (más rápido), ESPACIO salta. Frutas en el río (frutilla, arándano, banana) cada ~6 % del recorrido: chocar lo hace rodar y
-    frena; tres seguidos sin recuperarse = se cae del río y vuelve 25 cm. En cada borde de piso, un saltito. Cámara que lo
-    persigue desde atrás y afuera. Al llegar abajo: cartel "¡BAJASTE ESQUIANDO!".
-  - Sonidos nuevos (ids para grabar; sin archivo suenan con un alias): `escalada-agarre`, `escalada-resbala`, `arandano`, `duda`,
-    `vela-levanta`, `globo-fuego`, `derrite`, `esqui`, `viento`, `mano`, `agarrate`, `rompe`, `miedo`.
-- SONIDOS DE ELEVENLABS (2026-12-08, plan gratis: 10 000 créditos/mes, 50 por efecto; ojo, el plan gratis pide atribución y no
-  permite uso comercial): `public/assets/sounds/` tiene `golpe`, `golpe-pesado`, `bloqueo`, `pifio`, `escudo`, `ko`, `round`,
-  `pick`, `crack` (recortado a 0,9 s), `viento`, `mano`, `agarrate`, `escalada-resbala`, `arandano`, `rompe`, `globo-fuego`,
-  `vela-levanta`, `derrite`, `esqui` (silencio inicial recortado con ffmpeg). NO se puso el de `caida` (3 s: la caída dura lo que
-  el audio y quedaba más corta). Faltan: combo, apagon, drop, miedo y las voces.
+- LA TORTA (2026-12-24): motor puro `climb.ts` (`node scripts/climb-test.mjs`), `slope.ts` (`slope-test.mjs`); dibujo y secuencia
+  `climbMode.ts`, `slopeView.ts`, `candle.ts`, `ambush.ts` (los abre `mount.ts` al llegar con brazos; la aventura espera).
+  Capturas: `node scripts/climb-shots.mjs <dir> escalada|resbalon|cima|bajada` (se pueden correr a la vez).
+  - ESCALADA: MANTENER ↑ TREPA SOLO; Q/W alternadas con RITMO es el turbo. Cada BORDE da aire. Sin agarre cuelga: ↑, Q o W lo salvan; si
+    se cae se agarra solo del borde de abajo. OJO: partido no se avanza el motor NI se leen sus eventos. Caen arándanos, almendras y
+    copos. SIN VIENTO (pedido dos veces: no volver a ponerlo) y SIN ALERO. C mira para abajo.
+  - EL RESBALÓN DEL 75 % (reemplaza "la duda"): se le suelta la mano y CAE de verdad, filmado: susto en primer plano, cámara que se
+    acerca y gira, caída en cámara lenta, manotazo en el borde y "¡POR ELLOS!". No depende del jugador y nunca lo mata.
+  - LA CIMA se filma DESDE ARRIBA: se asoma por el borde, va a la vela, la ARRANCA CON SUS BRAZOS (`candle.ts`: la vela va entre
+    las dos manos; si pesa, tironea), hace la señal al bowl, el globo se prende, lo tuesta y la torta se derrite.
+  - LA BAJADA (reemplaza al río en hélice, "es un tobogán, no es un juego"): se derrite SÓLO el costado que da a la mesa y queda una
+    MONTAÑA en S hasta el bowl. Física de esquí: ← → giran, ↓ se agacha, ↑ cuña, ESPACIO salta. La LLAMA es la vida: chocar la
+    achica, las puertas de banderines la avivan; si se apaga vuelve a la última puerta.
+  - LA EMBOSCADA: llegando al bowl cae la VIANDA (tupper COMIDA SANA) y salen los tres rivales (los mismos modelos de la pelea) → GUERRA. OJO: al
+    terminar cierra la aventura en medio del cuadro (`if (!open) return` después de `climbM.update`).
+- EL VUELO (2026-12-24, `fly.ts` puro, `flyMode.ts`, `flyView.ts`; `node scripts/fly-test.mjs`): avión plegado con el papel del PALITO DE LA
+  SELVA (rápido y ágil) o una SERVILLETA (lenta, flota). Planeador sin motor: trompa abajo = velocidad, sin velocidad entra en
+  pérdida; los aros dan velocidad; la criatura pesada baja más y la torcida tira para un lado. Meta: la caja del KIOSCO en el piso.
+- TIPOGRAFÍA (2026-12-24): SÓLO dos familias, por variable: `--display` (Bagel Fat One: títulos, botones, números de 17 px o más) y
+  `--text` (Baloo 2: todo lo demás). Texto sobre la escena = contorno de tinta (`-webkit-text-stroke` + `paint-order:stroke fill`).
+  Teclas en tapitas con `keyHints()` (`ui/keyHints.ts`). Botones: jugar abajo a la derecha, ranking e invitar arriba a la derecha.
+- SONIDOS (2026-12-24, "son absolutamente chotos, todos"): cada acción tiene su PROPIO sintetizado (se acabaron los alias). De los de
+  ElevenLabs quedan `golpe`, `golpe-pesado`, `pifio`, `round`, `globo-fuego`, `vela-levanta`, `esqui`; `pick`, `crack`, `bloqueo`, `escudo`,
+  `derrite` y `ko` se sacaron a `docs/audio-viejo/` porque MEDIDOS no servían (nivel del 1–3 %, o el golpe llegaba tarde: `crack` a
+  0,65 s, `ko` a 2 s). Antes de poner un archivo nuevo, medirlo: nivel ≥ 20 % y golpe antes de 50 ms. Plan gratis: pide
+  atribución y no permite uso comercial. No gastar sin OK de Franco.
 - CAÍDA DE LA MESA (cuenta apenas pasa el borde, `ADV.fallY` −2 cm, o cuando el nene lo tira): PLANO CENITAL que cae CON el chizito,
   en cámara SÚPER LENTA (~6,5 s hasta el piso; si existe `public/assets/sounds/caida.(mp3|ogg|wav)`, suena al empezar y la caída dura
   lo que el audio, entre 3 y 14 s). Se da vuelta BOCA ARRIBA con la cara (la que dibujó) mirando a la cámara, la cabeza hacia atrás de

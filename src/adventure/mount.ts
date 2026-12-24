@@ -103,7 +103,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .card{max-width:min(560px,90vw);padding:24px 30px;border-radius:22px;background:#13163a;box-shadow:0 0 0 3px #ffd23f;text-align:center}
 #adv .card h2{margin:0 0 6px;font:400 45px/1 var(--display);color:#ffd23f}#adv .card p{margin:0 0 16px;color:#cfd3f5}
 #adv .card button{text-transform:uppercase;margin:0 6px;border:0;border-radius:12px;padding:11px 18px 10px;cursor:pointer;font:800 15px/1 var(--text);background:#ffd23f;color:#0d1024}#adv .card button.alt{background:#fff}
-#adv .drama{position:absolute;left:0;right:0;bottom:21%;display:flex;justify-content:center;gap:.02em;font:400 clamp(64px,9.5vw,150px)/1 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #e2231a,0 .09em .3em #0009;transform:rotate(-3deg);opacity:0;transition:opacity .18s}
+#adv .drama{position:absolute;left:0;right:0;bottom:15%;display:flex;justify-content:center;gap:.02em;font:400 clamp(64px,9.5vw,150px)/1 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #e2231a,0 .09em .3em #0009;transform:rotate(-3deg);opacity:0;transition:opacity .18s}
 #adv .drama.on{opacity:1}#adv .drama i{font-style:normal;display:inline-block;white-space:pre;animation:adv-slam .34s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}

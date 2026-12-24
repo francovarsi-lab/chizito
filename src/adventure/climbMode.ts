@@ -846,8 +846,9 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     if (shot === 0) camTo(P(topC, o, -0.055 + 0.012 * sT, side, 0.03, 0.062), edgeP.clone().add(new THREE.Vector3(0, 0.012 * sm(sT, 1.8, 2.8), 0)), 6, 30, dt, cut);
     else if (shot === 1) camTo(P(home, outward(edgeA + (Math.PI * 2) / 3), 0.17, side, 0, 0.034), home.clone().addScaledVector(o, 0.03).add(new THREE.Vector3(0, 0.033, 0)), 4, 27 + 5 * walk, dt, cut);
     else if (shot === 2) {
-      const from = carried ? outward(gap(aDown)) : outward(edgeA - (Math.PI * 2) / 3);
-      camTo(P(c, from, carried ? 0.19 : 0.15, side, 0, carried ? -0.006 : 0.004), c.clone().add(new THREE.Vector3(0, 0.014 + 0.022 * lift, 0)), 3.5, 27, dt, cut);
+      const from = carried ? outward(gap(aDown + Math.PI / 3)) : outward(edgeA - (Math.PI * 2) / 3);
+      // Con la vela en alto: en diagonal (de frente la vela le tapa la cara) y con él arriba del texto grande.
+      camTo(P(c, from, carried ? 0.21 : 0.15, side, 0, carried ? -0.006 : 0.004), c.clone().add(new THREE.Vector3(0, 0.014 + 0.006 * lift, 0)), 3.5, 27, dt, cut);
     } else if (shot === 3) {
       const from = P(bowlAt, down, 0.3, dSide, 0.03, 0.13);
       camTo(from, new THREE.Vector3(topC.x, topY * 0.42, topC.z), 1.5, 22 + 3 * sm(sT, SUM.bowl, SUM.balloon), dt, cut);

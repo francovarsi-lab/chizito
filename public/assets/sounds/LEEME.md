@@ -8,3 +8,13 @@ Subí acá tus archivos (`.mp3`, `.ogg` o `.wav`) con estos nombres exactos:
 - `musica-pelea.mp3`: la que suena si falta la del villano (y contra un amigo).
 
 Cualquier otro sonido del juego se reemplaza igual: mismo nombre que su id (ver `src/audio/AudioManager.ts`).
+
+Los que más se notan, por parte del juego:
+
+- Armar: `pick` (agarrar), `drop` (soltar), `crack` (entra la punta), `crunch` (se hunde), `out` (sale).
+- Correr: `paso`, `salto`, `logro`, `nene-hmm`, `nene-asco`, `nene-tira`, `caida`, `rompe`.
+- Torta: `mano`, `escalada-resbala`, `latido`, `miedo`, `agarrate`, `arandano`, `vela-levanta`, `globo-fuego`, `derrite`, `esqui`, `apaga`, `caja`.
+- Volar: `papel`, `avion`, `aro`.
+- Pelea: `golpe`, `golpe-pesado`, `bloqueo`, `pifio`, `escudo`, `ko`, `round`, `japish`, `tuki`, `pimba`, `soplamoco`, `risa`, `rugido` y las frases `<rival>-frase1/2/3`.
+
+Que el golpe del sonido esté al principio del archivo (sin silencio adelante) y a buen volumen.

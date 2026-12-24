@@ -1,11 +1,11 @@
-# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-06)
+# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-24)
 
 ## PROMPT PARA PEGAR EN EL CHAT NUEVO
-> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/determined-bardeen-ciacxz` (sigue a `claude/stoic-newton-87biy2`; nunca main, sin pull
+> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/elegant-bardeen-1njw8w` (sigue a `claude/determined-bardeen-ciacxz`; nunca main, sin pull
 > requests). Antes de tocar nada leé enteros `CLAUDE.md`, `docs/creature/RESUMEN_NUEVA_CONVERSACION.md` (este archivo),
 > `docs/PLAN_RANKING_Y_AVENTURA.md` y `docs/RANKING.md`. Forma de trabajo: un commit y un push por tanda, firmados por Franco
 > Varsi; reportes cortos (qué cambió, qué mirar, qué quedó sin probar) y SIEMPRE el link para jugar:
-> https://chizito-git-claude-determined-bardeen-ciacxz-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
+> https://chizito-git-claude-elegant-bardeen-1njw8w-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
 > Fluidez primero (60 fps). La dificultad de la pelea está FIJADA (`docs/creature/BALANCE.md`): no cambiarla sin avisar. Lo que
 > sigue es la AVENTURA: leé "Lo que dijo Franco de la aventura" y "Pendiente" de este archivo y seguí desde ahí. Antes de
 > mostrarle algo, mirá las capturas vos (`node scripts/adventure-shots.mjs <dir>` con `npx vite --port 5173`) y no le mandes
@@ -17,7 +17,15 @@
 - Apuntar al 100, fluidez primero. Coherencia de arte con el mundo del constructor (3D, luz, texturas).
 - DESCARTADO, no volver a poner: barra de aire, "NIVEL N", "¡MAREADO!", "trastabilla"/"se está estabilizando"/"atajada"
   (se dice ¡BLOQUEADO!), pasteles, granitos flotando en la quinoa, la bola de quinoa, "arboletes" (son ARBOLITOS), la mano que
-  barre de costado en la aventura, la historia de "se cortó la luz" (la fiesta está iluminada: no tiene sentido).
+  barre de costado en la aventura, el viento, el alero y meterse abajo de un vaso, la historia de "se cortó la luz" (la fiesta está iluminada: no tiene sentido).
+
+## Hecho el 2026-12-24 (detalle en CLAUDE.md, sección Aventura; donde contradiga lo de abajo, vale esto)
+- Constructor: clavar en un solo gesto; en la misión 1 toda vara es pierna. Botones reacomodados. Cámara global (C) y cuerpo según el armado.
+- 75 % = resbalón filmado; cima desde arriba; la vela se agarra con los brazos; un costado de la torta se derrite en montaña y se
+  baja esquiando hasta el bowl; emboscada de la vianda sana → la pelea (misión 3) → avión de papel (misión 4). `?mision=2|3|4`.
+- Nene jipi nuevo en 3D que come brocoloquitos. Dos tipografías (`--display`, `--text`). Un sonido propio por acción.
+- Pendiente: que Franco lo juegue (dificultad de la bajada y el vuelo sin probar con manos de verdad); su OK para rehacer los sonidos
+  con ElevenLabs.
 
 ## Hecho el 2026-12-06 (detalle en CLAUDE.md, sección Aventura A3)
 - CONTROLES: las flechas apuntan según la cámara (se da vuelta y camina para allá); la cámara ya no gira con cada giro (sólo se
@@ -96,7 +104,7 @@
   las piernas; cámara baja detrás (perezosa); cubierto, sobre el hombro; planos de cine cuando te ve (cara de asco, 70 mm), te agarra (brazo
   de goma, plano bajo detrás del chizito) y te revolea (plano medio del nene). CAÍDA cenital en cámara súper lenta (desde el borde o desde la mano
   del nene), boca arriba con la cara preocupada; contra el piso las piezas se rompen (`breakGeometry`).
-- Flujo de misión: 1 = torta → zona de armado (al constructor, misión 2); 2 = torta con brazos → la ESCALADA, la cima y el esquí (`climbMode.ts`).
+- Flujo: 4 misiones, ver "Hecho el 2026-12-24".
 
 ## LA HISTORIA (anotador de Franco, 2026-12-05)
 - Los chizitos nacieron para que se los coman. Por error terminan en el cumpleañito del hijo de unos padres JIPIS: nadie se los
@@ -166,8 +174,6 @@
 
 ## Pendiente (aventura)
 - AUDIO de la caída: Franco lo pasa → `public/assets/sounds/caida.mp3` (la cámara lenta se ajusta sola a su duración).
-- Escalada y esquí: primera versión jugable; ajustar dificultad con lo que diga Franco (agarre, arándanos, frutas del río). Lo
-  de "esquiar cambiando de extremidades" todavía no está (hoy esquía sobre las piernas).
 - Que el nene recorra la mesa (patrulla) y más nenes; voz del nene: Franco graba `nene-hmm`, `nene-asco`, `nene-tira`.
 - La torta sana es una primera versión ("después pensamos").
 - Que Franco lo juegue y diga si se siente bien: las piernas que pisan, el salto, esconderse del nene, la caída desde su mano.

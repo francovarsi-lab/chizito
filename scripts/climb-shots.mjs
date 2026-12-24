@@ -1,16 +1,15 @@
-// Capturas de la ESCALADA, la CIMA y el ESQUÍ (con `npx vite --port 5173`): node scripts/climb-shots.mjs [dir]
+// Capturas de la torta (con `npx vite --port 5173`): node scripts/climb-shots.mjs <dir> escalada|resbalon|cima|bajada   (se pueden correr a la vez)
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const out = process.argv[2] ?? 'docs/capturas/escalada';
-// Tercer argumento 'cima': sólo la duda, la cima y el esquí.
-const onlyTop = process.argv[3] === 'cima';
+const part = process.argv[3] ?? 'escalada';
 const url = 'http://localhost:5173/';
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(`${url}?capture&seed=3&mision2`);
+await page.goto(`${url}?capture&seed=3&mision=2&calidad=${process.env.CALIDAD ?? 2}`);
 await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300000 });
 await page.waitForFunction(() => !!window.__adv, null, { timeout: 120000 });
 const text = await (await fetch(`${url}assets/creatures/criatura-20261011-1623.json`)).text();
@@ -23,8 +22,8 @@ const shot = async (name, frames = 1, dt = 1 / 60) => {
     img.src = src;
   }, d);
   await page.waitForTimeout(80);
-  await page.screenshot({ path: `${out}/${name}.png` });
-  console.log('captura', name, JSON.stringify(await page.evaluate(() => window.__adv.climb()?.debug())));
+  await page.screenshot({ path: `${out}/${name}.png`, timeout: 120000 });
+  console.log('captura', name, await page.evaluate(() => window.__adv.climb()?.debug().mode));
 };
 const hold = async (keys, frames, dt = 1 / 60) => {
   for (const k of keys) await page.keyboard.down(k);
@@ -47,46 +46,31 @@ for (let i = 0; i < 4; i++) { await page.keyboard.down('Space'); await page.keyb
 await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: 1.8, z: -3.35 }); s.kid.phase = 'eat'; s.kid.dur = 1e9; });
 await page.evaluate(() => window.__chizito.renderFrames(3, 1 / 60));
 await page.evaluate(() => window.__adv.climbStart());
-if (!onlyTop) {
-await shot('1-arranca', 30);
-await climbTaps(4);
-await shot('2-trepando-contrapicado', 1);
-await climbTaps(4);
-await shot('3-borde', 1);
-await page.evaluate(() => window.__adv.climb().cheat('drop'));
-await shot('4-cae-algo-avisa', 8);
-await shot('4b-cae', 40);
-await hold(['KeyC'], 30);
-await shot('5-mira-abajo', 1);
-await page.evaluate(() => window.__adv.climb().cheat('hang'));
-await shot('5b-cuelga-miedo', 30);
-await shot('5c-se-cae', 110);
-await shot('5d-agarrate', 30);
-await shot('5e-cae-mas', 200);
-await shot('5f-se-parte', 60);
-await shot('5g-de-nuevo', 200);
-await page.evaluate(() => window.__adv.climb().cheat('gust'));
-await shot('5h-viento-avisa', 20);
-await shot('5i-rafaga', 70);
+await page.evaluate(() => window.__chizito.renderFrames(5, 1 / 60)); // la montaña se compila en los dos primeros cuadros
+const cheat = (w) => page.evaluate((w) => { window.__adv.climb().cheat(w); }, w);
+if (part === 'escalada') {
+  await shot('1-arranca', 30);
+  await climbTaps(4);
+  await shot('2-trepando', 1);
+  await cheat('drop');
+  await shot('3-cae-algo', 30);
+  await cheat('hang');
+  await shot('4-cuelga', 30);
+} else if (part === 'resbalon') {
+  await cheat('slip');
+  await climbTaps(1);
+  for (let i = 1; i <= 6; i++) await shot(`5-se-suelta-${i}`, 60);
+} else if (part === 'cima') {
+  await cheat('summit');
+  for (let i = 1; i <= 10; i++) await shot(`6-cima-${i}`, 60, 1 / 30);
+} else {
+  await cheat('slope');
+  await shot('7-bajada-arranca', 40);
+  await hold(['ArrowLeft'], 40);
+  await shot('8-bajada-gira', 1);
+  await shot('9-bajada-sigue', 90, 1 / 30);
+  await cheat('ambush');
+  for (let i = 1; i <= 4; i++) await shot(`10-emboscada-${i}`, 60, 1 / 30);
 }
-await page.evaluate(() => window.__adv.climb().cheat('doubt'));
-await climbTaps(1);
-await shot('6-duda-a', 50);
-await shot('7-duda-b-bowl-lejos', 150);
-await shot('8-duda-c', 130);
-await shot('9-sigue-nubes', 160);
-await page.evaluate(() => window.__adv.climb().cheat('summit'));
-await shot('9b-llega', 2);
-await shot('10-cima', 60);
-await shot('11-vela', 80);
-await shot('12-senal-bowl', 70);
-await shot('13-globo', 150);
-await shot('14-fuego', 30);
-await shot('15-tostado', 60);
-await shot('16-derrite', 110);
-await shot('17-esqui', 60);
-await hold(['ArrowLeft'], 40);
-await shot('18-esqui-cruza', 1);
-await shot('19-esqui-baja', 200, 1 / 30);
 console.log(errors);
 await browser.close();
