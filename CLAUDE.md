@@ -343,7 +343,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   el final del arco también cuenta. Antes un golpe rápido atravesaba al rival.
 - PESO TOTAL: `heavyLoad` = todo lo clavado (menos las piernas que cargan) / cuerpo − 0,6; dos chupetines pesan el doble que uno.
   El tope de carga del chupetín sube con ese peso (`swing.loadCharge`).
-- Botón PELEAR abajo a la derecha (siempre, sin flag). Misma mesa, misma criatura real (sus mallas): la cámara pasa a una
+- Botón PELEAR arriba a la derecha (siempre, sin flag). Misma mesa, misma criatura real (sus mallas): la cámara pasa a una
   vista lateral que sigue el medio de los dos y se aleja/acerca para encuadrarlos. La criatura del jugador es TU CHIZITO.
   RIVALES, uno por nivel (`rivalFighter` / `rivalView`; `?nivel=2|3` arranca contra ése): 1 EL BROCOLOCO; 2 HUEVO DURO
   (pelado y gelatinoso: rebota más al recibir, brazos LARGOS de espárrago con yema, patas de tallo, recibe ×1,25); 3 MONSTRUO
@@ -843,7 +843,9 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   pérdida; los aros dan velocidad; la criatura pesada baja más y la torcida tira para un lado. Meta: la caja del KIOSCO en el piso.
 - TIPOGRAFÍA (2026-12-24): SÓLO dos familias, por variable: `--display` (Bagel Fat One: títulos, botones, números de 17 px o más) y
   `--text` (Baloo 2: todo lo demás). Texto sobre la escena = contorno de tinta (`-webkit-text-stroke` + `paint-order:stroke fill`).
-  Teclas en tapitas con `keyHints()` (`ui/keyHints.ts`). Botones: jugar abajo a la derecha, ranking e invitar arriba a la derecha.
+  Teclas en tapitas con `keyHints()` (`ui/keyHints.ts`). Los cuatro botones van ARRIBA A LA
+  DERECHA y el cartel de misión es bajo y a dos columnas: abajo tapaban espaditas y aceitunas, y el cartel las papitas, en una
+  notebook de 1366×650. Si se agrega algo fijo, medir con esa ventana que no tape ningún recipiente.
 - SONIDOS (2026-12-24, "son absolutamente chotos, todos"): cada acción tiene su PROPIO sintetizado (se acabaron los alias). De los de
   ElevenLabs quedan `golpe`, `golpe-pesado`, `pifio`, `round`, `globo-fuego`, `vela-levanta`, `esqui`; `pick`, `crack`, `bloqueo`, `escudo`,
   `derrite` y `ko` se sacaron a `docs/audio-viejo/` porque MEDIDOS no servían (nivel del 1–3 %, o el golpe llegaba tarde: `crack` a

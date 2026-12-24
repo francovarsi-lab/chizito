@@ -56,7 +56,7 @@ const MISSIONS = [
   { n: 1, title: '¡A CORRER!', text: 'Llegá a la TORTA, del otro lado de la mesa, sin que te vea el nene. Para correr vas a necesitar piernas.', need: 'Ponele DOS PIERNAS (palitos en la parte de abajo)', role: 'leg' as const },
   { n: 2, title: '¡A TREPAR!', text: 'La torta es altísima. Para treparla vas a necesitar BRAZOS (palitos en el medio). Después, volvé a la torta.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
   { n: 3, title: '¡GUERRA!', text: 'La VIANDA SANA no te deja llegar al bowl: EL BROCOLOCO, HUEVO DURO y el MONSTRUO DE QUINOA. Rearmate para pelear: brazos que peguen y escudos de papita o nacho.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
-  { n: 4, title: '¡A VOLAR!', text: 'Ganaste la guerra: ¡a casa! La caja del KIOSCO está en el piso. Elegí el papel del avión. Ojo: lo pesado lo hace rápido pero cae más, y lo torcido lo tira para un lado.', need: 'Ponele DOS BRAZOS (para hacer equilibrio)', role: 'arm' as const },
+  { n: 4, title: '¡A VOLAR!', text: 'Ganaste la guerra: ¡a casa! La caja del KIOSCO está en el piso. Elegí el papel del avión: pesado va rápido pero cae más; torcido, tira para un lado.', need: 'Ponele DOS BRAZOS (para hacer equilibrio)', role: 'arm' as const },
 ];
 const GO = ['¡A CORRER!', '¡A LA TORTA!', '¡A PELEAR!', '¡A VOLAR!'];
 const PAPER_TEXT: Record<PaperId, [string, string]> = { selva: ['PALITO DE LA SELVA', 'chico: rápido y ágil'], servilleta: ['SERVILLETA', 'grande: lenta, flota más'] };
@@ -70,7 +70,7 @@ const FAR = 3.4;
 
 const WALK_KEYS = '← ↑ ↓ → caminar · SHIFT correr (se te ve más) · ESPACIO saltar · E esconderte · C ver toda la mesa · ESC salir';
 const css = `
-#adv-btn{position:fixed;right:206px;bottom:22px;z-index:41;display:flex;align-items:center;gap:8px;border:0;border-radius:18px;padding:12px 22px 11px 18px;cursor:pointer;font:400 22px/1 var(--display);letter-spacing:.03em;color:#fff;background:linear-gradient(#ff4d3d,#e2231a);box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024;transition:transform .12s}
+#adv-btn{position:fixed;right:208px;top:22px;z-index:41;display:flex;align-items:center;gap:8px;border:0;border-radius:18px;padding:12px 22px 11px 18px;cursor:pointer;font:400 22px/1 var(--display);letter-spacing:.03em;color:#fff;background:linear-gradient(#ff4d3d,#e2231a);box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024;transition:transform .12s}
 #adv-btn:hover{transform:translateY(-3px) scale(1.03)}#adv-btn[hidden]{display:none}
 body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #help,body.adv #cf-nag,body.adv #info{display:none!important}
 #adv{position:fixed;inset:0;z-index:45;pointer-events:none;display:none;font:800 16px/1.2 var(--text);color:#fff}
@@ -108,15 +108,15 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 @keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
-#adv-mission{position:fixed;left:22px;top:22px;z-index:31;width:min(340px,calc(100vw - 44px));padding:14px 18px;border-radius:18px;background:#fff8ee;color:#3a2328;font:700 15px/1.3 var(--text);box-shadow:0 10px 28px rgba(120,40,40,.22),inset 0 0 0 2px #e8352b}
+#adv-mission{position:fixed;left:22px;top:22px;z-index:31;width:min(44em,calc(100vw - 44px));box-sizing:border-box;padding:.85em 1.1em;display:grid;grid-template-columns:17em 1fr;column-gap:1.2em;align-items:center;border-radius:18px;background:#fff8ee;color:#3a2328;font:700 clamp(12px,2.05vh,15px)/1.25 var(--text);box-shadow:0 10px 28px rgba(120,40,40,.22),inset 0 0 0 2px #e8352b}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
 #adv-mission b.t{display:block;font:800 13px/1 var(--text);color:#e8352b;margin-bottom:5px;letter-spacing:.04em}
-#adv-mission h3{margin:0 0 6px;font:400 27px/1 var(--display);color:#0d1024}#adv-mission p{margin:0 0 10px}
-#adv-mission .chk{margin-top:6px;display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px #f1d6c8}
+#adv-mission h3{margin:0 0 .2em;font:400 1.8em/1 var(--display);color:#0d1024}#adv-mission p{margin:0}
+#adv-mission .chk{margin-top:6px;display:flex;gap:9px;align-items:center;padding:.4em .65em;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px #f1d6c8}#adv-mission .chk:first-child{margin-top:0}
 #adv-mission .chk i{flex:none;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px #e8352b;display:grid;place-items:center;font:900 14px/1 sans-serif;color:#fff}
 #adv-mission .chk.ok i{background:#3fb950;box-shadow:none}#adv-mission .chk.ok i::after{content:'✔'}#adv-mission .chk span{flex:1}#adv-mission .chk em{font-style:normal;color:#e8352b}#adv-mission .chk.ok em{color:#3fb950}
-#adv-mission .paper{display:flex;gap:8px;margin-top:8px}#adv-mission .paper button{flex:1;border:0;border-radius:12px;padding:10px 8px;cursor:pointer;background:#fff;color:#3a2328;box-shadow:inset 0 0 0 2px #f1d6c8;text-align:left}
-#adv-mission .paper b{display:block;font:800 14px/1.05 var(--text)}#adv-mission .paper small{font:700 13px/1.2 var(--text)}#adv-mission .paper .on{background:#ffd23f;box-shadow:inset 0 0 0 3px #0d1024}#adv-mission .paper button:focus-visible{outline:3px solid #2f9fd4}
+#adv-mission .paper{display:flex;gap:8px;margin-top:8px}#adv-mission .paper button{flex:1;border:0;border-radius:12px;padding:.45em .7em;cursor:pointer;background:#fff;color:#3a2328;box-shadow:inset 0 0 0 2px #f1d6c8;text-align:left}
+#adv-mission .paper b{display:block;font:800 .93em/1.1 var(--text)}#adv-mission .paper small{font:700 .87em/1.2 var(--text)}#adv-mission .paper .on{background:#ffd23f;box-shadow:inset 0 0 0 3px #0d1024}#adv-mission .paper button:focus-visible{outline:3px solid #2f9fd4}
 #adv-btn.ready{animation:adv-pulse 1.1s ease-in-out infinite}@keyframes adv-pulse{50%{transform:translateY(-3px) scale(1.07);filter:brightness(1.12)}}
 `;
 
@@ -1499,7 +1499,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     }
     const m = MISSIONS[Math.min(level, MISSIONS.length) - 1];
     const have = Math.min(2, m.role === 'leg' ? counts.legs : counts.arms);
-    const html = `<b class="t">MISIÓN ${m.n}</b><h3>${m.title}</h3><p>${m.text}</p><div class="chk${counts.face ? ' ok' : ''}"><i></i><span>Dibujale una CARA con el ketchup</span><em>${counts.face ? '1/1' : '0/1'}</em></div><div class="chk${have >= 2 ? ' ok' : ''}"><i></i><span>${m.need}</span><em>${have}/2</em></div>${level === 4 ? `<div class="paper">${(Object.keys(PAPER_TEXT) as PaperId[]).map((id) => `<button data-p="${id}" class="${id === paper ? 'on' : ''}"><b>${PAPER_TEXT[id][0]}</b><small>${PAPER_TEXT[id][1]}</small></button>`).join('')}</div>` : ''}${level === 1 && counts.arms > 0 ? '<div class="chk"><i></i><span>Todavía SIN BRAZOS (son para la torta)</span><em>✕</em></div>' : ''}`;
+    const html = `<div><b class="t">MISIÓN ${m.n}</b><h3>${m.title}</h3><p>${m.text}</p></div><div><div class="chk${counts.face ? ' ok' : ''}"><i></i><span>Dibujale una CARA con el ketchup</span><em>${counts.face ? '1/1' : '0/1'}</em></div><div class="chk${have >= 2 ? ' ok' : ''}"><i></i><span>${m.need}</span><em>${have}/2</em></div>${level === 4 ? `<div class="paper">${(Object.keys(PAPER_TEXT) as PaperId[]).map((id) => `<button data-p="${id}" class="${id === paper ? 'on' : ''}"><b>${PAPER_TEXT[id][0]}</b><small>${PAPER_TEXT[id][1]}</small></button>`).join('')}</div>` : ''}${level === 1 && counts.arms > 0 ? '<div class="chk"><i></i><span>Todavía SIN BRAZOS (son para la torta)</span><em>✕</em></div>' : ''}</div>`;
     // Se compara con lo último que se puso: el navegador reescribe el HTML y siempre daría distinto (perdería el clic).
     if (cardHtml !== html) card.innerHTML = cardHtml = html;
     btn.textContent = GO[level - 1];

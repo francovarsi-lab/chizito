@@ -7,7 +7,7 @@ import type { DuelReplay, RunReplay } from './run';
 import { msToWeekEnd } from './run';
 
 const css = `
-#rk-btn{position:fixed;right:214px;top:24px;z-index:41;border:0;border-radius:14px;padding:11px 16px 10px;cursor:pointer;font:800 14px/1 var(--text);letter-spacing:.04em;color:#0d1024;background:#ffd23f;box-shadow:0 0 0 3px #0d1024,0 5px 0 3px #0d1024;transition:transform .12s}
+#rk-btn{position:fixed;right:214px;top:98px;z-index:41;border:0;border-radius:14px;padding:11px 16px 10px;cursor:pointer;font:800 14px/1 var(--text);letter-spacing:.04em;color:#0d1024;background:#ffd23f;box-shadow:0 0 0 3px #0d1024,0 5px 0 3px #0d1024;transition:transform .12s}
 #rk-btn:hover{transform:translateY(-2px)}#rk-btn[hidden]{display:none}
 #rk{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,10,28,.62);backdrop-filter:blur(3px)}
 #rk.on{display:flex}

@@ -23,7 +23,7 @@ export interface RenderState {
 }
 
 const CSS = `
-.cs-panel{contain:layout paint style;will-change:transform;position:fixed;top:12px;right:12px;width:392px;max-height:calc(100vh - 24px);overflow:auto;background:#fff6df;color:#2a1710;border:3px solid #1a0d08;border-radius:12px;box-shadow:6px 6px 0 #1a0d08;font:12px/1.35 system-ui,sans-serif;z-index:40}
+.cs-panel{contain:layout paint style;will-change:transform;position:fixed;top:12px;right:12px;width:392px;max-height:calc(100vh - 24px);overflow:auto;background:#fff6df;color:#2a1710;border:3px solid #1a0d08;border-radius:12px;box-shadow:6px 6px 0 #1a0d08;font:12px/1.35 system-ui,sans-serif;z-index:43}
 .cs-panel *{box-sizing:border-box}
 .cs-head{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;position:sticky;top:0;background:#fff6df;z-index:2;border-radius:9px 9px 0 0}
 .cs-head b{font-size:12.5px;letter-spacing:.1em;color:#ff3d2e}

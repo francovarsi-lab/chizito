@@ -10,7 +10,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, ar
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 page.on('pageerror', (e) => ok(false, e.message));
 const boot = async (q) => {
-  await page.goto(`http://localhost:5173/?capture&seed=3${q}`);
+  await page.goto(`http://localhost:5173/?capture&seed=3&calidad=5${q}`);
   await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 300000 });
   await page.waitForTimeout(400);
 };
@@ -64,6 +64,9 @@ await shot('1-armado');
 // Aceituna: apretar el palito la ensarta en la punta.
 const tail = await page.evaluate(() => {
   const c = window.__chizito, n = [...c.construction.nodes.values()][1], v = new c.THREE.Vector3(0, 0.02, 0).applyMatrix4(n.object.matrixWorld).project(c.stage.camera);
+  // Cada palito tiene su curva (semilla al azar): se busca dónde está de verdad alrededor del eje.
+  const hits = []; for (let d = -0.06; d <= 0.06; d += 0.004) if (c.picker.pickPlaced(v.x, v.y + d) === n) hits.push(v.y + d);
+  v.y = hits[hits.length >> 1] ?? v.y;
   return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight];
 });
 await nail('aceituna', tail);
@@ -72,7 +75,7 @@ ok(P.at(-1).type === 'aceituna' && P.at(-1).mount === 'tail' && P.at(-1).depth >
 await shot('2-aceituna');
 // Apretar en el vacío suelta la pieza y gira el chizito (no la hunde).
 const before = (await pieces()).map((x) => x.depth).join();
-await page.mouse.move(480, 60); await page.mouse.down(); await frames(20); await page.mouse.up(); await frames(2);
+await page.mouse.move(600, 480); await page.mouse.down(); await frames(20); await page.mouse.up(); await frames(2);
 ok(await state() === 'IDLE' && (await pieces()).map((x) => x.depth).join() === before, 'apretar en el vacío no hunde nada');
 
 await boot('');
