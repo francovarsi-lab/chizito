@@ -279,7 +279,9 @@ export function buildParty(): Party {
   cake.add(vela);
   animated.push((time) => {
     const k = 1 + 0.12 * Math.sin(time * 17) + 0.08 * Math.sin(time * 29 + 2);
-    flame.scale.set(1 / Math.sqrt(k), 1.8 * k, 1 / Math.sqrt(k));
+    // `userData.k`: la bajada achica la llama con cada choque.
+    const f = (flame.userData.k as number | undefined) ?? 1;
+    flame.scale.set(f / Math.sqrt(k), 1.8 * k * f, f / Math.sqrt(k));
   });
   group.add(cake);
 

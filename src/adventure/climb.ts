@@ -1,19 +1,13 @@
 /**
- * LA ESCALADA de la torta de avena proteica y la BAJADA ESQUIANDO (motor puro, determinista, 60 Hz; sin three.js).
+ * LA ESCALADA de la torta de avena proteica (motor puro, determinista, 60 Hz; sin three.js). La bajada está en `slope.ts`.
  *
- * ESCALADA (2026-12-08, "apretando un solo botón el tipo sube"): se trepa A MANO, alternando Q (mano izquierda) y W (mano
- * derecha). Cada tirón sube ~1,7 cm; con RITMO (la otra mano enseguida de terminar la anterior) cada tirón es más rápido y gasta
- * menos; la misma mano dos veces es un MANOTAZO (gasta agarre y patina). ← → de costado, ↓ baja. Colgado se gasta el AGARRE
- * (más sobre las gotas de yogur); parado en el BORDE de cada piso se recupera. Desde arriba caen cosas SANAS (avisan antes):
- * arándanos, almendras (pesadas y rápidas) y copos de avena (lentos, se mecen). Pasado el 55 %: RÁFAGAS de viento (avisan): si
- * te agarra estirando un brazo, te sopla. Al 75 %: LA DUDA (sólo por dentro: no hay ningún obstáculo).
- * SIN AGARRE: queda colgando de una mano (miedo): Q W alternadas rápido para volver a agarrarse. Si no, SE CAE: en cada borde
- * que pasa, Q o W justo ahí lo ataja; si llega a la mesa, se ROMPE (y vuelve a empezar desde abajo).
+ * ↑ mantenida trepa sola; Q (mano izquierda) y W (derecha) alternadas con RITMO suben más rápido y gastan menos. ← → de costado,
+ * ↓ baja. Colgado se gasta el AGARRE (más sobre las gotas de yogur); parado en el BORDE de cada piso se recupera. Desde arriba caen
+ * cosas SANAS (avisan antes): arándanos, almendras y copos de avena. SIN AGARRE: cuelga de una mano; si no reacciona SE CAE y se
+ * agarra solo en el primer borde de abajo (contra la mesa, se ROMPE).
  *
- * ESQUÍ: el yogur derretido baja en espiral alrededor de la torta (un río). El chizito baja esquiando sobre sus piernas: ← →
- * cruza el río, ESPACIO salta, ↓ se agacha (más rápido). Hay frutas en el río: chocarlas lo hace rodar (pierde velocidad y
- * "estabilidad"; tres golpes seguidos sin recuperarse = se cae del río y vuelve a la última marca). En cada borde de piso el
- * río da un saltito.
+ * EL RESBALÓN (una sola vez, al 75 %, `SLIP`): patina, se le van las dos manos, cae dos pisos y queda colgado de una mano; de ahí
+ * se levanta. Es una escena: el motor sólo mueve la altura (`slipHeight`) y `climbMode.ts` la filma. ESPACIO la saltea.
  */
 
 export interface Tier {
@@ -42,10 +36,12 @@ export interface ClimbInput {
   hand?: number;
   /** ↑ mantenida: trepa sola (las manos se turnan solas, a ritmo parejo). */
   up?: boolean;
+  /** Saltea la escena del resbalón. */
+  skip?: boolean;
 }
 
 export type ClimbEvent =
-  | { type: 'pull' | 'rhythm' | 'fumble' | 'ledge' | 'hang' | 'saved' | 'fall' | 'grabNow' | 'catch' | 'miss' | 'smash' | 'doubt' | 'resolve' | 'summit' | 'gustWarn' | 'gust' | 'blown' }
+  | { type: 'pull' | 'rhythm' | 'fumble' | 'ledge' | 'hang' | 'saved' | 'fall' | 'grabNow' | 'catch' | 'miss' | 'smash' | 'slip' | 'resolve' | 'summit' }
   | { type: 'dropWarn' | 'dropHit' | 'dropMiss'; i: number };
 
 export type DropKind = 'berry' | 'almond' | 'flake';
@@ -65,15 +61,17 @@ export interface ClimbState {
   a: number;
   h: number;
   grip: number;
-  phase: 'climb' | 'hang' | 'fall' | 'doubt' | 'summit' | 'broken';
+  phase: 'climb' | 'hang' | 'fall' | 'slip' | 'summit' | 'broken';
   /** Cuadros de la fase actual. */
   t: number;
   frame: number;
   /** En el borde (descansando) o colgado. */
   ledge: boolean;
   moving: boolean;
-  /** Ya dudó (la duda pasa una sola vez). */
-  doubted: boolean;
+  /** Ya resbaló (pasa una sola vez), y de qué altura a qué borde. */
+  slipped: boolean;
+  slipFrom: number;
+  slipTo: number;
   /** Mano que toca (−1 Q, 1 W, 0 cualquiera), la última que tiró y la apretada antes de tiempo (se usa al terminar el tirón). */
   next: number;
   lastHand: number;
@@ -94,9 +92,6 @@ export interface ClimbState {
   fallFrom: number;
   drops: Drop[];
   nextDrop: number;
-  /** Ráfaga: cuadros de aviso, cuadros de viento y hacia dónde sopla; cuándo viene la próxima. */
-  gust: { warn: number; t: number; dir: number; blew: boolean };
-  nextGust: number;
   rng: number;
   events: ClimbEvent[];
   /** Paso de trepada (para animar brazos y piernas). */
@@ -135,10 +130,8 @@ export const CLIMB = {
   savedGrip: 0.35,
   /** La caída: gravedad y tope (la cámara la muestra lenta), ventana para atajarse en un borde y bloqueo si se manotea a destiempo. */
   fall: { g: 0.9, max: 0.32, win: 0.014, lock: 14, caughtGrip: 0.5 },
-  /** La duda: a qué altura (fracción de la torta) y cuántos cuadros. */
-  doubtAt: 0.75,
-  doubt: 480,
-  wind: { from: 0.55, every: [300, 480] as [number, number], warn: 75, dur: 100, push: 0.03, hangCost: 0.03, cost: 0.1, slide: 0.008 },
+  /** El resbalón: a qué altura (fracción de la torta). */
+  slipAt: 0.75,
   drop: { every: [140, 240] as [number, number], warn: 55 },
   /** Lo que cae: gravedad (o velocidad fija), radio en el que pega, cuánto agarre saca y cuánto lo baja. */
   kinds: {
@@ -147,6 +140,23 @@ export const CLIMB = {
     flake: { g: 0, v: 0.1, r: 0.03, cost: 0.08, knock: 0 },
   } as Record<DropKind, { g: number; v: number; r: number; cost: number; knock: number }>,
 };
+
+/** Tiempos del resbalón, en cuadros: patina · cae · cuelga (el susto y el bowl allá abajo) · sube. */
+export const SLIP = { slide: 100, fall: 75, hang: 330, pull: 75, handH: 0.05 };
+export const SLIP_END = SLIP.slide + SLIP.fall + SLIP.hang + SLIP.pull;
+
+/** Altura de los pies durante el resbalón: del lugar donde patinó al borde de abajo (colgado de una mano, los pies en el aire). */
+export function slipHeight(t: number, from: number, to: number): number {
+  const slid = from - 0.012;
+  const hang = to - SLIP.handH;
+  if (t < SLIP.slide) return from - 0.012 * (t / SLIP.slide) ** 2;
+  const f = t - SLIP.slide;
+  if (f < SLIP.fall) return slid + (hang - slid) * (f / SLIP.fall) ** 2;
+  const u = f - SLIP.fall - SLIP.hang;
+  if (u < 0) return hang;
+  const k = Math.min(1, u / SLIP.pull);
+  return hang + (to - hang) * k * k * (3 - 2 * k);
+}
 
 const rand = (s: { rng: number }): number => {
   s.rng = (s.rng * 1664525 + 1013904223) >>> 0;
@@ -169,15 +179,14 @@ export function ledgeAt(w: ClimbWorld, h: number, tol = CLIMB.ledgeTol): number 
 
 export function createClimb(w: ClimbWorld, a0: number): ClimbState {
   return {
-    a: a0, h: 0, grip: 1, phase: 'climb', t: 0, frame: 0, ledge: true, moving: false, doubted: false, next: 0, lastHand: 0, buf: 0, reach: 0, reachV: 0, gap: 999, streak: 0,
-    mash: 0, vy: 0, grabAt: -1, grabLock: 0, falls: 0, fallFrom: 0, drops: [], nextDrop: 200, gust: { warn: 0, t: 0, dir: 1, blew: false }, nextGust: 400, rng: w.seed >>> 0 || 1, events: [], stride: 0,
+    a: a0, h: 0, grip: 1, phase: 'climb', t: 0, frame: 0, ledge: true, moving: false, slipped: false, slipFrom: 0, slipTo: 0, next: 0, lastHand: 0, buf: 0, reach: 0, reachV: 0, gap: 999, streak: 0,
+    mash: 0, vy: 0, grabAt: -1, grabLock: 0, falls: 0, fallFrom: 0, drops: [], nextDrop: 200, rng: w.seed >>> 0 || 1, events: [], stride: 0,
   };
 }
 
-/** Después de romperse contra la mesa: de nuevo al pie de la torta, entero (la duda no se repite). */
+/** Después de romperse contra la mesa: de nuevo al pie de la torta, entero (el resbalón no se repite). */
 export function respawnClimb(s: ClimbState): void {
   Object.assign(s, { h: 0, grip: 1, phase: 'climb', t: 0, ledge: true, next: 0, buf: 0, reach: 0, gap: 999, streak: 0, mash: 0, vy: 0, grabAt: -1, drops: [], nextDrop: 200 });
-  s.gust = { warn: 0, t: 0, dir: 1, blew: false };
 }
 
 const onDrip = (s: ClimbState, w: ClimbWorld): boolean => {
@@ -196,11 +205,10 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   const topY = w.tiers[last].top;
   const hand = Math.sign(inp.hand ?? 0);
   if (s.phase === 'summit' || s.phase === 'broken') return;
-  if (s.phase === 'doubt') {
-    if (s.t >= C.doubt) {
-      s.phase = 'climb';
-      s.t = 0;
-      s.grip = 1;
+  if (s.phase === 'slip') {
+    s.h = slipHeight(s.t, s.slipFrom, s.slipTo);
+    if (s.t >= SLIP_END || inp.skip) {
+      Object.assign(s, { phase: 'climb', t: 0, h: s.slipTo, ledge: true, grip: 1, next: 0, streak: 0, gap: 999, nextDrop: 240 });
       s.events.push({ type: 'resolve' });
     }
     return;
@@ -288,7 +296,6 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   const lr = clamp(inp.lr, -1, 1);
   const T = w.tiers[tierAt(w, s.h)];
   const drip = onDrip(s, w);
-  const gusting = s.gust.t > 0;
   const startPull = (hd: number): void => {
     // La misma mano dos veces ya no castiga: sólo no suma ritmo.
     if (s.next !== 0 && hd !== s.next) s.streak = 0;
@@ -315,24 +322,13 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   }
   const h0 = s.h;
   if (s.reach > 0) {
-    if (gusting && !s.gust.blew) {
-      // La ráfaga lo agarra con un brazo estirado: lo sopla.
-      s.gust.blew = true;
-      s.reach = 0;
-      s.buf = 0;
-      s.grip = Math.max(0, s.grip - C.wind.cost);
-      s.h = Math.max(0, s.h - C.wind.slide);
-      s.streak = 0;
-      s.events.push({ type: 'blown' });
-    } else {
-      s.h += s.reachV;
-      if (--s.reach === 0) {
-        s.gap = 0;
-        if (s.buf) {
-          const b = s.buf;
-          s.buf = 0;
-          startPull(b);
-        }
+    s.h += s.reachV;
+    if (--s.reach === 0) {
+      s.gap = 0;
+      if (s.buf) {
+        const b = s.buf;
+        s.buf = 0;
+        startPull(b);
       }
     }
   } else s.gap++;
@@ -361,23 +357,21 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
     return;
   }
   const sideV = (s.ledge ? C.ledgeSide : C.side) / Math.max(0.05, T.r);
-  s.a = wrap(s.a + lr * sideV * dt + (gusting ? (s.gust.dir * C.wind.push * dt) / T.r : 0));
+  s.a = wrap(s.a + lr * sideV * dt);
   s.moving = Math.abs(lr) > 0.01 || s.reach > 0;
   s.stride += s.reach > 0 ? 0.12 : Math.abs(lr) * 0.08;
-  // LA DUDA: por dentro (no hay obstáculo).
-  if (!s.doubted && s.h >= C.doubtAt * topY) {
-    s.doubted = true;
-    s.phase = 'doubt';
-    s.t = 0;
-    s.reach = 0;
-    s.events.push({ type: 'doubt' });
+  // EL RESBALÓN: cae hasta el borde de dos pisos más abajo.
+  if (!s.slipped && s.h >= C.slipAt * topY) {
+    const to = Math.max(0, tierAt(w, s.h) - 3);
+    Object.assign(s, { slipped: true, slipFrom: s.h, slipTo: w.tiers[to].top, phase: 'slip', t: 0, reach: 0, buf: 0, drops: [] });
+    s.events.push({ type: 'slip' });
     return;
   }
   // ── Agarre ──
   s.ledge = ledgeAt(w, s.h) >= 0 || s.h <= 0;
   if (s.ledge) s.grip = Math.min(1, s.grip + C.regen * dt);
   else {
-    let d = C.drainHang + (Math.abs(lr) > 0.01 ? C.drainSide : 0) + (gusting ? C.wind.hangCost : 0);
+    let d = C.drainHang + (Math.abs(lr) > 0.01 ? C.drainSide : 0);
     if (drip) d *= C.dripMul;
     s.grip -= d * dt;
   }
@@ -391,34 +385,7 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
     s.events.push({ type: 'hang' });
     return;
   }
-  stepGust(s, w);
   stepDrops(s, w);
-}
-
-/** Ráfagas de viento pasada la mitad: avisan, soplan de costado y se van. */
-function stepGust(s: ClimbState, w: ClimbWorld): void {
-  const W = CLIMB.wind;
-  const g = s.gust;
-  if (g.t > 0) {
-    if (--g.t === 0) g.blew = false;
-    return;
-  }
-  if (g.warn > 0) {
-    if (--g.warn === 0) {
-      g.t = W.dur;
-      g.blew = false;
-      s.events.push({ type: 'gust' });
-    }
-    return;
-  }
-  if (s.h < W.from * w.tiers[w.tiers.length - 1].top) return;
-  if (--s.nextGust <= 0) {
-    const [lo, hi] = W.every;
-    s.nextGust = Math.round(lo + rand(s) * (hi - lo));
-    g.warn = W.warn;
-    g.dir = rand(s) < 0.5 ? -1 : 1;
-    s.events.push({ type: 'gustWarn' });
-  }
 }
 
 /** Lo que cae de un borde de más arriba, cerca de donde está (avisa antes): arándanos, almendras, copos de avena. */
@@ -465,143 +432,4 @@ function stepDrops(s: ClimbState, w: ClimbWorld): void {
     }
   });
   if (s.drops.length > 30) s.drops = s.drops.filter((b) => !b.done);
-}
-
-// ═══════════════════════════════ ESQUÍ ═══════════════════════════════
-
-export interface SkiWorld {
-  tiers: Tier[];
-  /** Vueltas del río alrededor de la torta, de arriba a abajo. */
-  turns: number;
-  /** Ancho del río (m). */
-  width: number;
-  /** Frutas en el río: dónde (0…1 del recorrido) y de qué lado (−1 … 1 del ancho). */
-  fruits: { u: number; x: number; kind: number }[];
-  /** Ángulo donde empieza (arriba). */
-  a0: number;
-}
-
-export interface SkiInput {
-  lr: number;
-  tuck: boolean;
-  jump: boolean;
-}
-
-export type SkiEvent = { type: 'jump' | 'land' | 'hit' | 'wipe' | 'edge' | 'end' };
-
-export interface SkiState {
-  /** Recorrido (m desde arriba), lado (−1 … 1) y velocidad (m/s). */
-  u: number;
-  x: number;
-  v: number;
-  /** Altura sobre el río (salto) y su velocidad. */
-  z: number;
-  vz: number;
-  /** Golpes seguidos sin recuperarse (3 = se cae). */
-  wobble: number;
-  /** Cuadros rodando después de chocar. */
-  tumble: number;
-  phase: 'ski' | 'end';
-  frame: number;
-  hits: number;
-  events: SkiEvent[];
-  /** Última fruta chocada (para no chocarla dos veces). */
-  last: number;
-}
-
-export const SKI = { g: 9.8, friction: 0.95, tuckFriction: 0.6, maxV: 1.2, steer: 2.4, jump: 0.6, hitR: 0.22, tumble: 40, recover: 0.012 };
-
-/** Largo del río y punto (ángulo, altura, radio) a un recorrido dado: hélice que baja parejo. */
-export function skiPath(w: SkiWorld): { len: number; at: (u: number) => { a: number; h: number; r: number; slope: number } } {
-  const top = w.tiers[w.tiers.length - 1].top;
-  const turns = w.turns;
-  const meanR = w.tiers.reduce((s, t) => s + t.r, 0) / w.tiers.length;
-  const run = turns * Math.PI * 2 * meanR;
-  const len = Math.hypot(run, top);
-  const slope = top / len;
-  return {
-    len,
-    at(u) {
-      const k = clamp(u / len, 0, 1);
-      const h = top * (1 - k);
-      const ti = (() => {
-        for (let i = 0; i < w.tiers.length; i++) if (h <= w.tiers[i].top + 1e-6) return i;
-        return w.tiers.length - 1;
-      })();
-      return { a: w.a0 - k * turns * Math.PI * 2, h, r: w.tiers[ti].r + 0.004, slope };
-    },
-  };
-}
-
-export function createSki(): SkiState {
-  return { u: 0, x: 0, v: 0.15, z: 0, vz: 0, wobble: 0, tumble: 0, phase: 'ski', frame: 0, hits: 0, events: [], last: -1 };
-}
-
-export function stepSki(s: SkiState, w: SkiWorld, inp: SkiInput): void {
-  const dt = CLIMB.dt;
-  s.events = [];
-  if (s.phase === 'end') return;
-  s.frame++;
-  const P = skiPath(w);
-  const slope = P.at(s.u).slope;
-  // Baja por la pendiente; el rozamiento del yogur frena (agachado, menos).
-  const fr = s.tumble > 0 ? SKI.friction * 2.4 : inp.tuck ? SKI.tuckFriction : SKI.friction;
-  s.v += (SKI.g * slope * 0.35 - fr * s.v) * dt;
-  s.v = clamp(s.v, 0.05, SKI.maxV);
-  const h0 = P.at(s.u).h;
-  s.u += s.v * dt;
-  // Cada borde de piso: el río da un escalón (salta solo si va rápido).
-  const h1 = P.at(s.u).h;
-  const crossed = P.at(s.u).r !== P.at(s.u - s.v * dt).r;
-  if (crossed && s.z <= 0 && h1 < h0) {
-    s.events.push({ type: 'edge' });
-    if (s.v > 0.35) {
-      s.vz = 0.25 * s.v;
-      s.z = 0.0001;
-    }
-  }
-  // Lado: ← → (rodando no se maneja).
-  if (s.tumble <= 0) s.x = clamp(s.x + inp.lr * SKI.steer * dt, -1, 1);
-  else s.tumble--;
-  if (inp.jump && s.z <= 0 && s.tumble <= 0) {
-    s.vz = SKI.jump;
-    s.z = 0.0001;
-    s.events.push({ type: 'jump' });
-  }
-  if (s.z > 0) {
-    s.vz -= SKI.g * dt;
-    s.z += s.vz * dt;
-    if (s.z <= 0) {
-      s.z = 0;
-      s.vz = 0;
-      s.events.push({ type: 'land' });
-    }
-  }
-  s.wobble = Math.max(0, s.wobble - SKI.recover);
-  // Frutas: chocar (en el piso, cerca de su lado).
-  w.fruits.forEach((f, i) => {
-    if (i === s.last || s.z > 0.006) return;
-    // La fruta mide ~1,5 cm de largo: choca mientras pasa por encima (no antes ni después).
-    const du = f.u * P.len - s.u;
-    if (du < 0.008 && du > -0.012 && Math.abs(f.x - s.x) < SKI.hitR * 2) {
-      s.last = i;
-      s.hits++;
-      s.v *= 0.45;
-      s.tumble = SKI.tumble;
-      s.wobble += 1;
-      s.events.push({ type: 'hit' });
-      if (s.wobble >= 2.6) {
-        // Tres golpes casi seguidos: se cae del río; vuelve un poco más arriba, quieto.
-        s.u = Math.max(0, s.u - 0.25);
-        s.v = 0.1;
-        s.wobble = 0;
-        s.events.push({ type: 'wipe' });
-      }
-    }
-  });
-  if (s.u >= P.len) {
-    s.u = P.len;
-    s.phase = 'end';
-    s.events.push({ type: 'end' });
-  }
 }

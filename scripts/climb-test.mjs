@@ -1,6 +1,6 @@
-// Escalada y esquí (motor puro, sin navegador): trepa alternando manos con ritmo y descansa en los bordes, la misma mano no
-// sube, sin agarre cuelga y alternar lo salva, si no se cae y se ataja en un borde o se rompe contra la mesa, viento arriba, las
-// gotas de yogur gastan más, la duda pasa una vez, lo que cae pega si no te corrés, llega a la cima; el esquí baja hasta abajo, saltar esquiva frutas, tres golpes seguidos te tiran del río.
+// Escalada (motor puro, sin navegador): trepa alternando manos con ritmo y descansa en los bordes, sin agarre cuelga y alternar lo
+// salva, si no se cae y se ataja en un borde o se rompe contra la mesa, las gotas de yogur gastan más, el resbalón pasa una vez y
+// lo deja dos pisos más abajo con el agarre lleno, lo que cae pega si no te corrés, llega a la cima. La bajada: slope-test.mjs.
 // Uso: node scripts/climb-test.mjs
 import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
@@ -20,7 +20,7 @@ try {
     }
     return ev;
   };
-  const calm = (s) => { s.nextDrop = 1e9; s.nextGust = 1e9; };
+  const calm = (s) => { s.nextDrop = 1e9; };
   // Bot que trepa con ritmo (alterna Q W cada tirón) y descansa en los bordes.
   const climber = (gap = 2) => {
     let hand = 1, wait = 0, rest = 0;
@@ -34,14 +34,14 @@ try {
       return { lr: 0, hand: (hand = -hand) };
     };
   };
-  // Alternando con ritmo y descansando llega a la cima, pasa la duda (sin obstáculo) y no se queda sin agarre.
+  // Alternando con ritmo y descansando llega a la cima, pasa el resbalón y no se queda sin agarre.
   {
     const w = world();
     const s = C.createClimb(w, 0);
     calm(s);
     const ev = run(w, s, climber(), 60 * 200);
     ok(s.phase === 'summit', `llega a la cima (fase ${s.phase}, h ${s.h.toFixed(3)})`);
-    ok(ev.includes('doubt') && ev.includes('resolve'), 'la duda pasa y se resuelve');
+    ok(ev.filter((e) => e === 'slip').length === 1 && ev.includes('resolve'), 'resbala una sola vez y se levanta');
     ok(!ev.includes('hang'), 'con ritmo y descansos no se queda sin agarre');
     ok(ev.includes('rhythm') && ev.includes('ledge'), 'marca ritmo y descansa en los bordes');
   }
@@ -135,25 +135,32 @@ try {
     run(w1, b, () => ({ lr: 0 }), 60);
     ok(1 - b.grip > 1.8 * (1 - a.grip), `la gota resbala (${(1 - a.grip).toFixed(3)} vs ${(1 - b.grip).toFixed(3)})`);
   }
-  // Viento: arriba avisa y sopla; tirar durante la ráfaga lo sopla.
+  // El resbalón: cae sin saltos de altura, queda dos pisos más abajo con el agarre lleno; ESPACIO lo saltea.
   {
     const w = world();
     const s = C.createClimb(w, 0);
-    s.nextDrop = 1e9;
-    s.h = tiers[10].top;
-    s.nextGust = 1;
-    const ev = run(w, s, (s) => ({ lr: 0, hand: s.gust.t > 0 && s.reach === 0 ? (s.next || 1) : 0 }), 300);
-    ok(ev.includes('gustWarn') && ev.includes('gust') && ev.includes('blown'), 'la ráfaga avisa, sopla y tumba al que tira');
-    const low = C.createClimb(w, 0);
-    low.h = tiers[2].top;
-    low.nextGust = 1;
-    low.nextDrop = 1e9;
-    ok(!run(w, low, () => ({ lr: 0 }), 300).includes('gustWarn'), 'abajo no hay viento');
+    calm(s);
+    s.h = 0.75 * top - 0.001;
+    s.ledge = false;
+    let n = 0, jump = 0, h = s.h;
+    while (s.phase !== 'slip' && n++ < 200) C.stepClimb(s, w, { lr: 0, up: true });
+    const from = s.h;
+    h = s.h;
+    n = 0;
+    while (s.phase === 'slip' && n++ < 1000) { C.stepClimb(s, w, { lr: 0 }); jump = Math.max(jump, Math.abs(s.h - h)); h = s.h; }
+    ok(n === C.SLIP_END && jump < 0.012, `la escena dura ${n} cuadros y la altura no salta (${jump.toFixed(4)})`);
+    ok(tiers.some((t) => t.top === s.h) && from - s.h > 0.15 && s.grip === 1 && s.ledge, `queda en un borde más abajo (${from.toFixed(2)} → ${s.h.toFixed(2)})`);
+    const s2 = C.createClimb(w, 0);
+    calm(s2);
+    s2.h = 0.75 * top;
+    C.stepClimb(s2, w, { lr: 0 });
+    C.stepClimb(s2, w, { lr: 0, skip: true });
+    ok(s2.phase === 'climb' && s2.h === s.h, 'se puede saltear');
   }
   // Lo que cae: quieto debajo, pega; corriéndose, no.
   {
     const w = world();
-    const mk = () => { const s = C.createClimb(w, 0); s.h = tiers[2].top; s.nextDrop = 1; s.nextGust = 1e9; s.rng = 5; return s; };
+    const mk = () => { const s = C.createClimb(w, 0); s.h = tiers[2].top; s.nextDrop = 1; s.rng = 5; return s; };
     const still = mk(), dodge = mk();
     let hit = 0, hit2 = 0;
     for (let i = 0; i < 400; i++) { C.stepClimb(still, w, { lr: 0 }); if (still.events.some((e) => e.type === 'dropHit')) hit++; if (i === 2) still.nextDrop = 1e9; }
@@ -169,48 +176,6 @@ try {
     run(w, a, climber(), 3000);
     run(w, b, climber(), 3000);
     ok(a.h === b.h && a.a === b.a && a.grip === b.grip, 'determinista');
-  }
-  // ── Esquí ──
-  const sw = (fruits = []) => ({ tiers, turns: 6, width: 0.05, fruits, a0: 0 });
-  {
-    const w = sw();
-    const s = C.createSki();
-    let n = 0;
-    while (s.phase !== 'end' && n++ < 60 * 60) C.stepSki(s, w, { lr: 0, tuck: false, jump: false });
-    const t1 = n;
-    const s2 = C.createSki();
-    n = 0;
-    while (s2.phase !== 'end' && n++ < 60 * 60) C.stepSki(s2, w, { lr: 0, tuck: true, jump: false });
-    ok(s.phase === 'end', 'el esquí llega abajo');
-    ok(n < t1, `agachado baja más rápido (${t1} → ${n} cuadros)`);
-    ok(t1 > 60 * 6 && t1 < 60 * 25, `la bajada dura lo justo (${(t1 / 60).toFixed(1)} s)`);
-  }
-  {
-    const fruits = [0.2, 0.4, 0.6].map((u) => ({ u, x: 0, kind: 0 }));
-    const s = C.createSki();
-    let n = 0;
-    while (s.phase !== 'end' && n++ < 60 * 60) C.stepSki(s, sw(fruits), { lr: 0, tuck: false, jump: false });
-    ok(s.hits === 3, `por el medio choca las 3 frutas (${s.hits})`);
-    const s2 = C.createSki();
-    n = 0;
-    while (s2.phase !== 'end' && n++ < 60 * 60) C.stepSki(s2, sw(fruits), { lr: n < 40 ? 1 : 0, tuck: false, jump: false });
-    ok(s2.hits === 0, `por el costado las esquiva (${s2.hits})`);
-    const P = C.skiPath(sw(fruits));
-    const s3 = C.createSki();
-    n = 0;
-    while (s3.phase !== 'end' && n++ < 60 * 60) {
-      const next = fruits.find((f) => f.u * P.len > s3.u);
-      C.stepSki(s3, sw(fruits), { lr: 0, tuck: false, jump: !!next && next.u * P.len - s3.u < 0.035 });
-    }
-    ok(s3.hits === 0, `saltando las esquiva (${s3.hits})`);
-  }
-  {
-    const fruits = [0.2, 0.205, 0.21, 0.215].map((u) => ({ u, x: 0, kind: 0 }));
-    const s = C.createSki();
-    const ev = [];
-    let n = 0;
-    while (s.phase !== 'end' && n++ < 60 * 60) { C.stepSki(s, sw(fruits), { lr: 0, tuck: false, jump: false }); ev.push(...s.events.map((e) => e.type)); }
-    ok(ev.includes('wipe'), 'tres golpes seguidos: se cae del río');
   }
 } catch (e) {
   fail++;

@@ -52,7 +52,9 @@ const STORY: Record<string, { lines: string[]; goal?: string; back?: boolean }> 
 const MISSIONS = [
   { n: 1, title: '¡A CORRER!', text: 'Llegá a la TORTA, del otro lado de la mesa, sin que te vea el nene. Para correr vas a necesitar piernas.', need: 'Ponele DOS PIERNAS (palitos en la parte de abajo)', role: 'leg' as const },
   { n: 2, title: '¡A TREPAR!', text: 'La torta es altísima. Para treparla vas a necesitar BRAZOS (palitos en el medio). Después, volvé a la torta.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
+  { n: 3, title: '¡GUERRA!', text: 'La VIANDA SANA no te deja llegar al bowl: EL BROCOLOCO, HUEVO DURO y el MONSTRUO DE QUINOA. Rearmate para pelear: brazos que peguen y escudos de papita o nacho.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
 ];
+const GO = ['¡A CORRER!', '¡A LA TORTA!', '¡A PELEAR!'];
 /** Zona de armado: el centro de la mesa, entre los recipientes de ingredientes (donde flota el chizito en el constructor). */
 const ARMADO = { x: 0, z: -0.012, r: 0.05 };
 /** El nene: al costado derecho de la mesa, mirando hacia el centro (−x). Su plato, adelante, al borde. */
@@ -95,6 +97,9 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .card{max-width:min(560px,90vw);padding:24px 30px;border-radius:22px;background:#13163a;box-shadow:0 0 0 3px #ffd23f;text-align:center}
 #adv .card h2{margin:0 0 6px;font:400 40px/1 "Bungee",sans-serif;color:#ffd23f}#adv .card p{margin:0 0 16px;color:#cfd3f5}
 #adv .card button{margin:0 6px;border:0;border-radius:12px;padding:11px 18px 10px;cursor:pointer;font:400 14px/1 "Bungee",sans-serif;background:#ffd23f;color:#0d1024}#adv .card button.alt{background:#fff}
+#adv .drama{position:absolute;left:0;right:0;bottom:21%;display:flex;justify-content:center;gap:.02em;font:400 clamp(64px,9.5vw,150px)/1 "Bungee",Impact,sans-serif;color:#fff;-webkit-text-stroke:.045em #0d1024;paint-order:stroke fill;text-shadow:0 .07em 0 #e2231a,0 .09em .3em #0009;transform:rotate(-3deg);opacity:0;transition:opacity .18s}
+#adv .drama.on{opacity:1}#adv .drama i{font-style:normal;display:inline-block;white-space:pre;animation:adv-slam .34s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
 #adv-mission{position:fixed;left:22px;top:22px;z-index:31;width:min(340px,calc(100vw - 44px));padding:14px 18px;border-radius:18px;background:#fff8ee;color:#3a2328;font:700 15px/1.3 "Baloo 2",Nunito,sans-serif;box-shadow:0 10px 28px rgba(120,40,40,.22),inset 0 0 0 2px #e8352b}
@@ -222,7 +227,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const ui = document.createElement('div');
   ui.id = 'adv';
   ui.innerHTML = `<div class="top"><div class="eye"><svg viewBox="0 0 54 32"><path d="M3 16 Q27 -6 51 16 Q27 38 3 16Z" fill="#fff"/><circle class="pup" cx="27" cy="16" r="8" fill="#2b1a10"/><path class="lid" d="M3 16 Q27 -6 51 16 Q27 -6 3 16Z" fill="#f1b995"/></svg><div class="meter"><i></i></div><b></b></div><div class="goal"><b>MISIÓN</b><span></span></div><div class="clock">0:00<small></small></div></div>
-<div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="act"><kbd>E</kbd><span></span></div><div class="story"><span></span><small>ESPACIO PARA SEGUIR</small></div>
+<div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="drama"></div><div class="act"><kbd>E</kbd><span></span></div><div class="story"><span></span><small>ESPACIO PARA SEGUIR</small></div>
 <div class="keys">FLECHAS caminar · SHIFT correr (se te ve más) · ESPACIO saltar · E esconderte · C ver toda la mesa (o la rueda) · Esc salir</div>
 <div class="end"><div class="card"><h2></h2><p></p><button data-a="again">EMPEZAR DE NUEVO</button><button class="alt" data-a="exit">VOLVER A ARMAR</button></div></div>`;
   document.body.append(btn, card, ui);
@@ -231,6 +236,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const storyEl = $('.story');
   const bubble = $('.bubble');
   const sub = $('.sub');
+  const dramaEl = $('.drama') as HTMLElement;
+  let dramaT = 0;
   const actEl = $('.act');
 
   let open = false;
@@ -315,14 +322,22 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const edges = new Set<string>();
 
   const say = (html: string, secs = 1.4): void => {
-    big.innerHTML = html;
-    big.classList.add('on');
+    if (secs) big.innerHTML = html;
+    big.classList.toggle('on', secs > 0);
     bigT = secs;
   };
   const subtitle = (text: string, secs = 2): void => {
     sub.textContent = text;
     sub.classList.add('on');
     subT = secs;
+  };
+  /** Palabra grande de película: las letras caen de a una. */
+  const drama = (text: string, secs = 1.2): void => {
+    dramaEl.innerHTML = [...text].map((c, i) => `<i style="animation-delay:${i * 28}ms">${c}</i>`).join('');
+    dramaEl.style.fontSize = text.length > 12 ? 'clamp(44px,6.4vw,104px)' : '';
+    dramaEl.classList.add('on');
+    dramaT = secs;
+    sub.classList.remove('on');
   };
   const tell = (id: string, then?: () => void): void => {
     const sc = STORY[id];
@@ -860,7 +875,19 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let climbM: ClimbMode | null = null;
   const openClimb = (): void => {
     arrive = null;
-    climbM = startClimb({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, end, keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo) });
+    ui.classList.remove('cine');
+    climbM = startClimb({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, blocks: mi!.plats.filter((p) => !p.gone), arrived, keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo) });
+  };
+  /** La vianda sana le cortó el paso: LA PELEA (los tres rivales). Ganando, sigue la historia; si no, a rearmarse (misión 3). */
+  const arrived = (): void => {
+    controller.close();
+    level = 3;
+    const fight = window.__fight;
+    if (!fight) return;
+    fight.onClose = (won) => {
+      if (won) level = 4;
+    };
+    void fight.open();
   };
   const restoreScene = (): void => {
     climbM?.dispose();
@@ -932,11 +959,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       climbM.update(dt);
       goalRing!.visible = false;
       myBlob!.visible = false;
-      ui.classList.remove('cine');
       actEl.classList.remove('on');
       bubble.classList.remove('on');
       if (bigT > 0 && (bigT -= dt) <= 0) big.classList.remove('on');
       if (subT > 0 && (subT -= dt) <= 0) sub.classList.remove('on');
+      if (dramaT > 0 && (dramaT -= dt) <= 0) dramaEl.classList.remove('on');
       return;
     }
     if (!story && !arrive && !fall && !film) {
@@ -1439,7 +1466,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     const have = Math.min(2, m.role === 'leg' ? counts.legs : counts.arms);
     const html = `<b class="t">MISIÓN ${m.n}</b><h3>${m.title}</h3><p>${m.text}</p><div class="chk${counts.face ? ' ok' : ''}"><i></i><span>Dibujale una CARA con el ketchup</span><em>${counts.face ? '1/1' : '0/1'}</em></div><div class="chk${have >= 2 ? ' ok' : ''}"><i></i><span>${m.need}</span><em>${have}/2</em></div>${level === 1 && counts.arms > 0 ? '<div class="chk"><i></i><span>Todavía SIN BRAZOS (son para la torta)</span><em>✕</em></div>' : ''}`;
     if (card.innerHTML !== html) card.innerHTML = html;
-    btn.textContent = level > 1 ? '¡A LA TORTA!' : '¡A CORRER!';
+    btn.textContent = GO[level - 1];
     btn.classList.toggle('ready', counts.face && (level === 1 ? counts.legs >= 2 && counts.arms === 0 : counts.arms >= 2));
   }, 250);
 

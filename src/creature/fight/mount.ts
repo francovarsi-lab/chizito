@@ -63,6 +63,8 @@ export interface FightController {
   /** Deja la pelea lista de antemano (lo hace solo en ratos libres; expuesto para medir). */
   warm(): Promise<void>;
   destroy(): void;
+  /** La historia (aventura): se llama UNA vez al salir; `won` = le ganó al último rival. Con esto puesto, el final dice "Seguir". */
+  onClose: ((won: boolean) => void) | null;
 }
 
 declare global {
@@ -1043,7 +1045,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         hud.announce(win ? '¡GANASTE!' : 'PERDISTE', '', !win, 99);
         const buttons: { a: MenuAction; label: string; alt?: boolean }[] = [];
         if (!vs && win && level < AI_LEVELS.length) buttons.push({ a: 'next', label: `Nivel ${level + 1} ▶` });
-        buttons.push({ a: 'again', label: 'Revancha', alt: !vs && win && level < AI_LEVELS.length }, { a: 'exit', label: 'Volver a armar', alt: true });
+        const story = !!controller.onClose && win && level === AI_LEVELS.length;
+        if (story) buttons.push({ a: 'exit', label: 'Seguir ▶' });
+        buttons.push({ a: 'again', label: 'Revancha', alt: story || (!vs && win && level < AI_LEVELS.length) });
+        if (!story) buttons.push({ a: 'exit', label: 'Volver a armar', alt: true });
         const runText = !vs && run?.tr ? runEnd(win) : '';
         if (vs) duelEnd();
         window.setTimeout(() => {
@@ -2138,6 +2143,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   }, 1000);
 
   const controller: FightController = {
+    onClose: null,
     async open() {
       const g = game();
       if (open || g.rig.inIntro) return;
@@ -2202,6 +2208,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     close() {
       if (!open) return;
       open = false;
+      const won = !vs && level === AI_LEVELS.length && m?.phase === 'over' && m.winner === me();
       paused = false;
       keys.clear();
       hud.hide();
@@ -2260,6 +2267,9 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       m = null;
       prev = cur = null;
       btn.hidden = false;
+      const cb = controller.onClose;
+      controller.onClose = null;
+      cb?.(won);
     },
     isOpen: () => open,
     match: () => m,
