@@ -3,6 +3,7 @@ import type { AssetRegistry } from '../assets/AssetRegistry';
 import { CommandStack, cloneSnapshot, clonePieces, type Snapshot } from '../commands/CommandStack';
 import { CONFIG } from '../config';
 import { MAX_STROKES } from '../creature/limits';
+import { zoneOf } from '../creature/zones';
 import type { Input } from '../input/Input';
 import { BUILDER_FACE, DEFAULT_COMBAT_FRONT, DEFAULT_COMBAT_UP, newPieceId, type Construction, type PieceData, type PieceNode } from '../model/Construction';
 import { maxDepthOf, type PieceDefinition } from '../pieces/PieceDefinition';
@@ -18,19 +19,19 @@ import { findBallHit } from './solidBall';
 import type { TrackballRotator } from './TrackballRotator';
 
 /**
- * Máquina de estados explícita de la interacción.
+ * Máquina de estados explícita de la interacción. Clavar es UN gesto: apretar donde va la pieza.
  *
- *   IDLE ──(clic en vaso/bowl)──▶ HOLDING ──(clic en superficie)──▶ AIMING ──(mantener)──▶ INSERTING
- *     ▲                             ▲  │ Esc / bowl                    │ Esc                  │ soltar
- *     │                             │  ▼                               ▼                      ▼
- *     ├─────────────────── Esc ◀────────────────────────────────── PLACED ◀───────────────────┘
- *     │                             ▲                                 │ Shift+mantener hasta sacarla
- *     │                             └─────────────────────────────────┘
+ *   IDLE ──(clic en vaso/bowl)──▶ HOLDING ──(apretar en la superficie)──▶ INSERTING ──(soltar)──▶ PLACED
+ *     ▲                             ▲  │ Esc / bowl                          │ Shift+mantener        │ Esc, o tocar
+ *     ├─────────────────────────────┼──┘                                     │ hasta sacarla         │ otra cosa
+ *     │                             └────────────────────────────────────────┘                       │
+ *     ├──────────────────────────────────────────────────────────────────────────────────────────────┘
  *     └──(clic en pieza colocada)──▶ SELECTED_PLACED_PIECE ──(mantener)──▶ INSERTING ──▶ SELECTED…
  *                                     Supr: quitar · Esc: soltar · Shift+mantener: sacar
  *
- * Rotar el chizito: clic derecho o Espacio + arrastrar en cualquier estado; en IDLE también el
- * clic izquierdo sobre el chizito o el vacío. Sacar: sólo Shift + mantener clic izquierdo.
+ * Al apretar, la pieza entra de un golpe hasta quedar firme (`STAB`) aunque se suelte enseguida; mantener la hunde más y mover el
+ * mouse mientras tanto la inclina. Rotar el chizito: clic derecho o Espacio + arrastrar en cualquier estado; sin nada en la mano,
+ * también el clic izquierdo sobre el chizito o el vacío. Sacar: sólo Shift + mantener clic izquierdo.
  * Ctrl+Z / Ctrl+Shift+Z deshacen / rehacen; R (dos veces) reinicia.
  *
  * Los recipientes se nombran `tipo` o `tipo:variante` (p. ej. escarbadientes:espadita). Clic en los
@@ -39,7 +40,6 @@ import type { TrackballRotator } from './TrackballRotator';
 export enum InteractionState {
   IDLE = 'IDLE',
   HOLDING = 'HOLDING',
-  AIMING = 'AIMING',
   INSERTING = 'INSERTING',
   PLACED = 'PLACED',
   SELECTED_PLACED_PIECE = 'SELECTED_PLACED_PIECE',
@@ -50,9 +50,14 @@ export enum InteractionState {
 /** Recipiente de los sobrecitos de ketchup (no es una pieza: activa el modo DRAWING). */
 export const KETCHUP_BOWL = 'ketchup';
 
-/** Velocidades del clavado (m/s), proporcionales al largo del palito (3,5 cm). */
-const PUSH_SPEED = 0.02;
-const PULL_SPEED = 0.024;
+/** Velocidades del clavado (m/s): el golpe inicial, mantener para hundir más, y sacar. */
+const STAB_SPEED = 0.07;
+const PUSH_SPEED = 0.024;
+const PULL_SPEED = 0.03;
+/** Hasta dónde entra sola con un toque (fracción de la profundidad máxima). */
+const STAB = 0.4;
+/** Píxeles de arrastre que no inclinan nada (un clic nunca es perfectamente quieto). */
+const TILT_DEAD_PX = 5;
 /** Sensibilidad del ángulo con el mouse (rad/px). */
 const TILT_PER_PX = THREE.MathUtils.degToRad(0.32);
 /** Giro propio con Q / E (rad por pulsación); sirve sobre todo para orientar la papita. */
@@ -64,7 +69,7 @@ export interface ActivePiece {
   def: PieceDefinition;
   object: THREE.Object3D;
   aim: Aim;
-  /** Pieza en la que se está clavando (definida desde AIMING). */
+  /** Pieza en la que se está clavando (definida al apretar). */
   parent: PieceNode | null;
   /** Nodo en la construcción, una vez que la punta entró. */
   node: PieceNode | null;
@@ -79,7 +84,7 @@ export interface ActivePiece {
   params: Record<string, unknown>;
   /**
    * Pieza larga (palito) en cuya cola se está ensartando esta (chizito extra). Mientras está en la
-   * mano (HOLDING) se "presenta" sobre la punta; desde AIMING, `aim` vive en el marco de ESTA pieza.
+   * mano (HOLDING) se "presenta" sobre la punta; al apretar, `aim` vive en el marco de ESTA pieza.
    */
   mount?: PieceNode;
 }
@@ -125,9 +130,8 @@ export class InteractionController {
   onChange: (() => void) | null = null;
   /** Se dispara al reiniciar (para limpiar migas, etc.). */
   onReset: (() => void) | null = null;
-  /** Quien juega puede prohibir clavar acá (la aventura: brazos en la misión 1). Recibe tipo, padre y punto de entrada (marco del padre); devuelve el aviso o null. */
-  pierceGuard: ((type: string, parent: PieceNode | null, entry: THREE.Vector3) => string | null) | null = null;
-  private guardWarn = 0;
+  /** Quien juega puede correr el punto de entrada (la aventura: en la misión 1 las varas van a las piernas). */
+  steer: ((type: string, hit: SurfaceHit) => SurfaceHit) | null = null;
 
   readonly commands: CommandStack;
   /** false durante la intro: el juego no responde al mouse ni al teclado. */
@@ -136,6 +140,12 @@ export class InteractionController {
   private rotating = false;
   private press: 'push' | 'pull' | null = null;
   private pressTime = 0;
+  /** Dónde se apretó por última vez (NDC). */
+  private readonly pressAt = new THREE.Vector2(9, 9);
+  /** Píxeles arrastrados desde que se apretó. */
+  private pressDrag = 0;
+  /** El clavado chocó contra algo sólido: al soltar no sigue intentando. */
+  private stuck = false;
   private pressBefore: Snapshot | null = null;
   private wheelTarget: number | null = null;
   /** Destellos rojos sobre una bola de chupetín contra la que se chocó (y espera para repetir el aviso). */
@@ -154,8 +164,6 @@ export class InteractionController {
   private erased = 0;
   private stroke: { node: PieceNode; points: number[]; normals: number[]; before: Snapshot } | null = null;
   private hover: SurfaceHit | null = null;
-  /** Punto del chizito presentado (para ensartar) bajo el cursor, en mundo. */
-  private mountHover: { point: THREE.Vector3; normal: THREE.Vector3 } | null = null;
   private readonly tmpM = new THREE.Matrix4();
   private readonly tmpM2 = new THREE.Matrix4();
   private resetArmedUntil = 0;
@@ -278,26 +286,15 @@ export class InteractionController {
           break;
         }
         if (this.active && this.mountOnly(this.active)) {
-          // Chizito extra: primero se elige el palito; después, sobre el chizito, por dónde entra.
-          const a = this.active;
-          const spot = a.mount ? picker.pickObject(p.ndcX, p.ndcY, a.object) : null;
-          if (spot) {
-            this.beginMountAim(spot);
-            break;
-          }
-          // Un clic que no cae en la pieza presentada no la cancela (eso es Esc); otro palito libre la cambia.
+          // Aceituna: apretar en el palito la ensarta en su punta libre.
           const tail = this.pickFreeTail();
-          if (tail && tail !== a.mount) this.presentMount(tail);
+          if (tail) this.beginMountAim(tail);
           break;
         }
-        const hit = picker.pickSurface(p.ndcX, p.ndcY);
+        const hit = this.pickEntry();
         if (hit) this.beginAim(hit);
         break;
       }
-      case InteractionState.AIMING:
-        if (bowl) this.returnToBowl();
-        else this.startPress(input.shift ? 'pull' : 'push');
-        break;
       case InteractionState.PLACED:
       case InteractionState.SELECTED_PLACED_PIECE: {
         if (bowl) {
@@ -305,15 +302,16 @@ export class InteractionController {
           if (this.canGrab(bowl)) this.grab(bowl);
           break;
         }
-        // Clic sobre OTRA pieza colocada: seleccionarla. Si no, mantener actúa sobre la activa
-        // (el cursor suele haber quedado lejos después de apuntar).
-        const placed = picker.pickPlaced(p.ndcX, p.ndcY);
-        if (placed && placed !== this.active?.node) {
-          this.release();
-          this.select(placed);
-        } else {
+        // Sobre la activa (o donde se apretó recién): mantener la hunde. Con Shift la saca, esté donde esté el cursor. Tocar otra pieza la elige, y cualquier
+        // otro lado suelta la activa y gira el chizito.
+        if (input.shift || Math.hypot(p.ndcX - this.pressAt.x, p.ndcY - this.pressAt.y) < 0.05 || picker.pickObject(p.ndcX, p.ndcY, this.active!.object)) {
           this.startPress(input.shift ? 'pull' : 'push');
+          break;
         }
+        this.release();
+        const placed = picker.pickPlaced(p.ndcX, p.ndcY);
+        if (placed) this.select(placed);
+        else this.startRotate();
         break;
       }
     }
@@ -326,7 +324,7 @@ export class InteractionController {
       this.d.rotator.end();
       document.body.classList.remove('grab');
     }
-    if (this.press && !input.buttons.left) this.stopPress();
+    if (this.press && !input.buttons.left && !this.stabbing()) this.stopPress();
     if (this.drawPress && !input.buttons.left) {
       this.drawPress = false;
       this.strokeLimitWarned = false;
@@ -340,23 +338,25 @@ export class InteractionController {
       this.d.rotator.drag(dx, dy);
       return;
     }
-    if (this.state === InteractionState.AIMING && this.active) {
-      // La pieza pivota alrededor de la punta: la cola sigue al mouse. Ensartando un chizito, lo que
-      // se mueve es el chizito (el palito queda quieto), así que el gesto se invierte.
+    if (this.press === 'push' && this.d.input.buttons.left && this.active && !this.active.selected) {
+      this.pressDrag += Math.hypot(dx, dy);
+      if (this.pressDrag < TILT_DEAD_PX) return;
+      // La pieza pivota alrededor del punto de entrada: la cola sigue al mouse. Ensartando, lo que se mueve es la pieza
+      // ensartada (el palito queda quieto), así que el gesto se invierte.
       const k = this.active.mount ? -TILT_PER_PX : TILT_PER_PX;
       this.tilt(this.active, dx * k, -dy * k);
     }
   }
 
   /**
-   * Ctrl + rueda = profundidad: alejarla clava, acercarla saca (ir "hacia atrás"). Funciona al
-   * apuntar y con una pieza clavada o seleccionada. Cada giro se anima suave hacia el objetivo.
+   * Ctrl + rueda = profundidad: alejarla clava, acercarla saca (ir "hacia atrás"), con una pieza recién clavada o
+   * seleccionada. Cada giro se anima suave hacia el objetivo.
    */
   private onWheel(dy: number): void {
     if (!this.enabled) return;
     const a = this.active;
     const s = this.state;
-    const ok = s === InteractionState.AIMING || s === InteractionState.PLACED || s === InteractionState.SELECTED_PLACED_PIECE;
+    const ok = s === InteractionState.PLACED || s === InteractionState.SELECTED_PLACED_PIECE;
     if (!a || !ok || this.press || a.def.frame === 'free') return;
     if (this.wheelTarget === null) {
       this.wheelTarget = a.aim.depth;
@@ -379,14 +379,7 @@ export class InteractionController {
       aim.depth = before;
       this.wheelTarget = before;
     }
-    if (before <= 0 && aim.depth > 0 && !a.node && this.guarded(a)) {
-      aim.depth = before;
-      this.wheelTarget = before;
-    }
-    if (before <= 0 && aim.depth > 0 && !a.node) {
-      this.commit(a);
-      this.state = a.selected ? InteractionState.SELECTED_PLACED_PIECE : InteractionState.PLACED;
-    } else if (aim.depth > before && aim.depth > 0) {
+    if (aim.depth > before && aim.depth > 0) {
       this.emit('inserting', this.info(a, dt));
     }
     if (aim.depth <= 0 && a.node) {
@@ -447,14 +440,7 @@ export class InteractionController {
     }
     if (e.code === 'Escape') {
       if (this.state === InteractionState.DRAWING) this.stopDrawing();
-      else if (this.state === InteractionState.HOLDING && this.active?.mount) this.cancelMount();
       else if (this.state === InteractionState.HOLDING) this.returnToBowl();
-      else if (this.state === InteractionState.AIMING && this.active?.mount && !this.active.node) {
-        // Ensartando: vuelve a la presentación sobre la punta para elegir otro punto.
-        this.active.parent = null;
-        this.active.aim.tiltX = this.active.aim.tiltY = 0;
-        this.state = InteractionState.HOLDING;
-      } else if (this.state === InteractionState.AIMING) this.backToHand();
       else if (this.state === InteractionState.PLACED || this.state === InteractionState.SELECTED_PLACED_PIECE) this.release();
       return;
     }
@@ -463,7 +449,7 @@ export class InteractionController {
       this.removeActive();
       return;
     }
-    // Q / E: girar la pieza sobre su eje en cualquier momento (en la mano, apuntando, clavándola o ya clavada).
+    // Q / E: girar la pieza sobre su eje en cualquier momento (en la mano, clavándola o ya clavada).
     if (this.active && this.active.def.frame !== 'free' && (e.code === 'KeyQ' || e.code === 'KeyE')) {
       const a = this.active;
       const settled = this.state === InteractionState.PLACED || this.state === InteractionState.SELECTED_PLACED_PIECE;
@@ -487,14 +473,6 @@ export class InteractionController {
     if (e.code === 'KeyB' && this.state === InteractionState.HOLDING && this.active) {
       this.breakActive();
       return;
-    }
-    if (this.state === InteractionState.AIMING && this.active && e.code.startsWith('Arrow')) {
-      e.preventDefault();
-      const step = THREE.MathUtils.degToRad(e.shiftKey ? 5 : 1);
-      if (e.code === 'ArrowLeft') this.tilt(this.active, -step, 0);
-      if (e.code === 'ArrowRight') this.tilt(this.active, step, 0);
-      if (e.code === 'ArrowUp') this.tilt(this.active, 0, step);
-      if (e.code === 'ArrowDown') this.tilt(this.active, 0, -step);
     }
   }
 
@@ -553,7 +531,7 @@ export class InteractionController {
       this.unwraps.push({ obj: w.object, setProgress: w.setProgress, t: 0, curiosity: def.curiosity });
     }
     if (def.holdHint) overlay.hint(`holding-${type}`, def.holdHint);
-    else overlay.hint('holding', 'tocá el chizito donde lo quieras clavar · Esc lo devuelve');
+    else overlay.hint('holding', 'apretá sobre el chizito y se clava ahí · mantené para hundirlo más · Esc lo devuelve');
   }
 
   private returnToBowl(): void {
@@ -570,6 +548,27 @@ export class InteractionController {
     this.state = InteractionState.IDLE;
   }
 
+  /** Superficie bajo el cursor donde entraría la pieza en la mano. */
+  private pickEntry(): SurfaceHit | null {
+    const p = this.d.input.pointer;
+    const hit = this.d.picker.pickSurface(p.ndcX, p.ndcY);
+    return hit && this.steer ? this.steer(this.active!.def.type, hit) : hit;
+  }
+
+  /**
+   * Hacia dónde queda saliendo la pieza si se clava acá (mundo): perpendicular a la superficie, salvo una vara en la sección de
+   * las piernas, que sale para abajo y apenas abierta, como una pierna.
+   */
+  private restAxis(a: ActivePiece, hit: SurfaceHit, normal: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+    out.copy(normal);
+    const root = this.d.construction.root;
+    if (!(a.def.tailMount || a.def.structure?.kind === 'rod') || hit.node !== root) return out;
+    if (zoneOf(root.object.worldToLocal(this.tmpV2.copy(hit.point)).x, root.object.userData.half as number) !== 'leg') return out;
+    const down = this.tmpV2.set(-1, 0, 0).transformDirection(root.object.matrixWorld);
+    return out.multiplyScalar(0.6).add(down).normalize();
+  }
+
+  /** Apretar sobre la superficie: la pieza se clava ahí, ya. */
   private beginAim(hit: SurfaceHit): void {
     const a = this.active!;
     const parentObj = hit.node.object;
@@ -579,13 +578,12 @@ export class InteractionController {
     const normal = hit.normal.clone().transformDirection(inv);
     const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.d.camera.quaternion).transformDirection(inv);
     a.aim.setFrame(entry, normal, camRight);
-    a.aim.tiltX = a.aim.tiltY = 0;
+    a.aim.pointTo(this.restAxis(a, hit, hit.normal, new THREE.Vector3()).transformDirection(inv));
     a.aim.depth = -AIM_GAP;
     a.parent = hit.node;
     parentObj.attach(a.object);
     setGhost(a.object, null);
-    this.state = InteractionState.AIMING;
-    this.d.overlay.hint('aiming', 'mové el mouse para elegir el ángulo · mantené apretado (o Ctrl + rueda) para clavar');
+    this.startPress('push');
   }
 
   /** Selecciona una pieza ya colocada para editarla (hundir, sacar, quitar). */
@@ -670,27 +668,8 @@ export class InteractionController {
     return node.children.some((c) => c.data.mount === 'tail') ? null : node;
   }
 
-  /** Presenta el chizito en la mano sobre la punta libre del palito, para elegir por dónde entra. */
-  private presentMount(node: PieceNode): void {
-    const a = this.active!;
-    tailFrame(node.object); // se calcula antes de colgarle nada
-    a.mount = node;
-    node.object.attach(a.object);
-    setGhost(a.object, null);
-    this.hover = null;
-    this.mountHover = null;
-    this.d.overlay.hint('mount', 'tocá la pieza donde quieras que le entre el palito · Esc cancela');
-  }
-
-  private cancelMount(): void {
-    const a = this.active!;
-    this.d.scene.attach(a.object);
-    a.mount = undefined;
-    this.mountHover = null;
-  }
-
-  /** Pose de presentación (local al palito): la pieza acostada sobre la punta, de cara a la cámara. */
-  private presentPose(a: ActivePiece, k: number): void {
+  /** Acomoda la pieza (local al palito) acostada sobre la punta, de cara a la cámara. */
+  private presentPose(a: ActivePiece): void {
     const P = a.mount!.object;
     const tail = this.tmpV.setFromMatrixPosition(tailFrame(P));
     const r = a.def.dimensions.thickness / 2;
@@ -709,27 +688,32 @@ export class InteractionController {
     const z = new THREE.Vector3().crossVectors(x, y);
     this.targetQuat.setFromRotationMatrix(this.tmpM.makeBasis(x, y, z));
     this.targetPos.copy(wantCenter).sub(center.clone().applyQuaternion(this.targetQuat));
-    a.object.position.lerp(this.targetPos, k);
-    a.object.quaternion.slerp(this.targetQuat, k);
+    a.object.position.copy(this.targetPos);
+    a.object.quaternion.copy(this.targetQuat);
   }
 
-  /** Clic sobre el chizito presentado: ese punto es la "superficie" donde entra la cola del palito. */
-  private beginMountAim(spot: { point: THREE.Vector3; normal: THREE.Vector3 }): void {
+  /** Apretar un palito con la aceituna en la mano: se la pone sobre la punta y le entra derecho por el medio. */
+  private beginMountAim(node: PieceNode): void {
     const a = this.active!;
+    const tail = tailFrame(node.object); // se calcula antes de colgarle nada
+    a.mount = node;
+    node.object.attach(a.object);
+    setGhost(a.object, null);
+    this.presentPose(a);
     const obj = a.object;
     obj.updateMatrixWorld(true);
+    const up = new THREE.Vector3(0, 1, 0).transformDirection(node.object.matrixWorld);
+    const from = new THREE.Vector3().setFromMatrixPosition(tail).applyMatrix4(node.object.matrixWorld);
+    const spot = this.d.picker.castObject(from, up, obj);
     const inv = this.tmpM.copy(obj.matrixWorld).invert();
-    const entry = spot.point.clone().applyMatrix4(inv);
-    const normal = spot.normal.clone().transformDirection(inv);
+    const entry = spot.clone().applyMatrix4(inv);
     const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.d.camera.quaternion).transformDirection(inv);
-    a.aim.setFrame(entry, normal, camRight);
+    a.aim.setFrame(entry, up.negate().transformDirection(inv), camRight);
     a.aim.tiltX = a.aim.tiltY = 0;
     a.aim.depth = -AIM_GAP;
     a.aim.spin = 0;
-    a.parent = a.mount!;
-    this.mountHover = null;
-    this.state = InteractionState.AIMING;
-    this.d.overlay.hint('aiming-mount', 'mové el mouse para inclinarlo · mantené apretado (o Ctrl + rueda) para ensartarlo');
+    a.parent = node;
+    this.startPress('push');
   }
 
   /**
@@ -747,19 +731,6 @@ export class InteractionController {
     const hit = findBallHit({ root: c.root.object, active: a.object, pieceObjects, parent: a.parent?.object ?? null });
     if (!hit) return false;
     this.warnBall(hit);
-    return true;
-  }
-
-  /** ¿`pierceGuard` prohíbe clavar acá? Avisa (no más de una vez por segundo). */
-  private guarded(a: ActivePiece): boolean {
-    if (!this.pierceGuard || a.mount || a.def.frame === 'free') return false;
-    const why = this.pierceGuard(a.def.type, a.parent, a.aim.entry);
-    if (!why) return false;
-    const now = performance.now();
-    if (now - this.guardWarn > 1000) {
-      this.guardWarn = now;
-      this.d.overlay.flash(why, 2600);
-    }
     return true;
   }
 
@@ -804,9 +775,9 @@ export class InteractionController {
   /**
    * Pose de la pieza activa según su apuntado. Ensartando, `aim` describe una "punta virtual" (la cola
    * del palito, mirando hacia el palito) clavada en el chizito; el chizito queda en
-   * cola · inversa(punta en el chizito), en coordenadas del palito. Con `smooth` se acerca suave.
+   * cola · inversa(punta en el chizito), en coordenadas del palito.
    */
-  private pose(a: ActivePiece, smooth = 0): void {
+  private pose(a: ActivePiece): void {
     if (a.def.frame === 'free') return; // el ketchup ya está en coordenadas del padre: no se mueve
     if (!a.mount) {
       a.aim.pose(a.object.position, a.object.quaternion);
@@ -815,14 +786,7 @@ export class InteractionController {
     a.aim.pose(this.tmpV, this.tmpQ);
     const tipInPiece = this.tmpM2.compose(this.tmpV, this.tmpQ, ONE).invert();
     this.tmpM.copy(tailFrame(a.mount.object)).multiply(tipInPiece);
-    this.tmpM.decompose(this.targetPos, this.targetQuat, this.tmpV2);
-    if (smooth > 0) {
-      a.object.position.lerp(this.targetPos, smooth);
-      a.object.quaternion.slerp(this.targetQuat, smooth);
-    } else {
-      a.object.position.copy(this.targetPos);
-      a.object.quaternion.copy(this.targetQuat);
-    }
+    this.tmpM.decompose(a.object.position, a.object.quaternion, this.tmpV2);
   }
 
   /** Profundidad máxima: la propia de la pieza o, ensartando, lo que queda del palito afuera. */
@@ -838,7 +802,7 @@ export class InteractionController {
     return Math.max(0.004, tailY - a.mount.data.depth - 0.003);
   }
 
-  /** De AIMING (o al sacarla del todo) vuelve a la mano. */
+  /** Al sacarla del todo (o si no pudo entrar) vuelve a la mano. */
   private backToHand(): void {
     const a = this.active;
     if (!a) return;
@@ -862,7 +826,6 @@ export class InteractionController {
     }
     a.parent = null;
     a.mount = undefined;
-    this.mountHover = null;
     a.aim.depth = -AIM_GAP;
     a.aim.tiltX = a.aim.tiltY = 0;
     this.state = InteractionState.HOLDING;
@@ -912,8 +875,17 @@ export class InteractionController {
     if (kind === 'pull' && a.aim.depth <= 0) return;
     this.press = kind;
     this.pressTime = 0;
+    this.pressAt.set(this.d.input.pointer.ndcX, this.d.input.pointer.ndcY);
+    this.pressDrag = 0;
+    this.stuck = false;
     this.pressBefore = this.snapshot();
     this.state = InteractionState.INSERTING;
+  }
+
+  /** ¿Está en el golpe inicial? (Sigue solo hasta quedar firme, aunque ya se haya soltado el botón.) */
+  private stabbing(): boolean {
+    const a = this.active;
+    return this.press === 'push' && !!a && !a.selected && !this.stuck && a.aim.depth < STAB * this.maxDepth(a);
   }
 
   private stopPress(): void {
@@ -926,10 +898,11 @@ export class InteractionController {
     if (a && a.aim.depth > 0) {
       this.state = a.selected ? InteractionState.SELECTED_PLACED_PIECE : InteractionState.PLACED;
       if (this.state === InteractionState.PLACED) {
-        this.d.overlay.hint('placed', 'mantené para hundirlo · Shift + mantener (o Ctrl + rueda hacia vos) para sacarlo · Esc lo suelta', 6500);
+        this.d.overlay.hint('placed', 'mantené apretado sobre la pieza para hundirla más · Shift + mantener la saca · Supr la quita', 5000);
       }
     } else {
-      this.state = InteractionState.AIMING;
+      this.backToHand();
+      return;
     }
     if (before) this.record('clavar', before);
   }
@@ -1310,12 +1283,10 @@ export class InteractionController {
     if (this.state === InteractionState.DRAWING) {
       this.updateDrawing(dt);
       this.ring.visible = false;
-      this.d.overlay.setAngle(null);
       this.updateCursor();
       return;
     }
     if (!a) {
-      this.d.overlay.setAngle(null);
       this.updateCursor();
       return;
     }
@@ -1323,40 +1294,31 @@ export class InteractionController {
       case InteractionState.HOLDING:
         this.updateHolding(a, dt);
         break;
-      case InteractionState.AIMING:
       case InteractionState.PLACED:
       case InteractionState.SELECTED_PLACED_PIECE:
         if (this.wheelTarget !== null) this.updateWheel(a, dt);
-        // El chizito que se ensarta se acomoda suave al cambiar el punto o el ángulo.
-        else this.pose(a, a.mount && this.state === InteractionState.AIMING ? 1 - Math.exp(-dt * 14) : 0);
+        else this.pose(a);
         break;
       case InteractionState.INSERTING:
         this.updateInserting(a, dt);
         break;
     }
-    this.updateRing(a);
-    this.updateAngleLabel(a);
+    this.updateRing();
     this.updateCursor();
   }
 
   private updateHolding(a: ActivePiece, dt: number): void {
-    const { input, picker, camera, center } = this.d;
+    const { input, camera, center } = this.d;
     const p = input.pointer;
     const k = 1 - Math.exp(-dt * 16);
-    if (a.mount) {
-      // Presentado sobre la punta del palito: el anillo muestra por dónde le entraría.
-      this.presentPose(a, k);
-      if (!this.rotating) this.mountHover = picker.pickObject(p.ndcX, p.ndcY, a.object);
-      return;
-    }
-    const hit = this.mountOnly(a) || this.rotating ? (this.mountOnly(a) ? null : this.hover) : picker.pickSurface(p.ndcX, p.ndcY);
+    const hit = this.mountOnly(a) ? null : this.rotating ? this.hover : this.pickEntry();
     if (hit) {
-      // Previsualización: perpendicular a la superficie, la punta apenas afuera.
+      // Previsualización: tal como va a quedar, la punta apenas afuera.
       if (!this.hover) this.hoverNormal.copy(hit.normal);
       else this.hoverNormal.lerp(hit.normal, 1 - Math.exp(-dt * 22)).normalize();
       this.hover = hit;
       this.targetPos.copy(hit.point).addScaledVector(this.hoverNormal, AIM_GAP);
-      this.targetQuat.setFromUnitVectors(Y_UP, this.hoverNormal).multiply(this.tmpQ.setFromAxisAngle(Y_UP, a.aim.spin));
+      this.targetQuat.setFromUnitVectors(Y_UP, this.restAxis(a, hit, this.hoverNormal, this.tmpV)).multiply(this.tmpQ.setFromAxisAngle(Y_UP, a.aim.spin));
       setGhost(a.object, 0.5);
     } else {
       this.hover = null;
@@ -1379,9 +1341,10 @@ export class InteractionController {
 
   private updateInserting(a: ActivePiece, dt: number): void {
     const { input } = this.d;
-    if (!input.buttons.left) {
+    const stab = this.stabbing();
+    if (!input.buttons.left && !stab) {
       this.stopPress();
-      this.pose(a);
+      if (a.node) this.pose(a);
       return;
     }
     this.pressTime += dt;
@@ -1391,9 +1354,11 @@ export class InteractionController {
     if (this.press === 'push') {
       const crust = aim.depth < 0 ? 1 : 0.3 + 0.7 * THREE.MathUtils.smoothstep(aim.depth, 0.0005, 0.0045);
       const before = aim.depth;
-      aim.depth = Math.min(this.maxDepth(a), aim.depth + PUSH_SPEED * accel * crust * dt);
-      if (aim.depth > before && this.blockedByBall(a)) aim.depth = before; // la bola de un chupetín no se atraviesa
-      if (before <= 0 && aim.depth > 0 && !a.node && this.guarded(a)) aim.depth = before;
+      aim.depth = Math.min(this.maxDepth(a), aim.depth + (stab ? STAB_SPEED * crust : PUSH_SPEED * accel) * dt);
+      if (aim.depth > before && this.blockedByBall(a)) {
+        aim.depth = before; // la bola de un chupetín no se atraviesa
+        this.stuck = true;
+      }
       if (before <= 0 && aim.depth > 0) this.commit(a);
       else if (aim.depth > 0 && aim.depth > before) this.emit('inserting', this.info(a, dt));
     } else if (this.press === 'pull') {
@@ -1515,47 +1480,15 @@ export class InteractionController {
     }
   }
 
-  private updateRing(a: ActivePiece): void {
+  private updateRing(): void {
     // Late suave, como una respiración.
     const breath = 0.5 + 0.5 * Math.sin(this.time * 4.2);
     (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.26 + 0.16 * breath;
     this.ring.scale.setScalar(1 + 0.12 * breath);
-    const show =
-      (this.state === InteractionState.HOLDING && (this.hover !== null || (!!a.mount && this.mountHover !== null))) ||
-      (this.state === InteractionState.AIMING && a.parent !== null);
-    this.ring.visible = show;
-    if (!show) return;
-    if (this.state === InteractionState.HOLDING && a.mount && this.mountHover) {
-      this.ring.position.copy(this.mountHover.point).addScaledVector(this.mountHover.normal, 0.0003);
-      this.ring.quaternion.setFromUnitVectors(Z_UP, this.mountHover.normal);
-    } else if (this.state === InteractionState.HOLDING && this.hover) {
-      this.ring.position.copy(this.hover.point).addScaledVector(this.hoverNormal, 0.0003);
-      this.ring.quaternion.setFromUnitVectors(Z_UP, this.hoverNormal);
-    } else if (a.parent) {
-      const obj = a.mount ? a.object : a.parent.object;
-      const n = this.tmpV.copy(a.aim.normal).transformDirection(obj.matrixWorld);
-      this.ring.position.copy(a.aim.entry).applyMatrix4(obj.matrixWorld).addScaledVector(n, 0.0003);
-      this.ring.quaternion.setFromUnitVectors(Z_UP, n);
-    }
-  }
-
-  private updateAngleLabel(a: ActivePiece): void {
-    const s = this.state;
-    const showing =
-      (s === InteractionState.HOLDING && (this.hover || (a.mount && this.mountHover))) || s === InteractionState.AIMING || (s === InteractionState.INSERTING && !a.node);
-    if (!showing) {
-      this.d.overlay.setAngle(null);
-      return;
-    }
-    const [x, y] = s === InteractionState.HOLDING ? [90, 90] : a.aim.displayAngles();
-    // Junto a la pieza, sobre su eje, hacia la cola.
-    a.object.updateMatrixWorld(true);
-    const p = a.mount
-      ? this.tmpV.setFromMatrixPosition(tailFrame(a.mount.object)).applyMatrix4(a.mount.object.matrixWorld).project(this.d.camera)
-      : this.tmpV.set(0, a.def.dimensions.length * 0.85, 0).applyMatrix4(a.object.matrixWorld).project(this.d.camera);
-    const sx = (p.x * 0.5 + 0.5) * window.innerWidth + 14;
-    const sy = (-p.y * 0.5 + 0.5) * window.innerHeight - 6;
-    this.d.overlay.setAngle(`X ${x}° · Y ${y}°`, sx, sy);
+    this.ring.visible = this.state === InteractionState.HOLDING && this.hover !== null;
+    if (!this.hover) return;
+    this.ring.position.copy(this.hover.point).addScaledVector(this.hoverNormal, 0.0003);
+    this.ring.quaternion.setFromUnitVectors(Z_UP, this.hoverNormal);
   }
 
   private updateCursor(): void {
@@ -1570,7 +1503,7 @@ export class InteractionController {
       !busy &&
       !overBowl &&
       ((canSelect && this.d.picker.pickPlaced(p.ndcX, p.ndcY) !== null) ||
-        (mounting && (this.pickFreeTail() !== null || (!!a.mount && this.mountHover !== null))));
+        (mounting && this.pickFreeTail() !== null));
     document.body.classList.toggle('over-bowl', overBowl || overPiece);
   }
 }

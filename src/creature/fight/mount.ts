@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { AudioManager, SoundId } from '../../audio/AudioManager';
 import { Crumbs } from '../../fx/Crumbs';
+import type { InteractionController } from '../../interaction/InteractionController';
+import type { Picker } from '../../interaction/Picker';
 import type { AssetRegistry } from '../../assets/AssetRegistry';
 import { clonePieces } from '../../commands/CommandStack';
 import { CONFIG } from '../../config';
@@ -36,7 +38,8 @@ export interface Game {
   pivot: THREE.Group;
   rig: CameraRig;
   construction: Construction;
-  interaction: { enabled: boolean; hideFront(): void };
+  interaction: Pick<InteractionController, 'enabled' | 'hideFront' | 'steer'>;
+  picker: Picker;
   audio: AudioManager;
   assets: AssetRegistry;
   persistence: { toJSON(): string };

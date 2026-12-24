@@ -42,7 +42,7 @@ await page.evaluate(() => window.__adv.btn.click());
 await shot('1-historia-de-frente', 40);
 for (let i = 0; i < 3; i++) await key('Space');
 await eatLong();
-await shot('2-arranca-camara-baja', 30);
+await shot('2-arranca', 30);
 await walk(['ArrowUp'], 14);
 await shot('3-caminando', 1);
 // Flechas según la cámara: → camina hacia la derecha de la pantalla (la cámara no gira con él).
@@ -53,10 +53,15 @@ await walk(['ArrowUp', 'ShiftLeft'], 10);
 await shot('4-corriendo', 1);
 await key('Space');
 await shot('5-salto', 14);
+// C: la vista global.
+await key('KeyC');
+await shot('5b-toda-la-mesa', 70);
+await key('KeyC');
+await walk([], 60);
 // Cubrirse detrás de lo más cercano al nene que sirva (alto, no trepable): la cámara sobre el hombro, se lo ve comer.
 await page.evaluate(() => {
   const mi = window.__adv.mission(), K = mi.kid, s = window.__adv.state();
-  const c = mi.plats.filter((p) => !p.climb && !p.shelter && p.top > 0.03 && p.r < 0.3 && Math.hypot(p.x - K.x, p.z - K.z) > 0.5).sort((a, b) => Math.hypot(a.x - K.x, a.z - K.z) - Math.hypot(b.x - K.x, b.z - K.z))[0];
+  const c = mi.plats.filter((p) => !p.climb && p.top > 0.03 && p.r < 0.3 && Math.hypot(p.x - K.x, p.z - K.z) > 0.5).sort((a, b) => Math.hypot(a.x - K.x, a.z - K.z) - Math.hypot(b.x - K.x, b.z - K.z))[0];
   const u = Math.atan2(c.z - K.z, c.x - K.x);
   Object.assign(s, { x: c.x + Math.cos(u) * (c.r + 0.03), z: c.z + Math.sin(u) * (c.r + 0.03), vx: 0, vz: 0, y: 0 });
 });
@@ -71,25 +76,9 @@ await shot('6b-sale-como-iba', 30);
 await kid({ phase: 'up', t: 0, dur: 1e9, meter: 0 });
 await shot('6c-aviso-va-a-mirar', 20);
 await eatLong();
-// Debajo de un vaso dado vuelta (con brazos): lo levanta y se mete.
-const hasCup = await page.evaluate(() => {
-  const mi = window.__adv.mission(), s = window.__adv.state();
-  const c = mi.plats.find((p) => p.shelter);
-  if (!c) return false;
-  Object.assign(s, { x: c.x + c.r + 0.03, z: c.z + 0.01, vx: 0, vz: 0, y: 0, heading: -Math.PI / 2, cover: -1 });
-  return true;
-});
-if (hasCup) {
-  await walk([], 30);
-  await key('KeyE');
-  await shot('6d-levanta-el-vaso', 16);
-  await shot('6e-debajo-del-vaso', 40);
-  await key('KeyE');
-  await walk([], 20);
-}
 // A la vista del nene: sospecha (?) → te ve (!) con asco → te agarra → te tira al piso.
 await key('ArrowUp');
-await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: 2.35, z: -2.45, cover: -1, hidden: -1, goCover: null }); });
+await page.evaluate(() => { const s = window.__adv.state(); Object.assign(s, { x: 2.35, z: -2.45, cover: -1, goCover: null }); });
 await eatLong();
 await walk([], 40); // que la cámara llegue (el salto de lugar es de la prueba)
 await stare(0.32);

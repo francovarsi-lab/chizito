@@ -172,9 +172,9 @@ export class FightHud {
 <div class="status l"></div><div class="status r"></div><div class="combo l"></div><div class="combo r"></div><div class="warn"></div>
 <div class="ann"></div><div class="flash"></div>
 <div class="keys"><button class="ctl" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>CONTROLES</button></div><button class="mute" type="button" title="Censurar al villano"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="m16 9 6 6M22 9l-6 6"/></svg><span>CENSURAR</span></button>
-<div class="pad"><div class="cap"><div class="ln" style="top:19%"></div><div class="ln" style="top:75%"></div><div class="vl"></div><div class="hd">cabeza</div>
-<div class="q" data-q="LA" style="left:0;top:19%;width:50%;height:56%"></div><div class="q" data-q="RA" style="left:50%;top:19%;width:50%;height:56%"></div>
-<div class="q" data-q="LL" style="left:0;top:75%;width:50%;height:25%"></div><div class="q" data-q="RL" style="left:50%;top:75%;width:50%;height:25%"></div></div></div>
+<div class="pad"><div class="cap"><div class="ln" style="top:19%"></div><div class="ln" style="top:62.5%"></div><div class="vl"></div><div class="hd">cabeza</div>
+<div class="q" data-q="LA" style="left:0;top:19%;width:50%;height:43.5%"></div><div class="q" data-q="RA" style="left:50%;top:19%;width:50%;height:43.5%"></div>
+<div class="q" data-q="LL" style="left:0;top:62.5%;width:50%;height:37.5%"></div><div class="q" data-q="RL" style="left:50%;top:62.5%;width:50%;height:37.5%"></div></div></div>
 <div class="bars"></div><div class="subs"><b></b><span></span></div><div class="intro"><h1></h1><p></p></div><div class="skip">cualquier tecla para saltear la presentación</div>
 <div class="menu"><div class="card"></div></div>`;
     host.appendChild(r);

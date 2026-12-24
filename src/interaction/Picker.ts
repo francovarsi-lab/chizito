@@ -109,6 +109,12 @@ export class Picker {
     return { point: hit.point.clone(), normal: this.averageNormal(meshes, hit.point, n) };
   }
 
+  /** Primer punto de `obj` yendo desde `from` hacia `dir` (mundo); si no lo toca, el mismo `from`. */
+  castObject(from: THREE.Vector3, dir: THREE.Vector3, obj: THREE.Object3D): THREE.Vector3 {
+    this.ray.set(from, dir);
+    return this.ray.intersectObject(obj, true)[0]?.point ?? from;
+  }
+
   /** true si la malla es de una pieza clavada dentro de `obj` (y no de `obj` mismo). */
   private belongsToOtherPiece(m: THREE.Object3D, obj: THREE.Object3D): boolean {
     for (let cur: THREE.Object3D | null = m; cur && cur !== obj; cur = cur.parent) if (cur.userData.pieceId) return true;

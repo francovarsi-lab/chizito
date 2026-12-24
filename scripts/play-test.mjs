@@ -1,4 +1,4 @@
-// Prueba jugable automatizada de la Fase 2: agarrar, apuntar, clavar, girar, atravesar, sacar.
+// Recorrido del constructor con capturas: agarrar, clavar de un toque, hundir, girar, sacar (lo que se comprueba está en clavar-test).
 // Uso: node scripts/play-test.mjs [outDir]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -47,12 +47,10 @@ await shot('01-en-la-mano', 30);
 const ch = await screenOf("c.pivot.position.clone().add(new THREE.Vector3(0.008, 0.004, 0))");
 await page.mouse.move(ch[0], ch[1], { steps: 4 });
 await shot('02-preview', 30);
-// 4. Fijar el punto y elegir el ángulo.
+// 4. Un toque: se clava ahí y queda firme.
 await page.mouse.down(); await page.mouse.up();
-await page.mouse.move(ch[0] + 70, ch[1] - 50, { steps: 6 });
-await page.keyboard.press('ArrowRight');
-await shot('03-apuntando', 10);
-// 5. Mantener apretado: clavar ~1,2 s.
+await shot('03-toque', 40);
+// 5. Mantener apretado sobre la pieza: la hunde más.
 await page.mouse.down();
 await frames(72);
 await page.mouse.up();
@@ -75,9 +73,7 @@ await frames(10);
 const ch2 = await screenOf("c.pivot.position.clone().add(new THREE.Vector3(-0.012, 0.003, 0.004))");
 await page.mouse.move(ch2[0], ch2[1], { steps: 4 });
 await frames(10);
-await page.mouse.down(); await page.mouse.up();
-await page.mouse.move(ch2[0] - 40, ch2[1] - 60, { steps: 5 });
-await page.mouse.down(); await frames(80); await page.mouse.up();
+await page.mouse.down(); await page.mouse.move(ch2[0] - 40, ch2[1] - 60, { steps: 5 }); await frames(80); await page.mouse.up();
 await shot('07-dos-palitos', 6);
 // 9. Shift + mantener: sacarlo del todo (vuelve a la mano).
 await page.keyboard.down('Shift');

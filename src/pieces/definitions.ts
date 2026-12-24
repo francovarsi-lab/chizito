@@ -46,7 +46,7 @@ export const PALITO: PieceDefinition = {
   tailMount: true,
   // Siempre queda afuera ~20 % del largo (≈ 7 mm con 3,5 cm).
   maxDepth: PALITO_LENGTH * 0.8,
-  holdHint: 'tocá el chizito donde lo quieras clavar · en la punta le podés ensartar una aceituna: pega más fuerte, pero más lento',
+  holdHint: 'apretá sobre el chizito y se clava ahí · en la punta le podés ensartar una aceituna: pega más fuerte, pero más lento',
   sounds: CRUNCHY,
 };
 
@@ -75,7 +75,7 @@ export const ACEITUNA: PieceDefinition = {
   mountsOnTail: true,
   canBePierced: true,
   maxDepth: 0,
-  holdHint: 'tocá un palito o escarbadientes clavado para ensartarle la aceituna en la punta',
+  holdHint: 'apretá un palito ya clavado y la aceituna se ensarta en su punta',
   sounds: { pick: 'pick', drop: 'drop', contact: 'crack', insert: 'crunch' },
 };
 
@@ -109,7 +109,7 @@ export const ESCARBADIENTES: PieceDefinition = {
   canBePierced: false,
   tailMount: true,
   maxDepth: ESCARBADIENTES_LENGTH * 0.8,
-  holdHint: 'tocá el chizito donde lo quieras clavar · corta (hace sangrar) · con una aceituna en la punta pega más fuerte, pero más lento',
+  holdHint: 'apretá sobre el chizito y se clava ahí · corta (hace sangrar) · con una aceituna en la punta pega más fuerte, pero más lento',
   sounds: CRUNCHY,
 };
 
@@ -159,7 +159,7 @@ export const PALITO_SELVA: PieceDefinition = {
   maxDepth: SELVA_LENGTH * 0.5,
   // Vara blanda: cilindro de caramelo masticable 4,5 cm × Ø 7,2 mm ≈ 1,8 cm³ × 1,25 g/cm³.
   structure: { kind: 'rod', massGrams: 2.3, rigid: false },
-  holdHint: 'tocá el chizito donde lo quieras clavar · Esc lo devuelve',
+  holdHint: 'apretá sobre el chizito y se clava ahí · Esc lo devuelve',
   sounds: CRUNCHY,
 };
 

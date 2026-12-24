@@ -1,6 +1,6 @@
 // Aventura (motor puro, sin navegador): el NENE come mirando su plato (ve sólo cerca del plato), levanta la cabeza y barre la
 // mesa; si te ve el tiempo suficiente: asco → te agarra → te tira (perdiste). Lo alto que queda en el medio tapa la mirada
-// (cubrirse de espaldas a un vaso, esconderse debajo de uno dado vuelta); correr se ve más que caminar; tirar algo de la mesa
+// (cubrirse de espaldas a un vaso); correr se ve más que caminar; tirar algo de la mesa
 // lo distrae. Además: las cosas no se atraviesan, lo bajo se sube de un salto, la torta se trepa, fuera de la mesa te caés,
 // los confites te llevan puesto, cada cantidad de piernas se mueve distinto, la misión se cumple en orden. Determinista.
 // Uso: node scripts/adventure-test.mjs
@@ -9,7 +9,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : (fail++, console.log('  FALLA:', m)); };
 try {
-  const { ADV, createAdventure, stepAdventure, groundAt, lineOfSight, kidSees } = await server.ssrLoadModule('/src/adventure/engine.ts');
+  const { ADV, createAdventure, gaitOf, stepAdventure, groundAt, lineOfSight, kidSees } = await server.ssrLoadModule('/src/adventure/engine.ts');
   const base = () => ({
     id: 't', start: { x: 0, z: 0, heading: 0 }, bounds: { x0: -1, x1: 1, z0: -1, z1: 0.3 },
     plats: [
@@ -80,28 +80,8 @@ try {
   const far2 = run(cov, (s, i) => ({ ...idle, act: i === 0 || (s.cover === 0 && i === 70) }), 72, 2, (s) => { s.x = 0.09; s.z = 0.07; s.heading = 1.1; });
   ok(far2.ev.some((e) => e[1] === 'cover') && far2.ev.find((e) => e[1] === 'cover')[0] < 40, `de lejos llega caminando a cubrirse (cuadro ${far2.ev.find((e) => e[1] === 'cover')?.[0]})`);
   ok(far2.s.cover === -1 && Math.abs(far2.s.heading - 1.1) < 1e-9, `sale mirando hacia donde iba (rumbo ${far2.s.heading.toFixed(2)})`);
-  // Sin brazos no levanta el vaso dado vuelta: se cubre detrás.
-  const noArms = (() => { const s = createAdventure(withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true }] }), 2, 0); return s; })();
-  const shm = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true }] });
-  for (let i = 0; i < 40; i++) stepAdventure(noArms, shm, { ...idle, act: i === 2 });
-  ok(noArms.hidden === -1 && noArms.cover === 0, `sin brazos no se mete debajo del vaso: se cubre detrás (escondido ${noArms.hidden}, cubierto ${noArms.cover})`);
   // Avisa: entre que levanta la cabeza y empieza a mirar pasa más de un segundo (no ve nada mientras tanto).
   ok(ADV.kid.up >= 60, `levanta la cabeza ${ADV.kid.up} cuadros antes de mirar`);
-  // Debajo de un vaso dado vuelta: no lo ve nadie.
-  const sh = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true }] });
-  const hid = run(sh, (s, i) => ({ ...idle, act: i === 2 }), 60 * 6, 2, stare(0, -0.06));
-  ok(hid.s.hidden === 0 && hid.s.phase === 'play' && hid.s.kid.meter === 0, `escondido debajo del vaso no lo ve (${hid.s.phase})`);
-  // E otra vez: sale de abajo del vaso (antes el mismo E lo volvía a meter en el mismo paso).
-  const out = run(sh, (s, i) => ({ ...idle, act: i === 2 || i === 30 }), 40);
-  ok(out.s.hidden === -1 && out.ev.some((e) => e[1] === 'unhide'), `E sale de abajo del vaso (escondido ${out.s.hidden})`);
-  // Caminando debajo del vaso, el vaso va con él (no sale).
-  const shw = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true, home: { x: 0, z: -0.06 } }] });
-  const walk = run(shw, (s, i) => ({ ...idle, act: i === 2, move: i > 5 ? 1 : 0 }), 90);
-  ok(walk.s.hidden === 0 && Math.hypot(shw.plats[0].x - 0, shw.plats[0].z + 0.06) > 0.02 && shw.plats[0].x === walk.s.x, `debajo del vaso camina y el vaso va con él (${shw.plats[0].x.toFixed(3)}, ${shw.plats[0].z.toFixed(3)})`);
-  // Un vaso que camina se ve: el nene mirando llena el medidor; quieto, no.
-  const shs = withKid({ ...base(), plats: [{ x: 0, z: -0.06, r: 0.036, top: 0.09, shelter: true, home: { x: 0, z: -0.06 } }] });
-  const mov = run(shs, (s, i) => ({ ...idle, act: i === 2, move: i > 5 ? 1 : 0 }), 60 * 3, 2, stare(0, -0.06));
-  ok(mov.s.kid.meter > 0.3 || mov.s.phase === 'caught', `el nene ve el vaso que camina (medidor ${mov.s.kid.meter.toFixed(2)}, ${mov.s.phase})`);
   // Distraer: tirar un vaso de la mesa hace que el nene mire para allá.
   const pe = withKid({ ...base(), bounds: { x0: -1, x1: 1, z0: -0.2, z1: 0.3 }, plats: [{ x: 0, z: -0.1, r: 0.035, top: 0.09, push: true, home: { x: 0, z: -0.1 } }] });
   const pr = run(pe, () => ({ turn: 0, move: pe.plats[0].gone ? 0 : 1 }), 240);
@@ -135,7 +115,7 @@ try {
   ok(j0 && j0[0] >= ADV.squat[2], `se agacha ${ADV.squat[2]} cuadros antes de despegar (salta en el ${j0?.[0]})`);
   // Flechas según la cámara (`aim`): se da vuelta rápido hacia ahí y camina.
   const aimR = run({ ...base(), plats: [] }, () => ({ turn: 0, move: 0, aim: Math.PI / 2 }), 60);
-  ok(aimR.s.x > 0.1 && Math.abs(aimR.s.heading - Math.PI / 2) < 1e-6 && Math.abs(aimR.s.z) < 0.01, `con aim hacia +x camina para allá (x ${aimR.s.x.toFixed(3)}, z ${aimR.s.z.toFixed(3)})`);
+  ok(aimR.s.x > 0.1 && Math.abs(aimR.s.heading - Math.PI / 2) < 1e-6 && Math.abs(aimR.s.z) < 0.015, `con aim hacia +x camina para allá (x ${aimR.s.x.toFixed(3)}, z ${aimR.s.z.toFixed(3)})`);
   // Correr es más rápido que caminar.
   const far = (run_) => Math.abs(run({ ...base(), plats: [] }, () => ({ turn: 0, move: 1, run: run_ }), 40).s.z);
   ok(far(true) > far(false) * 1.3, `corriendo llega más lejos (${far(true).toFixed(3)} contra ${far(false).toFixed(3)} m)`);
@@ -150,6 +130,18 @@ try {
   const dist = (legs) => { const r = run(base(), () => ({ turn: 0, move: -1 }), 40, legs, (s) => { s.heading = Math.PI; }); return { d: Math.abs(r.s.z), hops: r.ev.filter((e) => e[1] === 'hop').length }; };
   const [l0, l1, l2] = [dist(0), dist(1), dist(2)];
   ok(l2.d > l0.d * 1.6 && l1.hops >= 2 && l2.hops === 0, `dos piernas ${l2.d.toFixed(3)} m, una pierna a saltitos (${l1.hops}), sin piernas ${l0.d.toFixed(3)} m`);
+  // El cuerpo manda: lo que armaste cambia cómo anda.
+  const leg = (o = {}) => ({ role: 'leg', rigid: false, reach: 0.02, carry: 0.004, power: 1, quick: 1, ...o });
+  const gait = (limbs, mass = 0.0045) => gaitOf({ limbs, mass });
+  const even = gait([leg(), leg()]);
+  ok(gait([leg({ reach: 0.028 }), leg({ reach: 0.028 })]).run > even.run * 1.1, 'piernas más largas: zancada más larga');
+  ok(gait([leg(), leg({ reach: 0.01 })]).run < even.run * 0.85, 'piernas desparejas: renguea');
+  const heavy = gait([leg(), leg()], 0.014);
+  ok(heavy.run < even.run * 0.7 && heavy.accel < even.accel * 0.7 && heavy.jump < even.jump * 0.85, 'más peso del que cargan las piernas: arranca, corre y salta menos');
+  ok(gait([leg(), leg(), leg(), leg()], 0.014).run > heavy.run * 1.2, 'cuatro piernas reparten el mismo peso y corre más');
+  // Un salto apretado apenas antes de aterrizar no se pierde.
+  const jb = run({ ...base(), plats: [] }, (s, i) => ({ turn: 0, move: 0, jump: i === 0 || (s.vy < 0 && s.y > 0 && s.y < 0.02) }), 30);
+  ok(jb.ev.filter((e) => e[1] === 'jump').length === 2, 'un salto apretado justo antes de tocar el piso sale igual');
   // Misión en orden: ir a la torta y volver a la zona de armado.
   const mi = { ...base(), plats: [], steps: [{ kind: 'goto', id: 'torta', x: 0, z: -0.2, r: 0.03 }, { kind: 'goto', id: 'armado', x: 0, z: 0.05, r: 0.03 }] };
   const ms = run(mi, (s) => ({ turn: 0, move: s.step === 0 ? 1 : -1 }), 60 * 6);

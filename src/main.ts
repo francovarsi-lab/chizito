@@ -186,8 +186,10 @@ async function main() {
     // Las secciones se ven con el cartel abierto o con una pieza en la mano (para saber dónde va a quedar: brazo, pierna o cabeza).
     guides.update(dt, interaction.enabled && (infoCard.open || interaction.holdingType !== null));
     stage.focusTarget.copy(rig.focus);
-    contactShadow.update(stage.renderer);
-    bowlShadow.update(stage.renderer);
+    if (!stage.dry) {
+      contactShadow.update(stage.renderer);
+      bowlShadow.update(stage.renderer);
+    }
     stage.render(dt);
   };
 
@@ -222,7 +224,10 @@ async function main() {
     if (wantsIntro) startIntro();
     Object.assign((window as unknown as { __chizito: object }).__chizito, {
       renderFrames: (n: number, dt = 1 / 60) => {
-        for (let i = 0; i < n; i++) frame(dt);
+        for (let i = 0; i < n; i++) {
+          stage.dry = i < n - 1;
+          frame(dt);
+        }
         return canvas.toDataURL('image/png');
       },
       startGame,

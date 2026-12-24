@@ -39,6 +39,8 @@ export class Stage {
   private focusDistance = 0.2;
   /** Regulador de calidad: si no llega a ~50 fps baja un escalón (nunca vuelve a subir). La pelea lo apaga y usa el suyo. */
   autoQuality = !new URLSearchParams(location.search).has('capture');
+  /** Capturas: avanzar cuadros sin dibujarlos (sólo se dibuja el último). */
+  dry = false;
   /** Escalón actual (0 = todo; `?calidad=N` lo fija de entrada). */
   quality = 0;
   private ao: { enabled: boolean } | null = null;
@@ -203,6 +205,7 @@ export class Stage {
     const d = this.camera.position.distanceTo(this.focusTarget);
     this.focusDistance += (d - this.focusDistance) * Math.min(1, dt * 6);
     this.dof.focusDistance = this.focusDistance;
+    if (this.dry) return;
     this.composer.render(dt);
     this.govern();
   }

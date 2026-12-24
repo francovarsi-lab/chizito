@@ -301,7 +301,7 @@ export function buildParty(): Party {
     stripe.position.y = 0.045;
     g.add(body, stripe);
     g.position.set(x, y, z);
-    g.userData.adv = upside ? 'shelter' : y > 0 ? '' : 'push';
+    g.userData.adv = upside ? 'whole' : y > 0 ? '' : 'push';
     group.add(g);
   };
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);

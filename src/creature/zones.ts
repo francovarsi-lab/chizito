@@ -2,11 +2,12 @@
  * Secciones del chizito, compartidas por el constructor (la línea punteada y los carteles) y la pelea (qué es brazo y qué es
  * pierna). Sin imports: lo usan el juego y el intérprete.
  *
- * A lo largo del eje largo (desde el centro, en fracción de medio largo): abajo de `legBelow` = PIERNAS (un pedazo chico),
+ * A lo largo del eje largo (desde el centro, en fracción de medio largo): abajo de `legBelow` = PIERNAS (el 37 % de abajo: con
+ * el 25 % la punta redonda se comía casi toda la sección y lo que uno ponía de pierna salía brazo),
  * arriba de `headAbove` = CABEZA (no es brazo: escudo, un chupetín porque sí), el resto = BRAZOS. Izquierda y derecha, como
  * se ve el chizito al armarlo (de frente, con la cara de la F hacia uno): izquierda = +Y del chizito raíz.
  */
-export const ZONES = { legBelow: -0.5, headAbove: 0.62 } as const;
+export const ZONES = { legBelow: -0.25, headAbove: 0.62 } as const;
 
 export type Zone = 'head' | 'arm' | 'leg';
 export type Side = 'L' | 'R';

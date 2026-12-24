@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { QUAD_KEYS, ZONES } from '../creature/zones';
 
 /**
- * Línea punteada sobre el chizito: lo divide en CABEZA (arriba, no es brazo), BRAZOS (al medio) y PIERNAS (un pedazo chico
- * abajo), y en izquierda/derecha como se ve al armarlo. Cada sección lleva su cartel con la tecla que la maneja en la pelea
+ * Línea punteada sobre el chizito: lo divide en CABEZA (arriba, no es brazo), BRAZOS (al medio) y PIERNAS (abajo), y en izquierda/derecha como se ve al armarlo. Cada sección lleva su cartel con la tecla que la maneja en la pelea
  * (Q/W brazos, A/S piernas). Son las MISMAS secciones que usa la pelea (`creature/zones.ts`).
  *
  * Vive aparte de la construcción (copia el giro del chizito cada cuadro): no es una pieza, no se agarra, no entra al archivo.
@@ -49,6 +48,7 @@ export class ZoneGuides {
       bb.union(mesh.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld)));
     });
     const half = (bb.max.x - bb.min.x) / 2;
+    this.pivot.userData.half = half; // medio largo real: lo usan el clavado y la aventura para saber en qué sección cae algo
     const r = Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2;
     // Radio de la cápsula a la altura x (las puntas son redondas), apenas por fuera de la superficie.
     const R = (x: number): number => 1.1 * r * Math.sqrt(Math.max(0, 1 - Math.max(0, Math.abs(x) - (half - r)) ** 2 / (r * r)));

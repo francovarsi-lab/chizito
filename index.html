@@ -76,15 +76,6 @@
       @keyframes boot-hop { 0%, 100% { transform: translateY(0) scale(1.12, 0.88); } 18% { transform: translateY(-6px) scale(0.92, 1.1); } 50% { transform: translateY(-42px) scale(1, 1) rotate(8deg); } 82% { transform: translateY(-4px) scale(0.95, 1.06); } }
       @keyframes boot-sh { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(0.55); opacity: 0.4; } }
       @keyframes boot-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
-      #angle {
-        position: fixed; left: 0; top: 0; pointer-events: none; user-select: none;
-        padding: 3px 8px; border-radius: 999px;
-        font: 600 11px/1 "Nunito", ui-rounded, system-ui, sans-serif; letter-spacing: 0.03em;
-        color: rgba(110, 76, 82, 0.85); background: rgba(255, 250, 247, 0.5);
-        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-        white-space: nowrap; transition: opacity 0.35s ease;
-      }
-      #angle.hidden { opacity: 0; }
       /* Carteles de las secciones del chizito (sobre la línea punteada): qué tecla maneja cada parte en la pelea. */
       #zone-tags { position: fixed; inset: 0; pointer-events: none; z-index: 1; transition: opacity 0.3s; }
       #zone-tags .zt {

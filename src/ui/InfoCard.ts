@@ -60,10 +60,10 @@ export class InfoCard {
     this.el = document.createElement('div');
     this.el.id = 'info';
     this.el.innerHTML = `<h2>ELEGÍ LOS INGREDIENTES</h2>
-<div class="row"><div class="chz"><i style="top:19%"></i><i style="top:75%"></i><u></u>
-<span style="left:0;right:0;top:3%;font-size:8px">cabeza</span><span style="left:0;width:50%;top:19%;height:56%">${K.LA}</span><span style="left:50%;width:50%;top:19%;height:56%">${K.RA}</span>
-<span style="left:0;width:50%;top:75%;height:25%">${K.LL}</span><span style="left:50%;width:50%;top:75%;height:25%">${K.RL}</span></div>
-<div>La línea punteada divide al chizito para pelear: arriba los <b>brazos</b> (<kbd>${K.LA}</kbd> izquierda, <kbd>${K.RA}</kbd> derecha), abajo las <b>piernas</b>, un pedacito (<kbd>${K.LL}</kbd> <kbd>${K.RL}</kbd>). <kbd>${GUARD_KEY}</kbd> se cubre.</div></div>
+<div class="row"><div class="chz"><i style="top:19%"></i><i style="top:62.5%"></i><u></u>
+<span style="left:0;right:0;top:3%;font-size:8px">cabeza</span><span style="left:0;width:50%;top:19%;height:43.5%">${K.LA}</span><span style="left:50%;width:50%;top:19%;height:43.5%">${K.RA}</span>
+<span style="left:0;width:50%;top:62.5%;height:37.5%">${K.LL}</span><span style="left:50%;width:50%;top:62.5%;height:37.5%">${K.RL}</span></div>
+<div>La línea punteada divide al chizito para pelear: arriba los <b>brazos</b> (<kbd>${K.LA}</kbd> izquierda, <kbd>${K.RA}</kbd> derecha), abajo las <b>piernas</b> (<kbd>${K.LL}</kbd> <kbd>${K.RL}</kbd>). <kbd>${GUARD_KEY}</kbd> se cubre.</div></div>
 <ul>
 <li>Tocá un recipiente y clavá lo que quieras: palitos, escarbadientes, palitos de la selva…</li>
 <li>En la <b>cabeza</b> no hay brazo: lo que pongas ahí pesa y protege.</li>

@@ -1,10 +1,9 @@
 /**
  * Capa de ayudas mínimas (sin HUD): una línea de ayuda discreta por situación, que aparece sólo la
- * primera vez y se desvanece, y el ángulo de entrada junto al palito. H oculta/muestra todo.
+ * primera vez y se desvanece. H oculta/muestra todo.
  */
 export class Overlay {
   private readonly help: HTMLElement;
-  private readonly angle: HTMLElement;
   private readonly shown = new Set<string>();
   private hideTimer = 0;
   private readonly factCard: HTMLElement;
@@ -21,9 +20,6 @@ export class Overlay {
     document.body.appendChild(this.factCard);
 
     this.help = document.getElementById('help')!;
-    this.angle = document.createElement('div');
-    this.angle.id = 'angle';
-    document.body.appendChild(this.angle);
   }
 
   /** Muestra una ayuda (sólo la primera vez que se pide esa clave). */
@@ -77,20 +73,6 @@ export class Overlay {
 
   toggle(): void {
     this.hidden = !this.hidden;
-    if (this.hidden) {
-      this.help.classList.add('hidden');
-      this.angle.classList.add('hidden');
-    }
-  }
-
-  /** Texto del ángulo en una posición de pantalla (px CSS), o null para ocultarlo. */
-  setAngle(text: string | null, x = 0, y = 0): void {
-    if (text === null || this.hidden) {
-      this.angle.classList.add('hidden');
-      return;
-    }
-    this.angle.textContent = text;
-    this.angle.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    this.angle.classList.remove('hidden');
+    if (this.hidden) this.help.classList.add('hidden');
   }
 }

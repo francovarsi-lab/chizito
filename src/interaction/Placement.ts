@@ -23,11 +23,6 @@ export class Aim {
   tiltY = 0;
   depth = -AIM_GAP;
   spin = 0;
-  /** Una vez que la punta entra, el ángulo queda trabado. */
-  get locked(): boolean {
-    return this.depth > 0;
-  }
-
   /** Fija el marco en el punto: n y la "derecha" de la cámara, ambos ya en el espacio del padre. */
   setFrame(entry: THREE.Vector3, normal: THREE.Vector3, cameraRight: THREE.Vector3): void {
     this.entry.copy(entry);
@@ -40,7 +35,6 @@ export class Aim {
 
   /** Suma inclinación (rad) respetando el límite de 85° respecto de la normal. */
   addTilt(dx: number, dy: number): void {
-    if (this.locked) return;
     this.tiltX = THREE.MathUtils.clamp(this.tiltX + dx, -MAX_TILT, MAX_TILT);
     this.tiltY = THREE.MathUtils.clamp(this.tiltY + dy, -MAX_TILT, MAX_TILT);
     // Ángulo total = acos(cos tx · cos ty): si se pasa, se escalan ambos.
@@ -49,6 +43,12 @@ export class Aim {
       this.tiltX *= 0.97;
       this.tiltY *= 0.97;
     }
+  }
+
+  /** Inclina la pieza para que su eje saliente sea `d` (local al padre). */
+  pointTo(d: THREE.Vector3): void {
+    this.tiltX = this.tiltY = 0;
+    this.addTilt(Math.asin(THREE.MathUtils.clamp(d.dot(this.u), -1, 1)), Math.atan2(d.dot(this.v), d.dot(this.normal)));
   }
 
   /** Eje saliente del palito (de la punta hacia la cola), local al padre. */
@@ -71,12 +71,6 @@ export class Aim {
     position.copy(this.entry).addScaledVector(a, -this.depth);
     quaternion.setFromUnitVectors(Y_UP, a);
     quaternion.multiply(SPIN.setFromAxisAngle(Y_UP, this.spin));
-  }
-
-  /** Ángulos para mostrar: respecto de la superficie, en cada eje (90° = perpendicular). */
-  displayAngles(): [number, number] {
-    const d = THREE.MathUtils.radToDeg;
-    return [Math.round(90 - Math.abs(d(this.tiltX))), Math.round(90 - Math.abs(d(this.tiltY)))];
   }
 
   /** Vuelca el estado al formato persistible de la pieza. */
