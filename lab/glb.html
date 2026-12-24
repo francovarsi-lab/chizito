@@ -1,0 +1,19 @@
+<!doctype html><html><body style="margin:0"><canvas id="c" width="1500" height="750"></canvas>
+<script type="module">
+// Mira un GLB de los cuatro costados: ?u=/ruta.glb
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { prepareGlb } from '/src/assets/AssetRegistry.ts';
+const q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.toneMapping = THREE.NeutralToneMapping; r.autoClear = false; r.setScissorTest(true);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a2a30');
+scene.add(new THREE.HemisphereLight('#ffffff', '#554433', 1.8));
+const d = new THREE.DirectionalLight('#fff4e0', 2.2); d.position.set(2, 4, 5); scene.add(d);
+const g = (await new GLTFLoader().loadAsync(q.get('u'))).scene; prepareGlb(g); scene.add(g);
+const b = new THREE.Box3().setFromObject(g); const c = b.getCenter(new THREE.Vector3()); const s = b.getSize(new THREE.Vector3()).length();
+[0, 1, 2, 3].forEach((i) => { const a = (i * Math.PI) / 2; const cam = new THREE.PerspectiveCamera(30, 0.5, 0.01, 50);
+  cam.position.set(c.x + Math.sin(a) * s * 2.6, c.y + s * 0.2, c.z + Math.cos(a) * s * 2.6); cam.lookAt(c);
+  r.setViewport(i * 375, 0, 375, 750); r.setScissor(i * 375, 0, 375, 750); r.render(scene, cam); });
+document.body.dataset.ready = '1';
+</script></body></html>

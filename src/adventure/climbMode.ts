@@ -367,7 +367,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (e.type === 'summit') {
         mode = 'summit';
         sT = 0;
-        audio('round', 0.9);
+        audio('logro', 0.9);
         gripEl.style.display = heightEl.style.display = handsEl.style.display = 'none';
         bwarn.style.display = 'none';
         grabEl.classList.remove('on');
@@ -901,7 +901,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     const p = run!;
     for (const e of p.events) {
       if (e.type === 'hit') {
-        audio('golpe', 0.7);
+        audio('arandano', 1);
         audio('rompe', 0.4);
         shake = 0.022;
         g.stage.aberration.offset.set(0.006, 0.002);
@@ -910,7 +910,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
         once('aviso', true, () => ctx.say('¡CUIDADO CON LA VELA!<small>cada golpe la apaga; los banderines la avivan</small>', 2));
       }
       if (e.type === 'gate') {
-        audio('pick', 0.7);
+        audio('aro', 0.7);
         hill.gate(p.gate);
         runEl.querySelectorAll('.hill s')[p.gate]?.classList.add('ok');
       }
@@ -918,14 +918,14 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
         audio('zumbido', 0.5);
         ctx.say('¡A VOLAR!', 0.9);
       }
-      if (e.type === 'jump') audio('pasito', 0.5);
+      if (e.type === 'jump') audio('salto', 0.7);
       if (e.type === 'land') {
         audio('drop', 0.5);
         squat = 1;
         hill.splash(hill.point(p.s, p.w), 18, 0.32);
       }
       if (e.type === 'out') {
-        audio('ko', 0.5);
+        audio('apaga', 1);
         lastShot = -1;
         ctx.say('¡SE APAGÓ!<small>de nuevo desde el último banderín</small>', 1.8);
       }
@@ -1046,7 +1046,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     amb.update(t, dt, talking ? Math.abs(Math.sin(t * 13)) : 0);
     hill.skis([], UP, UP);
     once('llegue', t > 0.25, () => ctx.subtitle('¡Llegué! ¡Les traje el fuego!', 1.35));
-    once('fiesta', t > 0.1, () => audio('round', 0.6));
+    once('fiesta', t > 0.1, () => audio('logro', 0.7));
     once('mama', t > AMB.shadow + 0.1, () => ctx.subtitle('—¡Mi amooor! ¡Te olvidaste la vianda!', 1.15));
     once('plaf', after > 0, () => {
       shake = 0.06;
@@ -1058,7 +1058,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     once('tiembla', t > AMB.rattle, () => audio('crunch', 0.7));
     once('tapa', t > AMB.pop, () => {
       shake = 0.02;
-      audio('escudo', 1);
+      audio('caja', 1);
     });
     once('habla1', t > AMB.talk, () => {
       audio('brocoloco-frase1', 1);

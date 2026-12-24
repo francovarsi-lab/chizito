@@ -200,7 +200,7 @@ export function startFly(ctx: FlyCtx): FlyMode {
     // Cada doblez: rápido y asentado, con un rebotito de la hoja.
     const step = Math.floor(k) + sm(k % 1, 0.1, 0.62);
     fold(Math.min(3, step));
-    for (let i = 0; i < 3; i++) once(`doblez${i}`, k > i + 0.1, () => audio('pick', 1));
+    for (let i = 0; i < 3; i++) once(`doblez${i}`, k > i + 0.1, () => audio('papel', 1));
     const hop = THREE.MathUtils.clamp((t - TAKE.fold) / (TAKE.hop - TAKE.fold), 0, 1);
     const run = Math.max(0, t - TAKE.look) / (TAKE.go - TAKE.look);
     const pos = at(pad, 0.17 * run * run, 0, hop > 0.98 ? 0 : 0.006 * Math.sin((k % 1) * Math.PI));
@@ -219,12 +219,12 @@ export function startFly(ctx: FlyCtx): FlyMode {
       head = c;
     } else {
       once('arriba', true, () => {
-        audio('drop', 1);
+        audio('papel', 0.8);
         ctx.subtitle('—Ahí abajo está la caja del KIOSCO. ¡Nos vamos a casa!', 2.4);
       });
       head = ride(dt, pos, S.yaw, 0, Math.sin(t * 3) * 0.03);
     }
-    once('larga', run > 0, () => audio('zumbido', 0.8));
+    once('larga', run > 0, () => audio('avion', 0.9));
     const s = t < TAKE.fold ? 0 : t < TAKE.hop + 0.35 ? 1 : t < TAKE.look ? 2 : 3;
     const cut = s !== shot;
     shot = s;
@@ -260,8 +260,7 @@ export function startFly(ctx: FlyCtx): FlyMode {
           const d = rt.clone().multiplyScalar(Math.cos((i / 12) * 7)).addScaledVector(UP, Math.sin((i / 12) * 7));
           crumbs.emit(c.clone().addScaledVector(d, 0.15), d, 2);
         }
-        audio('crunch', 1);
-        audio('combo', 0.35 + e.i * 0.03);
+        audio('aro', 0.7 + e.i * 0.02);
       }
       if (e.type === 'miss') once('miss', true, () => ctx.say('¡SE TE PASÓ UN ARO!<small>sin aros no llegás: buscá la flecha</small>', 1.8));
       if (e.type === 'stall') {
@@ -270,7 +269,7 @@ export function startFly(ctx: FlyCtx): FlyMode {
       }
       if (e.type === 'crash') {
         shake = 0.02;
-        audio(e.id === 'globo' ? 'zumbido' : 'golpe', 1);
+        audio(e.id === 'globo' ? 'salto' : 'caja', 1);
         const face = new THREE.Vector3(p.x, p.y, p.z);
         crumbs.emit(face, new THREE.Vector3(-Math.sin(p.yaw), 0.6, Math.cos(p.yaw)), 10);
         ctx.drama(({ globo: '¡BOING!', chicle: '¡PEGADO!', piso: '¡AL PISO!', mantel: '¡EL MANTEL!' } as Record<string, string>)[e.id] ?? '¡CRASH!', 0.9);
@@ -381,13 +380,13 @@ export function startFly(ctx: FlyCtx): FlyMode {
     once('vienen', t > LAND.come, () => {
       ctx.drama('¡VIENEN TODOS!', 1.6);
       audio('japish', 1);
-      audio('zumbido', 0.8);
+      audio('avion', 0.9);
     });
     const come = THREE.MathUtils.clamp((t - LAND.come + 1.3) / (LAND.close + 1.1 - LAND.come), 0, 1);
     view.family(come);
     const shut = sm(t, LAND.close, LAND.close + 0.7);
     view.lid(shut);
-    once('cierra', t > LAND.close + 0.55, () => audio('escudo', 0.8));
+    once('cierra', t > LAND.close + 0.55, () => audio('caja', 1));
     const s = t < LAND.call ? 0 : t < LAND.close - 1.4 ? 1 : 2;
     const cut = s !== shot;
     shot = s;

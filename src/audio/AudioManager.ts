@@ -17,13 +17,14 @@ import { probeFile } from '../assets/probe';
  *  (se enciende la vela), rugido (EL BROCOLOCO ruge), brocoloco-frase1/2/3, huevo-frase1/2/3,
  *  quinoa-frase1/2/3 (la voz de cada rival en su presentación: ver los subtítulos en `RIVALS` de mount.ts),
  *  poder-carga (carga un poder), poder-queso, poder-rodada, poder-metralla
+ *  Aventura: paso, salto, mano (se clava en la torta), aro, papel, avion, caja, logro, apaga (la vela), latido…
  *
  * Aventura: caida (suena justo cuando el chizito se cae de la mesa, en cámara súper lenta; si el archivo existe, la cámara lenta
  *  dura lo mismo que el audio, entre 3 y 14 s); nene-hmm (el nene levanta la cabeza o sospecha), nene-asco (¡IUUU! te vio), nene-tira
  *  (te revolea al piso).
  */
-export type SoundId = 'pick' | 'drop' | 'crack' | 'crunch' | 'out' | 'golpe' | 'golpe-pesado' | 'bloqueo' | 'zumbido' | 'pifio' | 'escudo' | 'ko' | 'round' | 'pelea' | 'combo' | 'japish' | 'tuki' | 'pimba' | 'soplamoco' | 'risa' | 'musica-pelea' | 'apagon' | 'vela' | 'rugido' | 'brocoloco-frase1' | 'brocoloco-frase2' | 'brocoloco-frase3' | 'huevo-frase1' | 'huevo-frase2' | 'huevo-frase3' | 'quinoa-frase1' | 'quinoa-frase2' | 'quinoa-frase3' | 'poder-carga' | 'poder-queso' | 'poder-rodada' | 'poder-metralla' | 'atajada' | 'guardia-rota' | 'barrida' | 'pasito' | 'poder-nube' | 'poder-trompo' | 'poder-carozo' | 'poder-acupuntura' | 'poder-muralla' | 'poder-olor' | 'poder-arbolitos' | 'poder-raices' | 'poder-cascaras' | 'poder-avalancha' | 'poder-rearme' | 'musica-brocoloco' | 'musica-huevo' | 'musica-quinoa' | 'caida' | 'nene-hmm' | 'nene-asco' | 'nene-tira' | 'escalada-agarre' | 'escalada-resbala' | 'arandano' | 'duda' | 'vela-levanta' | 'globo-fuego' | 'derrite' | 'esqui' | 'viento' | 'mano' | 'agarrate' | 'rompe' | 'miedo' | 'latido';
-const IDS: SoundId[] = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido'];
+const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga'] as const;
+export type SoundId = (typeof IDS)[number];
 
 const EXTENSIONS: [string, number[]][] = [
   ['ogg', [0x4f, 0x67, 0x67, 0x53]], // OggS
@@ -144,8 +145,8 @@ export class AudioManager {
       src.start();
       return;
     }
-    // Sin archivo propio: suenan como el más parecido (ids listos para grabar).
-    const alias: Partial<Record<SoundId, SoundId>> = { tuki: 'japish', atajada: 'bloqueo', 'guardia-rota': 'escudo', barrida: 'golpe-pesado', pasito: 'drop', 'poder-nube': 'poder-queso', 'poder-trompo': 'zumbido', 'poder-carozo': 'golpe-pesado', 'poder-acupuntura': 'golpe', 'poder-muralla': 'escudo', 'poder-olor': 'poder-queso', 'poder-arbolitos': 'poder-metralla', 'poder-cascaras': 'poder-metralla', 'poder-avalancha': 'poder-metralla', 'poder-rearme': 'poder-carga', caida: 'zumbido', 'nene-hmm': 'pifio', 'nene-asco': 'risa', 'nene-tira': 'zumbido', 'escalada-agarre': 'crunch', 'escalada-resbala': 'zumbido', arandano: 'drop', duda: 'pifio', 'vela-levanta': 'poder-carga', 'globo-fuego': 'golpe-pesado', derrite: 'poder-queso', esqui: 'zumbido', viento: 'poder-queso', mano: 'crunch', agarrate: 'bloqueo', rompe: 'escudo', miedo: 'pifio' };
+    // Sin archivo propio: los que son lo MISMO comparten sonido; lo demás tiene el suyo abajo.
+    const alias: Partial<Record<SoundId, SoundId>> = { atajada: 'bloqueo', 'guardia-rota': 'escudo', 'poder-nube': 'poder-queso', 'poder-olor': 'poder-queso', 'escalada-agarre': 'mano' };
     if (alias[id]) return this.play(alias[id]!, intensity);
     switch (id) {
       case 'crack':
@@ -280,6 +281,158 @@ export class AudioManager {
         for (let k = 0; k < 6; k++) this.tone({ f0: 70, f1: 55, dur: 0.18, gain: 0.45, delay: k * 0.12, type: 'triangle' });
         this.burst({ freq: 300, q: 0.7, dur: 0.8, gain: 0.4, type: 'lowpass', attack: 0.1 });
         break;
+      // ── Aventura: cada acción con SU sonido (madera, bizcochuelo, papel, cartón, fruta) ──
+      case 'paso':
+        // Punta de palito sobre el mantel.
+        this.tone({ f0: 760 + Math.random() * 160, f1: 420, dur: 0.022, gain: 0.2 * intensity, type: 'triangle' });
+        this.burst({ freq: 420, q: 0.7, dur: 0.03, gain: 0.3 * intensity, type: 'lowpass' });
+        break;
+      case 'pasito':
+        for (const d of [0, 0.07]) this.tone({ f0: 620, f1: 340, dur: 0.03, gain: 0.3 * intensity, type: 'triangle', delay: d });
+        break;
+      case 'salto':
+        this.tone({ f0: 230, f1: 560, dur: 0.13, gain: 0.3 * intensity, type: 'triangle' });
+        break;
+      case 'mano':
+        // Palito que se clava en el bizcochuelo: toc blando y miguitas.
+        this.tone({ f0: 340, f1: 170, dur: 0.06, gain: 0.42 * intensity, type: 'triangle' });
+        this.burst({ freq: 520, q: 0.7, dur: 0.07, gain: 0.45 * intensity, type: 'lowpass' });
+        this.crackle(3, 0.08, 0.1 * intensity);
+        break;
+      case 'agarrate':
+        // Se agarra de golpe: dos tocs secos y el bizcochuelo que cede.
+        this.tone({ f0: 480, f1: 210, dur: 0.07, gain: 0.55 * intensity, type: 'triangle' });
+        this.tone({ f0: 420, f1: 180, dur: 0.08, gain: 0.5 * intensity, type: 'triangle', delay: 0.07 });
+        this.burst({ freq: 600, q: 0.6, dur: 0.14, gain: 0.5 * intensity, type: 'lowpass', delay: 0.02 });
+        this.crackle(7, 0.2, 0.16 * intensity);
+        break;
+      case 'escalada-resbala':
+        // Rasguña la pared para abajo: raspones cada vez más graves.
+        for (let k = 0; k < 9; k++) this.burst({ freq: 2100 - k * 150, q: 3.5, dur: 0.05, gain: 0.32 * intensity, delay: k * 0.05 + Math.random() * 0.015 });
+        this.tone({ f0: 760, f1: 230, dur: 0.5, gain: 0.1 * intensity, type: 'triangle', vibrato: 16 });
+        break;
+      case 'miedo':
+        // Aspira y se le escapa un gritito finito.
+        this.burst({ freq: 1300, sweep: 2800, q: 1.4, dur: 0.2, gain: 0.2 * intensity, attack: 0.14 });
+        this.voice(['a'], 2.5, 0.2, 0.2, true);
+        break;
+      case 'latido':
+        this.tone({ f0: 74, f1: 42, dur: 0.16, gain: 1 * intensity });
+        this.tone({ f0: 66, f1: 38, dur: 0.18, gain: 0.7 * intensity, delay: 0.2 });
+        break;
+      case 'duda':
+        this.tone({ f0: 392, f1: 388, dur: 0.35, gain: 0.16 * intensity, type: 'triangle' });
+        this.tone({ f0: 311, f1: 305, dur: 0.6, gain: 0.16 * intensity, type: 'triangle', delay: 0.3, vibrato: 5 });
+        break;
+      case 'caida':
+        // Silbato que baja y el aire que se levanta alrededor.
+        this.tone({ f0: 1250, f1: 170, dur: 3.2, gain: 0.13 * intensity, type: 'triangle', vibrato: 5, attack: 0.05 });
+        this.burst({ freq: 260, sweep: 1500, q: 0.8, dur: 3.4, gain: 0.3 * intensity, attack: 1.8 });
+        break;
+      case 'rompe':
+        // Chizito que se hace pedazos.
+        this.burst({ freq: 1900, q: 0.9, dur: 0.07, gain: 0.7 * intensity });
+        this.tone({ f0: 210, f1: 60, dur: 0.12, gain: 0.5 * intensity });
+        this.crackle(22, 0.45, 0.35 * intensity);
+        break;
+      case 'arandano':
+        // Fruta blanda que pega: ¡plop!
+        this.tone({ f0: 190, f1: 430, dur: 0.07, gain: 0.5 * intensity });
+        this.burst({ freq: 700, q: 0.8, dur: 0.06, gain: 0.35 * intensity, type: 'lowpass' });
+        break;
+      case 'nene-hmm':
+        // «¿Mmm?» con la boca llena.
+        this.tone({ f0: 165, f1: 235, dur: 0.45, gain: 0.4 * intensity, type: 'sawtooth', lp: 420, vibrato: 6, attack: 0.06 });
+        break;
+      case 'nene-asco':
+        this.voice(['i', 'u', 'u', 'u'], 1.55, 0, 0.2, true);
+        break;
+      case 'nene-tira':
+        this.voice(['a'], 1.3, 0, 0.18, true);
+        this.burst({ freq: 260, sweep: 1700, q: 1.6, dur: 0.4, gain: 0.5 * intensity, attack: 0.16, delay: 0.08 });
+        break;
+      case 'vela-levanta':
+        this.tone({ f0: 262, f1: 523, dur: 0.7, gain: 0.2 * intensity, type: 'triangle', attack: 0.1 });
+        this.burst({ freq: 900, q: 0.5, dur: 0.7, gain: 0.2 * intensity, type: 'lowpass', attack: 0.2 });
+        break;
+      case 'globo-fuego':
+        this.burst({ freq: 3400, q: 0.6, dur: 0.06, gain: 0.9 * intensity });
+        this.burst({ freq: 900, sweep: 180, q: 0.5, dur: 1.1, gain: 0.8 * intensity, type: 'lowpass', attack: 0.04, delay: 0.04 });
+        this.tone({ f0: 90, f1: 34, dur: 0.6, gain: 0.8 * intensity });
+        break;
+      case 'derrite':
+        // Yogur espeso: glup, glup.
+        for (let k = 0; k < 7; k++) this.tone({ f0: 110 + Math.random() * 70, f1: 230 + Math.random() * 110, dur: 0.12, gain: 0.34 * intensity, delay: k * 0.17 + Math.random() * 0.06 });
+        break;
+      case 'esqui':
+        this.burst({ freq: 700, sweep: 1500, q: 0.7, dur: 0.9, gain: 0.4 * intensity, attack: 0.25 });
+        break;
+      case 'viento':
+      case 'avion':
+        // Papel que corta el aire.
+        this.burst({ freq: 420, sweep: 1500, q: 1, dur: 0.75, gain: 0.45 * intensity, attack: 0.3 });
+        for (let k = 0; k < 5; k++) this.burst({ freq: 2600, q: 1.2, dur: 0.03, gain: 0.1 * intensity, delay: 0.1 + k * 0.06 });
+        break;
+      case 'papel':
+        for (let k = 0; k < 6; k++) this.burst({ freq: 3000 + Math.random() * 3200, q: 1.1, dur: 0.03 + Math.random() * 0.03, gain: 0.26 * intensity, delay: Math.random() * 0.16 });
+        break;
+      case 'caja':
+        // Tapa de cartón (o de tupper): golpe hueco.
+        this.tone({ f0: 165, f1: 88, dur: 0.13, gain: 0.6 * intensity, type: 'triangle' });
+        this.burst({ freq: 750, q: 0.6, dur: 0.1, gain: 0.6 * intensity, type: 'lowpass' });
+        break;
+      case 'aro':
+        // Mordisco al aro y dos campanitas.
+        this.crackle(9, 0.12, 0.3 * intensity);
+        this.tone({ f0: 784, f1: 784, dur: 0.16, gain: 0.2 * intensity, type: 'triangle', delay: 0.03 });
+        this.tone({ f0: 1175, f1: 1175, dur: 0.28, gain: 0.2 * intensity, type: 'triangle', delay: 0.1 });
+        break;
+      case 'logro':
+        [523, 659, 784, 1047].forEach((f, k) => this.tone({ f0: f, f1: f, dur: k === 3 ? 0.7 : 0.22, gain: 0.24 * intensity, type: 'triangle', delay: k * 0.1 }));
+        break;
+      case 'apaga':
+        // Llama que se apaga: pssst.
+        this.burst({ freq: 5200, sweep: 2200, q: 0.6, dur: 0.5, gain: 0.35 * intensity, attack: 0.01 });
+        break;
+      // ── Poderes y gestos de la pelea que antes sonaban a otra cosa ──
+      case 'tuki':
+        this.voice(['tu', 'ki'], 1.35, 0, 0.1);
+        this.tone({ f0: 180, f1: 60, dur: 0.12, gain: 0.45 * intensity, delay: 0.1 });
+        break;
+      case 'barrida':
+        this.burst({ freq: 350, sweep: 1200, q: 1.4, dur: 0.22, gain: 0.45 * intensity, attack: 0.08 });
+        this.tone({ f0: 150, f1: 48, dur: 0.2, gain: 0.7 * intensity, delay: 0.18 });
+        break;
+      case 'poder-trompo':
+        for (let k = 0; k < 3; k++) this.burst({ freq: 320, sweep: 1700, q: 1.8, dur: 0.3, gain: 0.5 * intensity, attack: 0.14, delay: k * 0.28 });
+        break;
+      case 'poder-carozo':
+        this.tone({ f0: 320, f1: 900, dur: 0.05, gain: 0.6 * intensity });
+        this.burst({ freq: 1600, sweep: 700, q: 2.5, dur: 0.25, gain: 0.35 * intensity, delay: 0.04 });
+        break;
+      case 'poder-acupuntura':
+        for (let k = 0; k < 5; k++) this.burst({ freq: 5200, q: 5, dur: 0.02, gain: 0.6 * intensity, delay: k * 0.08, lowFreq: 300 });
+        break;
+      case 'poder-muralla':
+        for (let k = 0; k < 3; k++) this.tone({ f0: 150 - k * 22, f1: 70, dur: 0.14, gain: 0.6 * intensity, type: 'triangle', delay: k * 0.11 });
+        this.crackle(8, 0.3, 0.2 * intensity);
+        break;
+      case 'poder-arbolitos':
+        // Hojas que se sacuden y caen.
+        for (let k = 0; k < 16; k++) this.burst({ freq: 3600 + Math.random() * 2600, q: 0.9, dur: 0.05, gain: 0.16 * intensity, delay: k * 0.07 + Math.random() * 0.04, attack: 0.012 });
+        break;
+      case 'poder-cascaras':
+        for (let k = 0; k < 9; k++) this.burst({ freq: 3800 + Math.random() * 1800, q: 5, dur: 0.018, gain: 0.45 * intensity, delay: k * 0.05 + Math.random() * 0.03 });
+        break;
+      case 'poder-avalancha':
+      case 'poder-rearme': {
+        // Miles de granitos corriendo: la ola crece y rompe; al rearmarse, sube.
+        const up = id === 'poder-rearme';
+        this.burst({ freq: up ? 900 : 500, sweep: up ? 3200 : 1400, q: 0.6, dur: 1.3, gain: 0.45 * intensity, attack: 0.7 });
+        for (let k = 0; k < 30; k++) this.burst({ freq: 2400 + Math.random() * 3200, q: 4, dur: 0.012, gain: 0.16 * intensity, delay: Math.random() * 1.2 });
+        if (!up) this.tone({ f0: 80, f1: 36, dur: 0.6, gain: 0.7 * intensity, delay: 0.8 });
+        break;
+      }
       case 'poder-metralla':
         // Ráfaga de granitos: muchos tic-tic.
         for (let k = 0; k < 18; k++) this.burst({ freq: 2500 + Math.random() * 3500, q: 4, dur: 0.015, gain: 0.3, delay: k * 0.018 + Math.random() * 0.01 });

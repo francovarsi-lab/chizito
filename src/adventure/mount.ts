@@ -28,7 +28,7 @@ import { CONFIG } from '../config';
 import { ADV, coverSpot, createAdventure, gaitOf, groundAt, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
 import { worriedFace, type WorriedFace } from './face';
 import { buildBlob } from './blob';
-import { buildKid, type KidMood, type KidView } from './kid';
+import { buildKid, loadKid, type KidMood, type KidView } from './kid';
 import { startClimb, type ClimbCtx, type ClimbMode } from './climbMode';
 import type { PaperId } from './fly';
 import { startFly, type FlyMode } from './flyMode';
@@ -218,6 +218,7 @@ interface Foot {
 }
 
 export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; debug(): unknown; step(n: number, inp: AdvInput): void; climb(): ClimbMode | null; climbStart(): void } {
+  requestIdleCallback(() => void loadKid()); // así ya está cuando se sale a correr
   const st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
@@ -380,7 +381,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** Los planos de la presentación: [desde cuándo (s), subtítulo]. */
   const FILM: [number, string][] = [
     [0, 'Un cumpleañito. Los papás son JIPIS: acá nadie come chatarra.'],
-    [5, 'Bastones de zanahoria, avena, yogur… El nene come sano y mira todo.'],
+    [5, 'Brocoloquitos, avena, yogur… El nene come sano y mira todo.'],
     [10, 'Los chizitos llegaron POR ERROR. Nadie los va a comer.'],
     [15, 'Su última chance: TOSTARSE en la llama de la vela, arriba de la torta. Tostaditos, nadie se les resiste.'],
     [21, 'Eligieron a TU chizito. Llegá a la torta… sin que te vea el nene.'],
@@ -553,7 +554,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
           const to = home[best].clone().addScaledVector(vel, swingDur * (S.running ? 2.2 : 1.6));
           f.swing = { from: f.p.clone(), to, u: 0, dur: swingDur };
           f.planted = false;
-          if (sp > 0.02) game().audio.play('crunch', S.running ? 0.05 : 0.025);
+          if (sp > 0.02) game().audio.play('paso', S.running ? 0.9 : 0.6);
         }
       }
       feet.forEach((f, i) => {
@@ -728,7 +729,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (e.type === 'pushed') a.play('drop', 0.2);
       if (e.type === 'toppled') a.play('crack', 0.8);
       if (e.type === 'look') say('¡PLAF!<small>el nene mira para allá: ¡aprovechá!</small>', 1.4);
-      if (e.type === 'jump' || e.type === 'hop') a.play('pick', e.type === 'hop' ? 0.15 : 0.4);
+      if (e.type === 'jump' || e.type === 'hop') a.play('salto', e.type === 'hop' ? 0.3 : 0.8);
       if (e.type === 'land') a.play('drop', 0.25);
       if (e.type === 'climb') a.play('crunch', 0.4);
       if (e.type === 'fall') startFall();
@@ -737,7 +738,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         big.classList.remove('on');
         subtitle('—¡IUUU, UN CHIZITO! ¡QUÉ ASCO!', 1.6);
       }
-      if (e.type === 'grabbed') a.play('golpe-pesado', 0.6);
+      if (e.type === 'grabbed') a.play('agarrate', 1);
       if (e.type === 'thrown') {
         a.play('nene-tira', 1);
         thrown = true;
@@ -745,7 +746,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         startFall(heldAt(), kid!.root.localToWorld(new THREE.Vector3(-0.42, 0.62, 0.05)).sub(kid!.root.localToWorld(new THREE.Vector3(-0.3, 1.3, -0.1))).normalize().multiplyScalar(1.4));
       }
       if (e.type === 'step' && e.id === 'torta') {
-        a.play('round', 0.8);
+        a.play('logro', 0.9);
         arrive = { t: 0 };
         big.classList.remove('on');
         bigT = 0;
@@ -754,7 +755,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       }
       if (e.type === 'won' && level === 1) {
         // Volvió a la zona de armado: a ponerle brazos (la misión 2).
-        a.play('round', 0.6);
+        a.play('logro', 0.7);
         tell('armado', () => {
           level = 2;
           controller.close();
@@ -1256,8 +1257,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         // El nene comiendo, cerca, con un paneo lateral.
         const fromMe = me.clone().setY(kidHead.y).sub(kidHead).normalize();
         const lat = new THREE.Vector3(-fromMe.z, 0, fromMe.x);
-        tp = kidHead.clone().addScaledVector(fromMe, 1.25).addScaledVector(lat, -0.2 + 0.4 * u).add(new THREE.Vector3(0, -0.18, 0));
-        tl = kidHead.clone().add(new THREE.Vector3(0, -0.2, 0));
+        // Por arriba de los vasos (tapaban el plato de brocoloquitos).
+        tp = kidHead.clone().addScaledVector(fromMe, 1.2).addScaledVector(lat, 0.5 + 0.25 * u).add(new THREE.Vector3(0, 0.0, 0));
+        tl = kidHead.clone().add(new THREE.Vector3(0, -0.22, 0));
         lens = 32;
       } else if (shot === 2) {
         // El bowl de chizitos que nadie quiere: casi a la altura de la mesa, acercándose despacio.
@@ -1295,11 +1297,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       cine = true;
     } else if (k.phase === 'saw') {
       // TE VIO: desde donde estás, la cara del nene con asco llena el cuadro (lente largo).
-      const eye = new THREE.Vector3(s.x, s.y + 0.04, s.z);
-      tp = eye.clone().lerp(kidHead, 0.06);
-      tl = kidHead.clone().add(new THREE.Vector3(0, -0.02, 0));
+      // A 80 cm y casi a su altura: por encima de los vasos, que si no le tapan la boca.
+      tp = new THREE.Vector3(s.x - kidHead.x, 0, s.z - kidHead.z).setLength(0.8).add(kidHead).add(new THREE.Vector3(0, -0.1, 0));
+      tl = kidHead.clone().add(new THREE.Vector3(0, -0.03, 0));
       rate = 30;
-      lens = 55;
+      lens = 34;
       cine = true;
     } else if (k.phase === 'grab') {
       // Plano de 3/4 desde atrás y al costado del chizito (del lado del centro de la mesa), mirando hacia el nene: el chizito
@@ -1546,6 +1548,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       kid.root.position.set(KID_AT.x, ROOM.floorY, KID_AT.z);
       kid.root.rotation.y = -Math.PI / 2;
       kid.plate.position.set(KID_PLATE.x, 0, KID_PLATE.z);
+      kid.plate.rotation.y = -Math.PI / 2;
       for (const o of [kid.root, kid.plate]) o.traverse((x) => ((x as THREE.Mesh).isMesh ? ((x as THREE.Mesh).castShadow = true) : null));
       scene.add(kid.root, kid.plate);
       // Sin esto el plato recién movido se medía en el origen y dejaba un "plato invisible" en el centro de la mesa.

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { prepareGlb } from '../assets/AssetRegistry';
 
 /**
- * EL NENE: el hijo gordito de los padres jipis, parado al lado de la mesa (pies en el piso, la panza contra el borde). Hecho POR
- * PARTES en código (como el huevo y la quinoa): cabeza que gira y cabecea, ojos con pupilas que miran, párpados y cejas, boca que
- * mastica, cachetes; brazos con IK de dos huesos y manos que se cierran; remera teñida (tie-dye) que le queda corta y deja ver la
- * panza, short de corderoy con parche, medias rayadas con sandalias, flequillo largo y vincha con una margarita.
- * Marco local: origen en el piso entre los pies, mirando a +Z, y arriba +Y (1,28 m de alto).
+ * EL NENE: el hijo gordito de los padres jipis, parado al lado de la mesa (pies en el piso, la panza contra el borde). La CABEZA
+ * (pelo, vincha de crochet con margarita, trencitas) y el CUERPO (remera batik, chaleco de crochet, corderoy) son modelos 3D del
+ * personaje aprobado (`docs/arte/nene-concepto.jpg`): `nene-cabeza.glb` y `nene-cuerpo.glb`, sin cara ni brazos. Lo que ACTÚA es
+ * código: ojos con párpados y cejas, boca que mastica, cintura que se dobla (dos huesos), brazos de goma y manos que se cierran.
+ * Marco local: origen en el piso entre los pies, mirando a +Z, y arriba +Y (1,45 m de alto).
  */
 export type KidMood = 'eat' | 'look' | 'sus' | 'disgust';
 
@@ -26,8 +29,10 @@ export interface KidPose {
 }
 
 export interface KidView {
+  /** Ya se le ve el cuerpo y la cabeza. */
+  ready: Promise<void>;
   root: THREE.Group;
-  /** El plato con verduritas (va en la mesa, en coordenadas de mundo). */
+  /** El plato de brocoloquitos (va en la mesa, en coordenadas de mundo). */
   plate: THREE.Group;
   update(dt: number, p: KidPose): void;
   /** Palma derecha (mundo): de ahí sale lo que tira. */
@@ -41,6 +46,56 @@ export interface KidView {
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const UPV = V(0, 1, 0);
+/** Tamaño (m) del cuerpo y la cabeza: los GLB miden 1. */
+const BODY = 1.1;
+const HEAD = 0.58;
+
+let parts: Promise<[THREE.Mesh, THREE.Mesh]> | null = null;
+/** Baja (una sola vez) la cabeza y el cuerpo. */
+export function loadKid(): Promise<[THREE.Mesh, THREE.Mesh]> {
+  const one = async (f: string): Promise<THREE.Mesh> => {
+    const g = (await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/models/${f}.glb`)).scene;
+    prepareGlb(g);
+    return g.getObjectByProperty('isMesh', true) as THREE.Mesh;
+  };
+  return (parts ??= Promise.all([one('nene-cabeza'), one('nene-cuerpo')]));
+}
+
+/** Un BROCOLOQUITO: el rival de la pelea, versión bocado (copa de ramitos, tallo, cara de malo). Una malla con color por vértice. */
+export function brocoloquito(): THREE.BufferGeometry {
+  const all: THREE.BufferGeometry[] = [];
+  const c = new THREE.Color();
+  const add = (g: THREE.BufferGeometry, hex: string, m: THREE.Matrix4, dark = 0): void => {
+    const o = (g.index ? g.toNonIndexed() : g).applyMatrix4(m);
+    o.deleteAttribute('uv');
+    const p = o.attributes.position;
+    const a = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      // Ramitos: más claros arriba, granulados.
+      c.set(hex).multiplyScalar(1 + dark * ((p.getY(i) - 0.03) * 22 + (((Math.sin(i * 91.7) * 4375.5) % 1) * 0.25)));
+      a.set([c.r, c.g, c.b], i * 3);
+    }
+    o.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    all.push(o);
+  };
+  const at = (x: number, y: number, z: number, sx: number, sy = sx, sz = sx, rz = 0): THREE.Matrix4 => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), V(sx, sy, sz));
+  add(new THREE.CylinderGeometry(0.0085, 0.0062, 0.026, 14), '#b9d27a', at(0, 0.013, 0, 1));
+  for (let i = 0; i < 15; i++) {
+    const u = i / 15;
+    const r = 0.0135 * Math.sqrt(1 - (1 - u) ** 2 * 0.15) * (i < 9 ? 1 : i < 14 ? 0.55 : 0);
+    const th = i * 2.4;
+    add(new THREE.IcosahedronGeometry(1, 2), '#4f9a35', at(Math.cos(th) * r, 0.029 + (i < 9 ? 0 : i < 14 ? 0.0065 : 0.009), Math.sin(th) * r, 0.0078 + 0.0012 * Math.sin(i * 5)), 1);
+  }
+  for (const s of [-1, 1]) {
+    add(new THREE.SphereGeometry(1, 12, 9), '#fbfbf4', at(s * 0.0036, 0.0185, 0.0076, 0.0031, 0.0033, 0.0018));
+    add(new THREE.SphereGeometry(1, 8, 6), '#20130c', at(s * 0.0031, 0.0182, 0.0091, 0.0013, 0.0015, 0.0007));
+    add(new THREE.BoxGeometry(1, 1, 1), '#c8321f', at(s * 0.0037, 0.0222, 0.0092, 0.0062, 0.0014, 0.0014, s * 0.45));
+  }
+  add(new THREE.SphereGeometry(1, 12, 8), '#4a1512', at(0, 0.0115, 0.0072, 0.0042, 0.0016, 0.0012));
+  const g = mergeGeometries(all)!;
+  g.computeVertexNormals();
+  return g;
+}
 
 function tieDye(): THREE.CanvasTexture {
   const n = 256;
@@ -56,9 +111,9 @@ function tieDye(): THREE.CanvasTexture {
       const r = Math.hypot(u, v);
       const a = Math.atan2(v, u);
       // Espiral de colores con vetas blancas, como teñida a mano.
-      const h = ((a / (Math.PI * 2) + r * 3.2) % 1 + 1) % 1;
-      const vein = Math.pow(Math.abs(Math.sin((a * 3 + r * 26) * 1.0)), 18);
-      col.setHSL(h, 0.85, 0.56 + vein * 0.34);
+      const h = ((r * 2.3 + a / (Math.PI * 2)) % 1 + 1) % 1;
+      const vein = Math.pow(Math.abs(Math.sin(a * 9 + r * 9)), 6);
+      col.setHSL(h, 0.52, 0.5 + vein * 0.2);
       const k = (j * n + i) * 4;
       img.data[k] = col.r * 255;
       img.data[k + 1] = col.g * 255;
@@ -73,22 +128,6 @@ function tieDye(): THREE.CanvasTexture {
   return t;
 }
 
-function stripes(colors: string[], vertical = false): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const x = c.getContext('2d')!;
-  const w = 64 / colors.length;
-  colors.forEach((cl, i) => {
-    x.fillStyle = cl;
-    if (vertical) x.fillRect(i * w, 0, w, 64);
-    else x.fillRect(0, i * w, 64, w);
-  });
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 export function buildKid(): KidView {
   const root = new THREE.Group();
   root.name = 'nene';
@@ -98,32 +137,17 @@ export function buildKid(): KidView {
   const texs: THREE.Texture[] = [];
   const G = <T extends THREE.BufferGeometry>(g: T): T => (geos.push(g), g);
   const M = <T extends THREE.Material>(m: T): T => (mats.push(m), m);
-  const skin = M(new THREE.MeshPhysicalMaterial({ color: '#f1b995', roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color('#ffd8c6') }));
-  const blush = M(new THREE.MeshStandardMaterial({ color: '#ff8f8a', roughness: 0.6 }));
+  const skin = M(new THREE.MeshPhysicalMaterial({ color: '#e6c6b2', roughness: 0.7, sheen: 0.3, sheenColor: new THREE.Color('#ffd8c6') }));
   const dye = tieDye();
   texs.push(dye);
   const shirt = M(new THREE.MeshStandardMaterial({ map: dye, roughness: 0.9 }));
-  const cord = stripes(['#c98a2e', '#b9781f', '#c98a2e', '#d39a3e'], true);
-  cord.repeat.set(26, 1);
-  texs.push(cord);
-  const shorts = M(new THREE.MeshStandardMaterial({ map: cord, roughness: 0.95 }));
-  const patch = M(new THREE.MeshStandardMaterial({ color: '#4a7bd1', roughness: 0.9 }));
-  const sockT = stripes(['#ff5a5f', '#ffd23f', '#5ac8fa', '#7ae582'], false);
-  sockT.repeat.set(1, 3);
-  texs.push(sockT);
-  const sock = M(new THREE.MeshStandardMaterial({ map: sockT, roughness: 0.95 }));
-  const leather = M(new THREE.MeshStandardMaterial({ color: '#7b4a26', roughness: 0.7 }));
-  const hair = M(new THREE.MeshStandardMaterial({ color: '#6a3c1c', roughness: 0.75 }));
-  const band = M(new THREE.MeshStandardMaterial({ color: '#ff5a3c', roughness: 0.6 }));
   const white = M(new THREE.MeshPhysicalMaterial({ color: '#fbfbf6', roughness: 0.2, clearcoat: 0.6 }));
-  const yolk = M(new THREE.MeshStandardMaterial({ color: '#ffcc2e', roughness: 0.5 }));
   const pupilM = M(new THREE.MeshPhysicalMaterial({ color: '#2b1a10', roughness: 0.25, clearcoat: 1 }));
-  const brow = M(new THREE.MeshStandardMaterial({ color: '#4d2a12', roughness: 0.8 }));
+  const brow = M(new THREE.MeshStandardMaterial({ color: '#6b4024', roughness: 0.8 }));
   const mouthM = M(new THREE.MeshStandardMaterial({ color: '#5a1a1e', roughness: 0.6 }));
   const tongueM = M(new THREE.MeshPhysicalMaterial({ color: '#ff6f86', roughness: 0.35, clearcoat: 0.5 }));
   const sphere = G(new THREE.SphereGeometry(1, 32, 22));
   const lowS = G(new THREE.SphereGeometry(1, 16, 12));
-  const cyl = G(new THREE.CylinderGeometry(1, 1, 1, 24, 1));
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, pos: THREE.Vector3, sc: THREE.Vector3 | number = 1): THREE.Mesh => {
     const o = new THREE.Mesh(g, m);
     o.position.copy(pos);
@@ -135,95 +159,62 @@ export function buildKid(): KidView {
     return o;
   };
 
-  // ── Piernas, medias rayadas y sandalias. ──
-  for (const sx of [-1, 1]) {
-    const x = sx * 0.078;
-    // Pierna con forma (tobillo, pantorrilla, rodilla, muslo), no un tubo.
-    const legP = [[0, 0.07], [0.038, 0.09], [0.05, 0.13], [0.059, 0.18], [0.054, 0.23], [0.05, 0.26], [0.058, 0.3], [0.066, 0.36], [0.068, 0.42], [0.0, 0.43]].map(([r, y]) => new THREE.Vector2(r, y));
-    mesh(G(new THREE.LatheGeometry(legP, 24)), skin, root, V(x, 0, 0));
-    mesh(cyl, sock, root, V(x, 0.075, 0), V(0.059, 0.11, 0.059));
-    mesh(G(new THREE.BoxGeometry(0.085, 0.022, 0.17)), leather, root, V(x + sx * 0.004, 0.011, 0.035));
-    mesh(lowS, sock, root, V(x + sx * 0.004, 0.035, 0.07), V(0.042, 0.03, 0.07));
-    for (const z of [0.02, 0.085]) mesh(cyl, leather, root, V(x + sx * 0.004, 0.04, z), V(0.046, 0.012, 0.046));
-  }
-  // ── Short de corderoy (con un parche) y la panza que asoma debajo de la remera. ──
-  mesh(G(new THREE.CylinderGeometry(0.2, 0.17, 0.15, 32, 1)), shorts, root, V(0, 0.43, 0.01)).scale.set(1, 1, 0.9);
-  for (const sx of [-1, 1]) mesh(G(new THREE.CylinderGeometry(0.078, 0.08, 0.1, 20, 1)), shorts, root, V(sx * 0.08, 0.32, 0.01));
-  mesh(G(new THREE.BoxGeometry(0.06, 0.05, 0.01)), patch, root, V(0.13, 0.4, 0.2)).rotation.set(0, 0.5, 0.15);
-  const torso = new THREE.Group();
+  // ── Cuerpo y cabeza (GLB, llegan cuando terminan de bajar). El cuerpo es UNA piel con dos huesos: se dobla en la cintura. ──
+  const hips = new THREE.Bone();
+  const torso = new THREE.Bone();
   torso.position.set(0, 0.5, 0);
-  root.add(torso);
-  mesh(sphere, skin, torso, V(0, 0.03, 0.025), V(0.225, 0.11, 0.235));
-  mesh(lowS, M(new THREE.MeshStandardMaterial({ color: '#c98a6e', roughness: 0.7 })), torso, V(0, 0.015, 0.256), V(0.008, 0.01, 0.004));
-  // ── Remera teñida: barril que se ensancha en la panza y se cierra en los hombros. ──
-  const prof = [
-    [0.21, 0.05],
-    [0.245, 0.12],
-    [0.255, 0.2],
-    [0.245, 0.29],
-    [0.215, 0.36],
-    [0.16, 0.42],
-    [0.075, 0.455],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  mesh(G(new THREE.LatheGeometry(prof, 40)), shirt, torso, V(0, 0, 0.012), V(1, 1, 1.08));
-  // ── Cabeza: cachetes, papada, orejas, nariz, ojos con pupilas y párpados, cejas, boca que mastica, pelo largo y vincha. ──
+  root.add(hips, torso);
   const neck = new THREE.Group();
-  neck.position.set(0, 0.95, 0.015);
+  neck.position.set(0, 1.04, 0.015);
   root.add(neck);
   const head = new THREE.Group();
-  head.position.set(0, 0.15, 0.01);
+  head.position.set(0, 0.108, 0.01);
   neck.add(head);
-  const R = 0.152;
-  mesh(sphere, skin, head, V(0, 0, 0), V(R, R * 0.97, R * 0.96));
-  mesh(sphere, skin, head, V(0, -0.105, 0.05), V(0.105, 0.06, 0.095)); // papada
-  for (const sx of [-1, 1]) {
-    mesh(sphere, skin, head, V(sx * 0.088, -0.05, 0.075), V(0.056, 0.047, 0.052)); // cachetes
-    mesh(lowS, blush, head, V(sx * 0.098, -0.044, 0.118), V(0.024, 0.015, 0.008));
-    mesh(sphere, skin, head, V(sx * 0.15, -0.005, -0.005), V(0.022, 0.034, 0.018)); // orejas
-  }
-  const nose = mesh(sphere, skin, head, V(0, -0.014, 0.148), V(0.019, 0.016, 0.017));
+  let alive = true;
+  const ready = loadKid().then(([hm, bm]) => {
+    if (!alive) return;
+    const h = mesh(hm.geometry, hm.material as THREE.Material, head, V(0, 0, 0), HEAD);
+    h.receiveShadow = false; // el flequillo le tapaba los ojos con su sombra
+    const g = G(bm.geometry.clone());
+    g.scale(BODY, BODY, BODY * 1.2).translate(0, BODY / 2, 0);
+    const y = g.attributes.position;
+    const si = new Uint16Array(y.count * 4);
+    const sw = new Float32Array(y.count * 4);
+    for (let i = 0; i < y.count; i++) {
+      const w = THREE.MathUtils.smoothstep(y.getY(i), 0.42, 0.62);
+      si.set([0, 1, 0, 0], i * 4);
+      sw.set([1 - w, w, 0, 0], i * 4);
+    }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    const b = new THREE.SkinnedMesh(g, bm.material);
+    b.castShadow = b.receiveShadow = true;
+    b.frustumCulled = false;
+    root.add(b);
+    const inv0 = [new THREE.Matrix4(), new THREE.Matrix4().makeTranslation(0, -0.5, 0)];
+    b.bind(new THREE.Skeleton([hips, torso], inv0), new THREE.Matrix4());
+  });
   const eyes: { ball: THREE.Mesh; pupil: THREE.Mesh; glint: THREE.Mesh; lid: THREE.Mesh; low: THREE.Mesh; brow: THREE.Mesh; home: THREE.Vector3; side: number }[] = [];
   for (const sx of [-1, 1]) {
-    // Ojo casi esférico (los párpados giran sobre él sin despegarse), asomado 1,6 cm de la cara.
-    const home = V(sx * 0.054, 0.025, 0.12);
+    // Ojo casi esférico (los párpados giran sobre él sin despegarse), hundido en la cuenca de la cara.
+    const home = V(sx * 0.06, 0.05, 0.116);
     const ball = mesh(sphere, white, head, home, V(0.033, 0.035, 0.03));
     const pupil = mesh(sphere, pupilM, head, home.clone().add(V(0, 0, 0.026)), V(0.016, 0.018, 0.007));
     const glint = mesh(lowS, white, head, home.clone().add(V(0.006, 0.008, 0.032)), 0.0045);
     glint.castShadow = false;
     // Párpados: media esfera de piel que baja sobre el ojo (arriba) y otra que sube (abajo).
-    const lid = mesh(G(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)), skin, head, home, V(0.0355, 0.0355, 0.0335));
-    const low = mesh(G(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), skin, head, home, V(0.0355, 0.0355, 0.0335));
+    const lid = mesh(G(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2)), skin, head, home, V(0.0355, 0.0355, 0.0335));
+    const low = mesh(G(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), skin, head, home, V(0.0355, 0.0355, 0.0335));
     const b = mesh(G(new THREE.CapsuleGeometry(0.008, 0.04, 4, 10)), brow, head, home.clone().add(V(0, 0.042, 0.012)));
     b.rotation.z = Math.PI / 2;
     eyes.push({ ball, pupil, glint, lid, low, brow: b, home, side: sx });
   }
   const mouth = new THREE.Group();
-  mouth.position.set(0, -0.068, 0.137);
+  mouth.position.set(0, -0.066, 0.155);
   head.add(mouth);
   const lips = mesh(sphere, mouthM, mouth, V(0, 0, 0), V(0.032, 0.008, 0.012));
-  const teeth = mesh(lowS, white, mouth, V(0, 0.004, 0.004), V(0.022, 0.004, 0.008));
-  const tongue = mesh(sphere, tongueM, mouth, V(0, -0.012, 0.01), V(0.017, 0.02, 0.012));
-  // Pelo: casco arriba, melena atrás hasta la nuca y un flequillo largo despeinado. Vincha con una margarita.
-  mesh(G(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, 1.12)), hair, head, V(0, 0.012, -0.006), V(R * 1.06, R * 1.04, R * 1.05));
-  mesh(G(new THREE.SphereGeometry(1, 28, 16, Math.PI, Math.PI, 0, 2.15)), hair, head, V(0, 0.005, -0.012), V(R * 1.09, R * 1.1, R * 1.06));
-  // Flequillo dentado: mechones que bajan sobre la frente hasta arriba de las cejas.
-  for (let i = 0; i < 6; i++) {
-    const ph = Math.PI / 2 - 1.05 + i * 0.35;
-    mesh(G(new THREE.SphereGeometry(1, 8, 6, ph, 0.4, 0.8, i % 2 ? 0.24 : 0.3)), hair, head, V(0, 0.004, 0.002), V(R * 1.07, R * 1.05, R * 1.07));
-  }
-  // Vincha: rodea la cabeza arriba del flequillo.
-  const hb = mesh(G(new THREE.TorusGeometry(R * 0.83, 0.011, 8, 48)), band, head, V(0, 0.097, -0.004));
-  hb.rotation.x = Math.PI / 2;
-  const daisy = new THREE.Group();
-  daisy.position.set(0.105, 0.1, 0.06);
-  daisy.rotation.set(0.1, 1.0, 0);
-  head.add(daisy);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    mesh(lowS, white, daisy, V(Math.cos(a) * 0.017, Math.sin(a) * 0.017, 0), V(0.012, 0.006, 0.004)).rotation.z = a;
-  }
-  mesh(lowS, yolk, daisy, V(0, 0, 0.004), 0.008);
-
+  const teeth = mesh(lowS, white, mouth, V(0, 0.017, 0.004), V(0.024, 0.006, 0.01));
+  const tongue = mesh(sphere, tongueM, mouth, V(0, -0.012, 0.01), V(0.019, 0.026, 0.009));
   // ── Brazos: UNA piel continua por brazo (hombro redondo, bíceps regordete, codo, antebrazo que se afina en la muñeca) que se
   //    dobla con dos huesos (`SkinnedMesh`: en el codo la piel se reparte entre los dos, no hay "píldoras" sueltas). La manga corta
   //    teñida es otra piel sobre los mismos huesos. Mano de verdad: palma redondeada, cuatro dedos de tres falanges con uñas y un
@@ -232,7 +223,7 @@ export function buildKid(): KidView {
   const L2 = 0.2;
   interface Arm { side: number; upB: THREE.Bone; foreB: THREE.Bone; hand: THREE.Group; joints: THREE.Group[][]; shoulder: THREE.Vector3 }
   // Radio de la piel según la distancia al hombro (s), en el brazo de un nene gordito.
-  const ARM_R: [number, number][] = [[0, 0.057], [0.03, 0.06], [0.09, 0.055], [0.15, 0.051], [0.195, 0.045], [L1, 0.041], [0.245, 0.044], [0.29, 0.045], [0.35, 0.038], [0.395, 0.032], [L1 + L2, 0.03]];
+  const ARM_R: [number, number][] = [[0, 0.07], [0.03, 0.073], [0.09, 0.067], [0.15, 0.06], [0.195, 0.051], [L1, 0.046], [0.245, 0.044], [0.29, 0.045], [0.35, 0.038], [0.395, 0.032], [L1 + L2, 0.03]];
   const armR = (s: number): number => {
     if (s <= 0) return ARM_R[0][1];
     for (let i = 1; i < ARM_R.length; i++) {
@@ -314,7 +305,7 @@ export function buildKid(): KidView {
   const shirtDS = M((shirt as THREE.MeshStandardMaterial).clone());
   shirtDS.side = THREE.DoubleSide;
   const arms: Arm[] = [-1, 1].map((side) => {
-    const S0 = V(side * 0.235, 0.89, 0.01);
+    const S0 = V(side * 0.2, 0.845, 0);
     const upB = new THREE.Bone();
     upB.position.copy(S0);
     const foreB = new THREE.Bone();
@@ -365,31 +356,21 @@ export function buildKid(): KidView {
     return { side, upB, foreB, hand, joints, shoulder: S0.clone().sub(V(0, 0.5, 0)) };
   });
   // Hombros de la remera (la manga se une al torso sin hueco aunque el brazo suba).
-  for (const a of arms) mesh(sphere, shirt, torso, a.shoulder.clone().add(V(-a.side * 0.012, -0.006, 0)), V(0.068, 0.062, 0.07));
+  for (const a of arms) mesh(sphere, shirt, torso, a.shoulder.clone().add(V(-a.side * 0.012, -0.006, 0)), V(0.086, 0.084, 0.096));
 
-  // ── El plato con verduritas (en la mesa: lo agrega quien lo usa). Bastoncitos de zanahoria, rodajas de pepino y tomatitos. ──
+  // ── El plato de brocoloquitos (en la mesa: lo agrega quien lo usa). ──
   const plate = new THREE.Group();
   plate.name = 'plato-nene';
   const ceramic = M(new THREE.MeshPhysicalMaterial({ color: '#f7f1e6', roughness: 0.2, clearcoat: 0.7 }));
   mesh(G(new THREE.CylinderGeometry(0.1, 0.085, 0.012, 40)), ceramic, plate, V(0, 0.006, 0));
-  const carrotM = M(new THREE.MeshStandardMaterial({ color: '#f07c1e', roughness: 0.55 }));
-  const cucM = M(new THREE.MeshStandardMaterial({ color: '#d8ecb0', roughness: 0.45 }));
-  const cucSkin = M(new THREE.MeshStandardMaterial({ color: '#3f7d2c', roughness: 0.5 }));
-  const tomM = M(new THREE.MeshPhysicalMaterial({ color: '#e5232b', roughness: 0.25, clearcoat: 0.8 }));
-  const stick = G(new THREE.BoxGeometry(0.009, 0.009, 0.07));
-  for (let i = 0; i < 6; i++) {
-    const s = mesh(stick, carrotM, plate, V(-0.03 + i * 0.008, 0.017, -0.02 + (i % 2) * 0.01));
-    s.rotation.set(0.12 * (i % 3), 0.4 + i * 0.15, 0.2);
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = 1.8 + i * 0.5;
-    mesh(cyl, cucSkin, plate, V(Math.cos(a) * 0.055, 0.015, Math.sin(a) * 0.055), V(0.017, 0.006, 0.017)).rotation.x = 0.2;
-    mesh(cyl, cucM, plate, V(Math.cos(a) * 0.055, 0.0185, Math.sin(a) * 0.055), V(0.0145, 0.002, 0.0145)).rotation.x = 0.2;
-  }
-  for (let i = 0; i < 3; i++) mesh(sphere, tomM, plate, V(0.045 + i * 0.012, 0.022, 0.03 - i * 0.02), 0.011);
-  // Lo que se lleva a la boca: un bastoncito de zanahoria en la mano.
-  const bite = mesh(stick, carrotM, arms[0].hand, V(0, 0.07, 0.02));
-  bite.rotation.x = Math.PI / 2;
+  const veg = M(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
+  const bro = G(brocoloquito());
+  [[0, 0], [-0.045, 0.02], [0.04, 0.032], [-0.02, -0.045], [0.043, -0.03], [-0.012, 0.055]].forEach(([x, z], i) => {
+    mesh(bro, veg, plate, V(x, 0.012, z), 1 + 0.15 * Math.sin(i * 7)).rotation.y = 0.8 * Math.sin(i * 2.3);
+  });
+  // El que se lleva a la boca, agarrado del tallo.
+  const bite = mesh(bro, veg, arms[0].hand, V(0.012, 0.062, 0.026), 1.45);
+  bite.rotation.set(0.5, 0, -0.35);
 
   // ── Animación ──
   let t = 0;
@@ -440,7 +421,7 @@ export function buildKid(): KidView {
     a.hand.position.copy(T);
     // La mano sigue al antebrazo, con la palma hacia abajo (girada hacia adentro).
     a.hand.quaternion.setFromUnitVectors(UPV, fd);
-    q.setFromAxisAngle(fd, a.side * 0.6 + Math.PI);
+    q.setFromAxisAngle(fd, a.side < 0 ? Math.PI - 0.6 : 0.3); // la izquierda, apoyada en la mesa
     a.hand.quaternion.premultiply(q);
     a.hand.scale.setScalar(Math.max(0.85, th));
   };
@@ -449,6 +430,7 @@ export function buildKid(): KidView {
   };
 
   return {
+    ready,
     root,
     plate,
     update(dt, p) {
@@ -470,10 +452,10 @@ export function buildKid(): KidView {
       bend += ((reaching ? Math.max(leanS, far * 0.8) : leanS) - bend) * Math.min(1, dt * 5);
       torso.rotation.set(bend * 0.6 - disgust * 0.12, yaw * 0.25 + twist, -twist * 0.12, 'YXZ');
       torso.updateMatrix();
-      neck.position.set(0, 0.45, 0.015).applyMatrix4(torso.matrix);
+      neck.position.set(0, 0.54, 0.015).applyMatrix4(torso.matrix);
       // Cabeza: gira (tope 75°) y cabecea hacia lo que mira; los ojos completan el resto.
       const L = toLocal(p.look);
-      const hp = V(0, 1.1, 0.03);
+      const hp = V(0, 1.18, 0.03);
       const dx = L.x - hp.x;
       const dz = L.z - hp.z;
       const wantYaw = Math.atan2(dx, dz);
@@ -482,6 +464,7 @@ export function buildKid(): KidView {
       yaw += (hy - yaw) * Math.min(1, dt * 7);
       pitch += (THREE.MathUtils.clamp(wantPitch, -0.85, 0.5) * 0.85 - pitch) * Math.min(1, dt * 7);
       head.rotation.set(-pitch - disgust * 0.15, yaw, sus * 0.18 - disgust * 0.05, 'YXZ');
+      head.position.set(0, 0.108, 0.01).addScaledVector(V(Math.sin(yaw), 0, Math.cos(yaw)), Math.max(0, -pitch) * 0.09); // la papada pasa por delante del pecho
       // Ojos: las pupilas apuntan hacia lo que mira (más allá de lo que gira la cabeza).
       const ey = THREE.MathUtils.clamp(wantYaw - yaw, -0.5, 0.5);
       const ep = THREE.MathUtils.clamp(-wantPitch * 0.15 + (pitch - wantPitch) * 0.6, -0.5, 0.5);
@@ -501,7 +484,7 @@ export function buildKid(): KidView {
         e.glint.visible = top < 0.45;
         // Cejas: asco = juntas y abajo; sospecha = una arriba.
         const browY = 0.042 - disgust * 0.01 + (sus > 0.3 && e.side > 0 ? 0.008 * sus : 0);
-        e.brow.position.copy(e.home).add(V(-e.side * disgust * 0.008, browY, 0.012));
+        e.brow.position.copy(e.home).add(V(-e.side * disgust * 0.008, browY, 0.02));
         e.brow.rotation.z = Math.PI / 2 + e.side * (disgust * 0.5 - (sus > 0.3 && e.side > 0 ? 0.2 : 0));
       }
       // Boca: mastica comiendo; con asco, abierta en mueca y la lengua afuera ("¡puaj!").
@@ -512,11 +495,10 @@ export function buildKid(): KidView {
       tongue.position.y = -0.012 - disgust * 0.01;
       tongue.position.z = 0.01 + disgust * 0.012;
       mouth.rotation.z = Math.sin(t * 1.5) * 0.02;
-      nose.position.y = -0.012 + disgust * 0.006;
       // Mano derecha (la de comer): al plato, agarra, a la boca, mastica. O adonde se le pida.
       const plateW = plate.getWorldPosition(tmp.set(0, 0, 0)).add(V(0, 0.03, 0));
       const plateL = toLocal(plateW);
-      const mouthL = V(-0.05, 1.0 - leanS * 0.02, 0.21 + leanS * 0.07);
+      const mouthL = V(-0.075, 0.955 - leanS * 0.02, 0.27 + leanS * 0.07);
       let target: THREE.Vector3;
       let curl = p.curl;
       reaching = !!p.reach;
@@ -526,16 +508,16 @@ export function buildKid(): KidView {
         if (e < 0.35) target = mouthL.clone().lerp(plateL, THREE.MathUtils.smoothstep(e, 0, 0.35));
         else if (e < 0.5) target = plateL.clone().add(V(0, -0.01 * Math.sin(((e - 0.35) / 0.15) * Math.PI), 0));
         else if (e < 0.72) target = plateL.clone().lerp(mouthL, THREE.MathUtils.smoothstep(e, 0.5, 0.72));
-        else target = V(-0.13, 0.86, 0.24); // mastica con la mano abajo (se le ve la cara)
+        else target = V(-0.2, 0.84, 0.3); // mastica con la mano abajo (se le ve la cara)
         curl = e > 0.42 && e < 0.72 ? 0.7 : 0.15;
         bite.visible = e > 0.42 && e < 0.72;
-      } else target = V(-0.2, 0.62, 0.22);
+      } else target = V(-0.27, 0.62, 0.2);
       if (!(p.eat >= 0)) bite.visible = false;
       handPos[0].lerp(target, Math.min(1, dt * (p.reach ? p.reachRate ?? 9 : 7)));
       solve(arms[0], handPos[0]);
       curlHand(arms[0], curl);
       // Mano izquierda: apoyada en el borde de la mesa.
-      const left = V(0.2, 0.765, 0.33 + leanS * 0.05);
+      const left = V(0.22, 0.775, 0.36 + leanS * 0.05);
       handPos[1].lerp(left, Math.min(1, dt * 6));
       solve(arms[1], handPos[1]);
       curlHand(arms[1], 0.2);
@@ -550,6 +532,7 @@ export function buildKid(): KidView {
       return head.getWorldPosition(out);
     },
     dispose() {
+      alive = false;
       root.removeFromParent();
       plate.removeFromParent();
       geos.forEach((g) => g.dispose());
