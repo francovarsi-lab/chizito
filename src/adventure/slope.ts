@@ -203,10 +203,10 @@ export function createSlope(o: SlopeSpec): Slope {
   }
   // Las que ruedan de lado a lado.
   const rolls = [0.44, 0.67, 0.93].map((k) => k * len);
-  for (const s of rolls) put('naranja', s, 0, half(s) * 0.7);
+  for (const s of rolls) put('naranja', s, 0, half(s) * 0.45);
   const kinds: Exclude<RockKind, 'cosa' | 'naranja'>[] = ['frutilla', 'frutilla', 'arandano', 'almendra', 'menta', 'menta', 'bizcocho'];
   for (let s = 0.42; s < len - 0.25; s += 0.085) {
-    if ([...walls, ...rolls].some((x) => Math.abs(x - s) < 0.11) || ramps.some((r) => s > r.s - 0.16 && s < r.s + 0.22)) continue;
+    if ([...walls, ...rolls].some((x) => Math.abs(x - s) < 0.11) || ramps.some((r) => s > r.s - 0.16 && s < r.s + 0.32)) continue;
     const n = 1 + Math.floor(rnd() * 3);
     for (let i = 0; i < n; i++) {
       const kind = kinds[Math.floor(rnd() * kinds.length)];

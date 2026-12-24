@@ -29,7 +29,9 @@ import { ADV, coverSpot, createAdventure, gaitOf, groundAt, stepAdventure, type 
 import { worriedFace, type WorriedFace } from './face';
 import { buildBlob } from './blob';
 import { buildKid, type KidMood, type KidView } from './kid';
-import { startClimb, type ClimbMode } from './climbMode';
+import { startClimb, type ClimbCtx, type ClimbMode } from './climbMode';
+import type { PaperId } from './fly';
+import { startFly, type FlyMode } from './flyMode';
 
 /**
  * LA HISTORIA (de Franco): los chizitos nacieron para que se los coman, pero los trajeron por error al cumpleañito del hijo de
@@ -53,8 +55,10 @@ const MISSIONS = [
   { n: 1, title: '¡A CORRER!', text: 'Llegá a la TORTA, del otro lado de la mesa, sin que te vea el nene. Para correr vas a necesitar piernas.', need: 'Ponele DOS PIERNAS (palitos en la parte de abajo)', role: 'leg' as const },
   { n: 2, title: '¡A TREPAR!', text: 'La torta es altísima. Para treparla vas a necesitar BRAZOS (palitos en el medio). Después, volvé a la torta.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
   { n: 3, title: '¡GUERRA!', text: 'La VIANDA SANA no te deja llegar al bowl: EL BROCOLOCO, HUEVO DURO y el MONSTRUO DE QUINOA. Rearmate para pelear: brazos que peguen y escudos de papita o nacho.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
+  { n: 4, title: '¡A VOLAR!', text: 'Ganaste la guerra: ¡a casa! La caja del KIOSCO está en el piso. Elegí el papel del avión. Ojo: lo pesado lo hace rápido pero cae más, y lo torcido lo tira para un lado.', need: 'Ponele DOS BRAZOS (para hacer equilibrio)', role: 'arm' as const },
 ];
-const GO = ['¡A CORRER!', '¡A LA TORTA!', '¡A PELEAR!'];
+const GO = ['¡A CORRER!', '¡A LA TORTA!', '¡A PELEAR!', '¡A VOLAR!'];
+const PAPER_TEXT: Record<PaperId, [string, string]> = { selva: ['PALITO DE LA SELVA', 'chico: rápido y ágil'], servilleta: ['SERVILLETA', 'grande: lenta, flota más'] };
 /** Zona de armado: el centro de la mesa, entre los recipientes de ingredientes (donde flota el chizito en el constructor). */
 const ARMADO = { x: 0, z: -0.012, r: 0.05 };
 /** El nene: al costado derecho de la mesa, mirando hacia el centro (−x). Su plato, adelante, al borde. */
@@ -109,6 +113,8 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv-mission .chk{margin-top:6px;display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px #f1d6c8}
 #adv-mission .chk i{flex:none;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px #e8352b;display:grid;place-items:center;font:900 14px/1 sans-serif;color:#fff}
 #adv-mission .chk.ok i{background:#3fb950;box-shadow:none}#adv-mission .chk.ok i::after{content:'✔'}#adv-mission .chk span{flex:1}#adv-mission .chk em{font-style:normal;color:#e8352b}#adv-mission .chk.ok em{color:#3fb950}
+#adv-mission .paper{display:flex;gap:8px;margin-top:8px}#adv-mission .paper button{flex:1;border:0;border-radius:12px;padding:10px 8px;cursor:pointer;background:#fff;color:#3a2328;box-shadow:inset 0 0 0 2px #f1d6c8;text-align:left}
+#adv-mission .paper b{display:block;font:400 13px/1.05 "Bungee",sans-serif}#adv-mission .paper small{font:700 13px/1.2 "Baloo 2",sans-serif}#adv-mission .paper .on{background:#ffd23f;box-shadow:inset 0 0 0 3px #0d1024}#adv-mission .paper button:focus-visible{outline:3px solid #2f9fd4}
 #adv-btn.ready{animation:adv-pulse 1.1s ease-in-out infinite}@keyframes adv-pulse{50%{transform:translateY(-3px) scale(1.07);filter:brightness(1.12)}}
 `;
 
@@ -250,7 +256,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let shadowSize = 0;
   let goalRing: THREE.Mesh | null = null;
   /** Misión del cartel (1 correr, 2 trepar: se pasa a la 2 al volver a la zona de armado). */
-  let level = new URLSearchParams(location.search).has('mision2') ? 2 : 1;
+  // `?mision=2|3|4` arranca en esa etapa (`?mision2`: el nombre viejo de la 2).
+  const query = new URLSearchParams(location.search);
+  let level = query.has('mision2') ? 2 : THREE.MathUtils.clamp(Math.round(Number(query.get('mision')) || 1), 1, MISSIONS.length);
+  let paper: PaperId = 'selva';
   /** Brazos de tu chizito al entrar (la torta, en la misión 2, los pide). */
   let armsN = 0;
   /** La cara de ketchup en versión preocupada (para la caída); se arma al entrar. */
@@ -760,7 +769,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     $('.end p').textContent = subTxt;
     const again = $('.end [data-a=again]');
     const exit = $('.end [data-a=exit]');
-    again.textContent = won ? 'CORRER DE NUEVO' : 'EMPEZAR DE NUEVO';
+    again.textContent = flight ? 'VOLAR DE NUEVO' : won ? 'CORRER DE NUEVO' : 'EMPEZAR DE NUEVO';
     again.classList.toggle('alt', won);
     exit.classList.toggle('alt', !won);
     if (won) exit.after(again);
@@ -770,7 +779,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   ui.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).dataset.a;
     if (a === 'again') start();
-    if (a === 'exit') controller.close();
+    if (a === 'exit') {
+      if (flight) level = 1; // terminó la historia
+      controller.close();
+    }
   });
 
   /** Se cae (o lo tiran) de la mesa: desde ahí sigue en cámara lenta (lo maneja `update`). */
@@ -873,15 +885,19 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** Deja todo como estaba: piezas juntas y lo empujado en su lugar. */
   /** LA ESCALADA (y la cima y el esquí): mientras dura, la aventura no avanza (`climbMode.ts`). */
   let climbM: ClimbMode | null = null;
+  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, blocks: mi!.plats.filter((p) => !p.gone), arrived, keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo) });
   const openClimb = (): void => {
     arrive = null;
     ui.classList.remove('cine');
-    climbM = startClimb({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, blocks: mi!.plats.filter((p) => !p.gone), arrived, keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo) });
+    climbM = startClimb(modeCtx());
   };
   /** La vianda sana le cortó el paso: LA PELEA (los tres rivales). Ganando, sigue la historia; si no, a rearmarse (misión 3). */
   const arrived = (): void => {
     controller.close();
     level = 3;
+    startWar();
+  };
+  const startWar = (): void => {
     const fight = window.__fight;
     if (!fight) return;
     fight.onClose = (won) => {
@@ -889,9 +905,15 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     };
     void fight.open();
   };
+  /** EL VUELO (misión 4): del borde de la mesa a la caja del kiosco. Fin de la historia: la próxima vez arranca de nuevo. */
+  let flight: FlyMode | null = null;
+  const openFly = (): void => {
+    flight = startFly({ ...modeCtx(), paper, side: com[1], arrived: () => end('¡DE VUELTA AL KIOSCO!', 'Todos los chizitos, sanos, salvos y tostaditos. Mañana los compra alguien que los quiera.', true) });
+    climbM = flight;
+  };
   const restoreScene = (): void => {
     climbM?.dispose();
-    climbM = null;
+    climbM = flight = null;
     unshatter();
     for (const o of objs) {
       o.o.position.copy(o.pos);
@@ -937,7 +959,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     $('.end').classList.remove('on');
     sub.classList.remove('on');
     const go = (): void => say('¡A CORRER!<small>la torta está al fondo, a la derecha · ojo con el nene</small>', 2.2);
-    if ((level === 1 || new URLSearchParams(location.search).has('pelicula')) && !filmSeen) {
+    if (level === 4) openFly();
+    else if ((level === 1 || query.has('pelicula')) && !filmSeen) {
       filmSeen = true;
       $('.goal span').textContent = STORY.intro.goal!;
       film = { t: 0, shot: -1, then: go };
@@ -955,7 +978,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     if (climbM && !story) {
       // Trepando: el nene sigue comiendo (no mira para arriba).
       eatT += dt;
-      kid.update(dt, { look: new THREE.Vector3(KID_PLATE.x, 0, KID_PLATE.z), mood: 'eat', reach: null, curl: 0, eat: (eatT % 2.6) / 2.6, lean: 0.6, reachRate: 9 });
+      // Volando lo sigue con la mirada: ¿un chizito en un avión?
+      if (flight) kid.update(dt, { look: flight.at(), mood: 'sus', reach: null, curl: 0, eat: -1, lean: 0.3, reachRate: 9 });
+      else kid.update(dt, { look: new THREE.Vector3(KID_PLATE.x, 0, KID_PLATE.z), mood: 'eat', reach: null, curl: 0, eat: (eatT % 2.6) / 2.6, lean: 0.6, reachRate: 9 });
       climbM.update(dt);
       goalRing!.visible = false;
       myBlob!.visible = false;
@@ -1436,6 +1461,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   // la construcción (resolverla cuesta).
   let sig = '';
   let counts = { legs: 0, arms: 0, face: false };
+  let cardHtml = '';
+  card.addEventListener('click', (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-p]')?.dataset.p as PaperId | undefined;
+    if (id) paper = id;
+  });
   // Misión 1: sólo piernas (los brazos son sorpresa, para trepar). Una vara que caería en la zona de brazos se corre sola hacia
   // abajo, a la de las piernas: nunca se rechaza un clavado.
   const RODS = new Set(['palito', 'escarbadientes', 'palito-selva', 'chupetin']);
@@ -1464,8 +1494,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     }
     const m = MISSIONS[Math.min(level, MISSIONS.length) - 1];
     const have = Math.min(2, m.role === 'leg' ? counts.legs : counts.arms);
-    const html = `<b class="t">MISIÓN ${m.n}</b><h3>${m.title}</h3><p>${m.text}</p><div class="chk${counts.face ? ' ok' : ''}"><i></i><span>Dibujale una CARA con el ketchup</span><em>${counts.face ? '1/1' : '0/1'}</em></div><div class="chk${have >= 2 ? ' ok' : ''}"><i></i><span>${m.need}</span><em>${have}/2</em></div>${level === 1 && counts.arms > 0 ? '<div class="chk"><i></i><span>Todavía SIN BRAZOS (son para la torta)</span><em>✕</em></div>' : ''}`;
-    if (card.innerHTML !== html) card.innerHTML = html;
+    const html = `<b class="t">MISIÓN ${m.n}</b><h3>${m.title}</h3><p>${m.text}</p><div class="chk${counts.face ? ' ok' : ''}"><i></i><span>Dibujale una CARA con el ketchup</span><em>${counts.face ? '1/1' : '0/1'}</em></div><div class="chk${have >= 2 ? ' ok' : ''}"><i></i><span>${m.need}</span><em>${have}/2</em></div>${level === 4 ? `<div class="paper">${(Object.keys(PAPER_TEXT) as PaperId[]).map((id) => `<button data-p="${id}" class="${id === paper ? 'on' : ''}"><b>${PAPER_TEXT[id][0]}</b><small>${PAPER_TEXT[id][1]}</small></button>`).join('')}</div>` : ''}${level === 1 && counts.arms > 0 ? '<div class="chk"><i></i><span>Todavía SIN BRAZOS (son para la torta)</span><em>✕</em></div>' : ''}`;
+    // Se compara con lo último que se puso: el navegador reescribe el HTML y siempre daría distinto (perdería el clic).
+    if (cardHtml !== html) card.innerHTML = cardHtml = html;
     btn.textContent = GO[level - 1];
     btn.classList.toggle('ready', counts.face && (level === 1 ? counts.legs >= 2 && counts.arms === 0 : counts.arms >= 2));
   }, 250);
@@ -1477,6 +1508,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (open || g.rig.inIntro) return;
       const need = adventureNeeds(g, pieces, level === 1);
       if (need.why || !need.model) return;
+      if (level === 3) return startWar();
       model = need.model;
       armsN = need.arms;
       for (let k = 0; k < 2; k++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));

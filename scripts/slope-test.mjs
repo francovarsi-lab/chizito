@@ -38,7 +38,7 @@ try {
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
   for (const s of seeds) { const w = make(s); const r = run(w, pro(w)); hits += r.p.hits; out += r.p.phase === 'end' ? 0 : 1; time += r.t; }
   ok(out === 0, 'el que juega bien siempre llega');
-  ok(hits <= seeds.length * 1.5, `y casi no choca (${hits} choques en ${seeds.length} bajadas)`);
+  ok(hits <= seeds.length, `y casi no choca (${hits} choques en ${seeds.length} bajadas)`);
   ok(time / seeds.length > 12 && time / seeds.length < 32, `la bajada dura lo justo (${(time / seeds.length).toFixed(1)} s)`);
   const lazy = run(o, () => ({ lr: 0 }));
   ok(lazy.p.phase === 'end' && lazy.p.hits >= 3, `sin tocar nada choca (${lazy.p.hits}) pero llega (${lazy.t.toFixed(1)} s)`);

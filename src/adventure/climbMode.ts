@@ -12,9 +12,6 @@
  */
 import * as THREE from 'three';
 import type { Game } from '../creature/fight/mount';
-import type { FighterModel } from '../creature/fight/fighter';
-import type { FighterView } from '../creature/fight/render';
-import { qFromTo, QI, type Q } from '../creature/fight/quat';
 import type { V3 } from '../creature/types';
 import { ownMeshes } from '../creature/resolve';
 import { CONFIG } from '../config';
@@ -24,13 +21,12 @@ import { AMB, createAmbush, type Ambush } from './ambush';
 import { createCandle, glowTexture } from './candle';
 import { CLIMB, createClimb, respawnClimb, SLIP, stepClimb, tierAt, type ClimbState, type ClimbWorld, type Drop, type DropKind, type Tier } from './climb';
 import { createSlope, createSlopeRun, SLOPE, stepSlope, type SlopeState } from './slope';
+import { limbRig, type RigCtx } from './rig';
 import { buildSlopeView } from './slopeView';
 
-export interface ClimbCtx {
+export interface ClimbCtx extends RigCtx {
   game: () => Game;
   ui: HTMLElement;
-  view: FighterView;
-  model: FighterModel;
   /** Del centro del chizito a su punto más bajo, y su alto entero. */
   foot: number;
   tall: number;
@@ -41,9 +37,6 @@ export interface ClimbCtx {
   drama(text: string, secs?: number): void;
   /** Franjas de cine (escena sin control). */
   cine(on: boolean): void;
-  /** Marco del luchador ↔ marco del chizito y del mundo. */
-  rootPoint(v: readonly number[]): THREE.Vector3;
-  fighterDir(w: THREE.Vector3, q: THREE.Quaternion): V3;
   /** Cosas de la mesa: las que asoman de la montaña son obstáculos. */
   blocks: { x: number; z: number; r: number; top: number }[];
   /** Llegó abajo con la vela. */
@@ -101,10 +94,6 @@ const CSS = `
 `;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-const nrm = (v: V3): V3 => {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-};
 const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const sm = THREE.MathUtils.smoothstep;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -244,29 +233,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   /** Mirando hacia la torta (la cara contra la pared). */
   const faceIn = (a: number): number => Math.atan2(-Math.cos(a), Math.sin(a));
 
-  // ── Extremidades: hacia dónde apunta cada una (marco del luchador: f adelante, u arriba, s costado), suavizado. ──
-  const limbs = ctx.model.limbs;
-  const sideOf = limbs.map((l) => (l.dir[2] >= 0 ? 1 : -1));
-  const aimNow: V3[] = limbs.map((l) => [...l.dir] as V3);
-  const poseLimbs = (dt: number, target: (k: number, side: number, role: string) => V3 | null, rate = 14): void => {
-    const qs: Q[] = limbs.map((l, k) => {
-      const t = l.rigid ? null : target(k, sideOf[k], l.role);
-      if (!t) return QI();
-      aimNow[k] = nrm(mix(aimNow[k], nrm(t), Math.min(1, dt * rate)));
-      return qFromTo(l.dir, aimNow[k]);
-    });
-    ctx.view.limbs!(qs);
-  };
-  const toWorld = (v: THREE.Vector3, c: THREE.Vector3, q: THREE.Quaternion): THREE.Vector3 => v.applyQuaternion(q).add(c);
-  const hip = (k: number, c: THREE.Vector3, q: THREE.Quaternion): THREE.Vector3 => toWorld(ctx.rootPoint(limbs[k].pivot), c, q);
-  /** Punta de una extremidad, con la dirección `d` (o la que tiene ahora). */
-  const tipOf = (k: number, c: THREE.Vector3, q: THREE.Quaternion, d: V3 = aimNow[k]): THREE.Vector3 => {
-    const l = limbs[k];
-    const n = nrm(d);
-    return toWorld(ctx.rootPoint([l.pivot[0] + n[0] * l.reach, l.pivot[1] + n[1] * l.reach, l.pivot[2] + n[2] * l.reach]), c, q);
-  };
-  /** Dirección para que la extremidad `k` toque el punto `p` del mundo. */
-  const aimAt = (k: number, c: THREE.Vector3, q: THREE.Quaternion, p: THREE.Vector3): V3 => ctx.fighterDir(p.clone().sub(hip(k, c, q)), q);
+  const { limbs, sideOf, poseLimbs, hip, tipOf, aimAt } = limbRig(ctx);
   const arms = limbs.map((l, k) => ({ l, k })).filter(({ l }) => l.role === 'arm' && !l.rigid);
   const legs = limbs.map((l, k) => ({ l, k })).filter(({ l }) => l.role === 'leg');
   const legPair = [legs.find(({ k }) => sideOf[k] < 0) ?? legs[0], legs.find(({ k }) => sideOf[k] > 0) ?? legs[1]].filter(Boolean).map(({ k }) => k);

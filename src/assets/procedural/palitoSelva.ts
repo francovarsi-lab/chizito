@@ -90,7 +90,8 @@ export function createPalitoSelva(seed: number, detail: 'hero' | 'prop' = 'hero'
 
 /** Textura del papel: u = alrededor (la cara de adelante es la primera mitad), v = a lo largo. */
 let paperTex: THREE.CanvasTexture | null = null;
-function paperTexture(): THREE.CanvasTexture {
+/** El papel del palito de la selva (también es el avión de papel de la aventura). */
+export function paperTexture(): THREE.CanvasTexture {
   if (paperTex) return paperTex;
   const W = 768;
   const H = 512;
