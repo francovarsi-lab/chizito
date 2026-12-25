@@ -1,6 +1,6 @@
 /**
  * LA EMBOSCADA: la vianda de comida sana cae entre el chizito y el bowl, se le vuela la tapa y salen los tres matones (los MISMOS
- * de la pelea: EL BROCOLOCO, HUEVO DURO y MONSTRUO DE QUINOA). Esto arma y mueve la utilería; la escena la filma `climbMode.ts`.
+ * de la pelea: EL BROCOLOCO, HUEVO RE DURO y MONSTRUO DE QUINOA). Esto arma y mueve la utilería; la escena la filma `climbMode.ts`.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';

@@ -81,7 +81,7 @@ export const MOVES: Record<string, Move> = {
   },
 };
 
-// ── HUEVO DURO (nivel 2: enseña distancia). Brazos largos de espárrago (látigos). ──
+// ── HUEVO RE DURO (nivel 2: enseña distancia). Brazos largos de espárrago (látigos). ──
 // Pinchazo largo: recoge el brazo 14 cuadros (aviso) y lo dispara en línea (los tres tramos alineados): alcance 7 cm.
 MOVES.pinchazo = {
   id: 'pinchazo', hits: [{ from: 16, to: 21, with: ['armF'] }], total: 40, dmg: 6.8, kb: 0.3, stun: 13, guard: 'block', reach: 0.085, tell: 'zumbido', w: [1, 3, 2],
@@ -137,6 +137,6 @@ MOVES.derrumbe = {
 /** Ataques de cada rival (por nombre del modelo). */
 export const RIVAL_MOVES: Record<string, string[]> = {
   'EL BROCOLOCO': ['zanahoriazo', 'doble', 'cabezazo', 'pisoton'],
-  'HUEVO DURO': ['pinchazo', 'latigo'],
+  'HUEVO RE DURO': ['pinchazo', 'latigo'],
   'MONSTRUO DE QUINOA': ['canon', 'mazazo', 'barrido', 'derrumbe'],
 };

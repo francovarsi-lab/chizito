@@ -32,7 +32,7 @@ export class InfoCard {
     css.textContent = `
 #info{position:fixed;left:22px;top:50%;z-index:30;width:min(330px,calc(100vw - 44px));transform:translate(-24px,-50%);opacity:0;pointer-events:none;
   transition:opacity .35s ease,transform .45s cubic-bezier(.2,1.3,.4,1);padding:18px 20px 16px;border-radius:22px;background:rgba(255,250,247,.9);
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 0 2px #fff,0 18px 40px rgba(110,76,82,.25);color:#5a3a40;
+ box-shadow:0 0 0 2px #fff,0 18px 40px rgba(110,76,82,.25);color:#5a3a40;
   font:600 14px/1.38 var(--text)}
 #info.on{opacity:1;transform:translate(0,-50%);pointer-events:auto}
 #info h2{margin:0 0 10px;font:400 24px/1 var(--display);color:#e8352b;letter-spacing:.02em}

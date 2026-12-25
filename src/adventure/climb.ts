@@ -44,7 +44,7 @@ export type ClimbEvent =
   | { type: 'pull' | 'rhythm' | 'fumble' | 'ledge' | 'hang' | 'saved' | 'fall' | 'grabNow' | 'catch' | 'miss' | 'smash' | 'slip' | 'resolve' | 'summit' }
   | { type: 'dropWarn' | 'dropHit' | 'dropMiss'; i: number };
 
-export type DropKind = 'berry' | 'almond' | 'flake';
+export type DropKind = 'berry' | 'almond';
 
 export interface Drop {
   kind: DropKind;
@@ -133,12 +133,11 @@ export const CLIMB = {
   /** El resbalón: a qué altura (fracción de la torta). */
   slipAt: 0.75,
   drop: { every: [140, 240] as [number, number], warn: 55 },
-  /** Lo que cae: gravedad (o velocidad fija), radio en el que pega, cuánto agarre saca y cuánto lo baja. */
+  /** Lo que cae: gravedad, radio en el que pega, cuánto agarre saca y cuánto lo baja. */
   kinds: {
-    berry: { g: 1.4, v: 0, r: 0.022, cost: 0.15, knock: 0.01 },
-    almond: { g: 2.0, v: 0, r: 0.02, cost: 0.22, knock: 0.018 },
-    flake: { g: 0, v: 0.1, r: 0.03, cost: 0.08, knock: 0 },
-  } as Record<DropKind, { g: number; v: number; r: number; cost: number; knock: number }>,
+    berry: { g: 1.4, r: 0.022, cost: 0.15, knock: 0.01 },
+    almond: { g: 2.0, r: 0.02, cost: 0.22, knock: 0.018 },
+  } as Record<DropKind, { g: number; r: number; cost: number; knock: number }>,
 };
 
 /** Tiempos del resbalón, en cuadros: patina · cae · cuelga (el susto y el bowl allá abajo) · sube. */
@@ -402,7 +401,7 @@ function stepDrops(s: ClimbState, w: ClimbWorld): void {
     const from = Math.min(last, tierAt(w, s.h) + 2);
     const off = rand(s) < 0.5 ? 0 : (rand(s) - 0.5) * 0.5;
     const r = rand(s);
-    const kind: DropKind = k > 0.35 && r < 0.3 ? 'almond' : r < 0.55 ? 'flake' : 'berry';
+    const kind: DropKind = k > 0.35 && r < 0.4 ? 'almond' : 'berry';
     s.drops.push({ kind, a: wrap(s.a + off), h: w.tiers[from].top, warn: B.warn, vy: 0, done: false });
     s.events.push({ type: 'dropWarn', i: s.drops.length - 1 });
   }
@@ -411,11 +410,8 @@ function stepDrops(s: ClimbState, w: ClimbWorld): void {
     if (b.warn > 0) return void b.warn--;
     const K = CLIMB.kinds[b.kind];
     const h0 = b.h;
-    if (K.v) b.vy = -K.v;
-    else b.vy -= K.g * dt;
+    b.vy -= K.g * dt;
     b.h += b.vy * dt;
-    // El copo se mece al caer.
-    if (b.kind === 'flake') b.a = wrap(b.a + Math.sin(b.h * 90) * 0.004);
     const r = w.tiers[tierAt(w, Math.max(0, s.h))].r;
     const near = Math.abs(wrap(b.a - s.a)) * r < K.r;
     // Pasa por la altura del chizito (entre sus pies y su cabeza) en este paso.

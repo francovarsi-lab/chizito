@@ -8,7 +8,7 @@ import { HeightField, Profiles } from './HeightField';
  * Mantel de cumpleaños de plástico CELESTE con confeti impreso y arrugas suaves (el celeste hace resaltar
  * el amarillo del chizito; antes el rosado pastel lo empastaba). El tile cubre 25 cm × 25 cm.
  */
-export function tableclothMaterial(): THREE.MeshPhysicalMaterial {
+export function tableclothMaterial(): THREE.MeshStandardMaterial {
   const size = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -65,18 +65,9 @@ export function tableclothMaterial(): THREE.MeshPhysicalMaterial {
   for (let i = 0; i < 14; i++) hf.stamp(rnd2() * 512, rnd2() * 512, 30 + rnd2() * 40, 0.4, Profiles.blister, 6 + rnd2() * 6);
   hf.normalize();
   const normalMap = hf.toNormalMap(2.2);
-  const roughnessMap = hf.toGrayTexture((h) => 0.42 + h * 0.12);
 
-  const mat = new THREE.MeshPhysicalMaterial({
-    name: 'tablecloth',
-    map,
-    normalMap,
-    roughnessMap,
-    roughness: 1,
-    sheen: 0.2,
-    sheenRoughness: 0.5,
-    sheenColor: new THREE.Color('#ffffff'),
-  });
+  // El mantel llena la pantalla: Standard y sin mapa de rugosidad ni sheen (medido: era un tercio de todo lo que se dibuja).
+  const mat = new THREE.MeshStandardMaterial({ name: 'tablecloth', map, normalMap, roughness: 0.48 });
   return mat;
 }
 

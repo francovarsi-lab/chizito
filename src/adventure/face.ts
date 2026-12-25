@@ -1,6 +1,6 @@
 /**
  * CARA DE PREOCUPADO para la caída: interpreta la cara que el jugador le dibujó con ketchup (trazos sobre el chizito) y la
- * deforma. Sólo cuentan los trazos hechos sobre el chizito raíz. Cómo los lee (`planFace`, en el plano de la cara: x a lo
+ * deforma. Sólo cuentan los trazos hechos adelante del chizito raíz. Cómo los lee (`planFace`, en el plano de la cara: x a lo
  * ancho, y a lo largo del chizito, que parado es "arriba"):
  * - BOCA: el trazo más bajo, con lo que tenga adentro (dientes, lengua). Se le doblan las comisuras hacia abajo; si es una
  *   línea, además tiembla (onda); si es abierta (cerrada o con algo adentro), se angosta y se estira hacia abajo ("¡oh, no!").
@@ -21,8 +21,6 @@ import { markHero } from '../render/ContactShadow';
 import type { Construction } from '../model/Construction';
 
 export interface WorriedFace {
-  /** Hacia dónde mira la cara (marco del chizito raíz, perpendicular a su eje largo X). */
-  normal: THREE.Vector3;
   /** 0 = la cara que dibujó, 1 = preocupada. */
   set(t: number): void;
   dispose(): void;
@@ -47,7 +45,7 @@ const BROW_SLOPE = -0.45; // la ceja baja hacia afuera ~26°
 /** Lee la cara de ketchup del chizito y prepara la versión preocupada. Null si no hay cara sobre el chizito. */
 export function worriedFace(c: Construction): WorriedFace | null {
   const root = c.root;
-  const nodes = [...c.nodes.values()].filter((n) => n.data.type === 'ketchup' && n.parent === root);
+  const nodes = c.faceStrokes();
   if (!nodes.length) return null;
   // Normal de la cara: el promedio de las normales de los trazos, sin la componente del eje largo.
   const n = new THREE.Vector3();
@@ -123,7 +121,6 @@ export function worriedFace(c: Construction): WorriedFace | null {
   if (!steps.size && !extra.length) return null;
   let cur = -2;
   return {
-    normal: n.clone(),
     set(t: number): void {
       const k = t < 0.17 ? -1 : t < 0.5 ? 0 : t < 0.83 ? 1 : 2;
       if (k === cur) return;

@@ -161,7 +161,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const dropLook: Record<DropKind, { geo: THREE.BufferGeometry; mat: THREE.Material }> = {
     berry: { geo: berryGeo, mat: berryMat },
     almond: { geo: new THREE.SphereGeometry(0.008, 14, 10).scale(1.7, 0.75, 1.05), mat: new THREE.MeshStandardMaterial({ color: '#b5713a', roughness: 0.7 }) },
-    flake: { geo: new THREE.CylinderGeometry(0.009, 0.0075, 0.0016, 9), mat: new THREE.MeshStandardMaterial({ color: '#e6cf98', roughness: 0.85 }) },
   };
   const dropMesh = new Map<Drop, THREE.Mesh>();
   // Uno de cada uno ya en escena (escondido abajo de la mesa) para que compilen ahora.
@@ -348,9 +347,9 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (e.type === 'dropHit') {
         const d = s.drops[e.i];
         audio('arandano', d?.kind === 'almond' ? 1 : 0.7);
-        shake = d?.kind === 'flake' ? 0.004 : 0.012;
+        shake = 0.012;
         crumbs.emit(g.pivot.position, UP.clone().negate(), 2);
-        ctx.say(d?.kind === 'almond' ? '¡TOC!<small>una almendra: mirá arriba, el "!" avisa</small>' : d?.kind === 'flake' ? '¡FLAP!<small>un copo de avena</small>' : '¡PLAF!<small>un arándano: mirá arriba, el "!" avisa</small>', 1.3);
+        ctx.say(d?.kind === 'almond' ? '¡TOC!<small>una almendra: mirá arriba, el "!" avisa</small>' : '¡PLAF!<small>un arándano: mirá arriba, el "!" avisa</small>', 1.3);
       }
       if (e.type === 'slip') {
         ctx.say('', 0);
@@ -558,7 +557,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (b.warn > 0) {
         m.position.x += Math.sin(s.frame * 1.3) * 0.0012;
         if (!warnAt || b.h < warnAt.y) warnAt = m.position.clone();
-      } else m.rotation.x += dt * (b.kind === 'flake' ? 3 : 8);
+      } else m.rotation.x += dt * 8;
     }
     if (warnAt && !broke) {
       const p = warnAt.clone().project(cam);

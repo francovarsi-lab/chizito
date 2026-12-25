@@ -92,6 +92,15 @@ export class Construction {
     return this.nodes.get(id);
   }
 
+  /** La CARA: los trazos de ketchup sobre el chizito, del lado de adelante. El frente nunca depende de lo que se dibuje atrás. */
+  faceStrokes(): PieceNode[] {
+    return this.root.children.filter((n) => {
+      let front = false;
+      if (n.data.type === 'ketchup') n.object.traverse((o) => void (front ||= !!o.userData.front));
+      return front;
+    });
+  }
+
   /** Agrega una pieza ya posicionada como hija de `parentId` (en el grafo de escena y en el árbol). */
   add(data: PieceData, object: THREE.Object3D): PieceNode {
     const parent = this.nodes.get(data.parentId ?? '');

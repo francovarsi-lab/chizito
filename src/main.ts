@@ -23,6 +23,7 @@ import { Title, type TitleStyle } from './ui/Title';
 import { ZoneGuides } from './render/ZoneGuides';
 import { InfoCard } from './ui/InfoCard';
 import { createBulbs } from './render/Bulbs';
+import { cheapen } from './render/cheapen';
 
 async function main() {
   const canvas = document.createElement('canvas');
@@ -42,6 +43,7 @@ async function main() {
   // Las lucecitas de la pelea también están de día, suaves: es la misma mesa (la pelea las enciende a pleno).
   const bulbs = createBulbs(CONFIG.chizitoCenter.z);
   backdrop.farProps.add(bulbs.group);
+  cheapen(backdrop.farProps);
 
   // Telón fotográfico opcional (public/assets/backdrop.jpg): reemplaza la pared y el fondo modelado.
   const photo = await loadPhotoBackdrop(stage.camera);
@@ -263,12 +265,19 @@ async function main() {
     new Promise((r) => window.setTimeout(r, 4000)),
   ]);
   document.body.classList.add('ready');
+  // Sin placa de video nada puede andar fluido: se dice cómo prenderla (una vez por visita, se cierra con un clic).
+  if (/swiftshader|llvmpipe|basic render|software/i.test(stage.gpu)) {
+    const warn = document.body.appendChild(document.createElement('button'));
+    warn.id = 'no-gpu';
+    warn.innerHTML = '<b>VA A ANDAR LENTO</b>Chrome está sin la placa de video.<br>Configuración → Sistema → «Usar aceleración por hardware» → reiniciar Chrome.<em>ENTENDIDO</em>';
+    warn.addEventListener('click', () => warn.remove());
+  }
   // El cargador del arranque se desvanece con el velo; después se saca (sus animaciones no siguen corriendo).
   window.setTimeout(() => document.getElementById('boot')?.remove(), 1600);
   let frames = 0;
   const loop = (t: number) => {
     timer.update(t);
-    frame(Math.min(timer.getDelta(), 1 / 20));
+    frame(Math.min(timer.getDelta(), 1 / 12)); // por debajo de 12 fps recién va en cámara lenta (antes, de 20)
     if (++frames === 3) document.body.dataset.ready = '1';
     requestAnimationFrame(loop);
   };

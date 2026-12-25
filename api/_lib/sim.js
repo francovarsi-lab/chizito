@@ -474,7 +474,7 @@ const FIGHT = {
 *  queso    TU CHIZITO: NUBE DE QUESO, sopla el polvito naranja de su cáscara: marea al rival si está cerca.
 *  Cada rival tiene DOS (media barra / llena): EL BROCOLOCO arbolitos (tira ramitos de la copa) / RAÍCES (brotan de la tabla bajo el rival: se salta o se sale);
 *  HUEVO rodada / cáscaras (se descascara y las tira en abanico); QUINOA rearme / avalancha (ola de granos por la tabla: se salta).
-*  rodada   HUEVO DURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
+*  rodada   HUEVO RE DURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
 */
 const POWERS = {
 	queso: {
@@ -1488,7 +1488,7 @@ const RIVAL_MOVES = {
 		"cabezazo",
 		"pisoton"
 	],
-	"HUEVO DURO": ["pinchazo", "latigo"],
+	"HUEVO RE DURO": ["pinchazo", "latigo"],
 	"MONSTRUO DE QUINOA": [
 		"canon",
 		"mazazo",
@@ -4187,12 +4187,13 @@ function makeBasis(front, up) {
 * Secciones del chizito, compartidas por el constructor (la línea punteada y los carteles) y la pelea (qué es brazo y qué es
 * pierna). Sin imports: lo usan el juego y el intérprete.
 *
-* A lo largo del eje largo (desde el centro, en fracción de medio largo): abajo de `legBelow` = PIERNAS (un pedazo chico),
+* A lo largo del eje largo (desde el centro, en fracción de medio largo): abajo de `legBelow` = PIERNAS (el 37 % de abajo: con
+* el 25 % la punta redonda se comía casi toda la sección y lo que uno ponía de pierna salía brazo),
 * arriba de `headAbove` = CABEZA (no es brazo: escudo, un chupetín porque sí), el resto = BRAZOS. Izquierda y derecha, como
 * se ve el chizito al armarlo (de frente, con la cara de la F hacia uno): izquierda = +Y del chizito raíz.
 */
 const ZONES = {
-	legBelow: -.5,
+	legBelow: -.25,
 	headAbove: .62
 };
 const zoneOf = (along, half) => along < ZONES.legBelow * half ? "leg" : along > ZONES.headAbove * half ? "head" : "arm";
@@ -4292,8 +4293,11 @@ function segDist(p, a, b) {
 		a[2] + ab[2] * t
 	]);
 }
-/** Luchador a partir de la criatura armada (el snapshot que ya produce el resolver del constructor). */
-function fighterFromSnapshot(s, name = "TU CHIZITO") {
+/**
+* Luchador a partir de la criatura armada (el snapshot que ya produce el resolver del constructor). `loose` (la aventura): toda vara
+* se articula, también el chupetín y la que atraviesa (en la pelea son fijas y pegan con el cuerpo entero; caminando, sólo temblaban).
+*/
+function fighterFromSnapshot(s, name = "TU CHIZITO", loose = false) {
 	const basis = makeBasis(s.orientation.front, s.orientation.up);
 	const core = s.pieces.find((p) => p.id === s.coreId);
 	if (!core || core.shape.kind !== "capsule") throw new Error("la criatura no tiene chizito raíz");
@@ -4361,7 +4365,7 @@ function fighterFromSnapshot(s, name = "TU CHIZITO") {
 			}
 			const dir = norm(sub(far.p, pivot));
 			const role = zoneOf(pivot[1], half);
-			const rigid = through || role === "head" || ids.some((id) => byId.get(id)?.type === "chupetin");
+			const rigid = role === "head" || !loose && (through || ids.some((id) => byId.get(id)?.type === "chupetin"));
 			const mass = points.reduce((a, q) => a + q.m, 0);
 			const kinds = new Set(points.map((q) => q.kind));
 			const kind = kinds.has("heavy") ? "heavy" : kinds.has("cut") ? "cut" : "light";
@@ -4381,7 +4385,7 @@ function fighterFromSnapshot(s, name = "TU CHIZITO") {
 				points,
 				through,
 				kind,
-				clip: rigid ? null : {
+				clip: rigid || through ? null : {
 					point: link.anchor,
 					normal: link.axis
 				},
@@ -4541,10 +4545,10 @@ function broccoliFighter(_level = 1) {
 		moves: RIVAL_MOVES["EL BROCOLOCO"]
 	};
 }
-/** HUEVO DURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
+/** HUEVO RE DURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
 const EGG = {
 	key: "huevo",
-	name: "HUEVO DURO",
+	name: "HUEVO RE DURO",
 	cy: .044,
 	body: [{
 		a: [0, .035],
@@ -4849,7 +4853,7 @@ function rivalFromSpec(spec) {
 		absorb: spec.absorb
 	};
 }
-/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO DURO, 3 MONSTRUO DE QUINOA. */
+/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO RE DURO, 3 MONSTRUO DE QUINOA. */
 function rivalFighter(level) {
 	if (level >= 3) return rivalFromSpec(QUINOA);
 	if (level === 2) return rivalFromSpec(EGG);

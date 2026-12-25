@@ -1,4 +1,4 @@
-// Clavar en UN gesto (con `npx vite --port 5173`): un toque deja la pieza firme, mantener la hunde, arrastrar la inclina, y en la
+// Clavar en UN gesto (con `npx vite --port 5173`): un toque apenas la prende, mantener la hunde a los tirones, arrastrar la inclina, y en la
 // misión 1 toda vara termina siendo pierna aunque se la ponga arriba. Uso: node scripts/clavar-test.mjs [dir]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -47,7 +47,7 @@ const shot = async (n) => fs.writeFileSync(`${out}/${n}.png`, Buffer.from((await
 await boot('&mision2');
 await nail('palito', await at(0.1, 1));
 let P = await pieces();
-ok(P.length === 1 && P[0].depth > 0.009, `un toque deja el palito firme (${JSON.stringify(P)})`);
+ok(P.length === 1 && P[0].depth > 0.002 && P[0].depth < 0.006, `un toque apenas prende la punta (${JSON.stringify(P)})`);
 ok(await state() === 'PLACED', `queda clavado (${await state()})`);
 await nail('palito', await at(0.1, -1), 60);
 P = await pieces();

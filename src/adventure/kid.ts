@@ -32,7 +32,7 @@ export interface KidView {
   /** Ya se le ve el cuerpo y la cabeza. */
   ready: Promise<void>;
   root: THREE.Group;
-  /** El plato de brocoloquitos (va en la mesa, en coordenadas de mundo). */
+  /** El plato de brócolis (va en la mesa, en coordenadas de mundo). */
   plate: THREE.Group;
   update(dt: number, p: KidPose): void;
   /** Palma derecha (mundo): de ahí sale lo que tira. */
@@ -61,8 +61,8 @@ export function loadKid(): Promise<[THREE.Mesh, THREE.Mesh]> {
   return (parts ??= Promise.all([one('nene-cabeza'), one('nene-cuerpo')]));
 }
 
-/** Un BROCOLOQUITO: el rival de la pelea, versión bocado (copa de ramitos, tallo, cara de malo). Una malla con color por vértice. */
-export function brocoloquito(): THREE.BufferGeometry {
+/** Un BRÓCOLI: el rival de la pelea, versión bocado (copa de ramitos, tallo, cara de malo). Una malla con color por vértice. */
+export function broccoliBite(): THREE.BufferGeometry {
   const all: THREE.BufferGeometry[] = [];
   const c = new THREE.Color();
   const add = (g: THREE.BufferGeometry, hex: string, m: THREE.Matrix4, dark = 0): void => {
@@ -358,13 +358,13 @@ export function buildKid(): KidView {
   // Hombros de la remera (la manga se une al torso sin hueco aunque el brazo suba).
   for (const a of arms) mesh(sphere, shirt, torso, a.shoulder.clone().add(V(-a.side * 0.012, -0.006, 0)), V(0.086, 0.084, 0.096));
 
-  // ── El plato de brocoloquitos (en la mesa: lo agrega quien lo usa). ──
+  // ── El plato de brócolis (en la mesa: lo agrega quien lo usa). ──
   const plate = new THREE.Group();
   plate.name = 'plato-nene';
   const ceramic = M(new THREE.MeshPhysicalMaterial({ color: '#f7f1e6', roughness: 0.2, clearcoat: 0.7 }));
   mesh(G(new THREE.CylinderGeometry(0.1, 0.085, 0.012, 40)), ceramic, plate, V(0, 0.006, 0));
   const veg = M(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
-  const bro = G(brocoloquito());
+  const bro = G(broccoliBite());
   [[0, 0], [-0.045, 0.02], [0.04, 0.032], [-0.02, -0.045], [0.043, -0.03], [-0.012, 0.055]].forEach(([x, z], i) => {
     mesh(bro, veg, plate, V(x, 0.012, z), 1 + 0.15 * Math.sin(i * 7)).rotation.y = 0.8 * Math.sin(i * 2.3);
   });

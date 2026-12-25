@@ -415,7 +415,6 @@ export function enterFightSet(s: Stage, z0: number, fighters: THREE.Object3D[], 
     | undefined;
   const aoWas = ao ? { en: ao.enabled, r: ao.configuration.aoRadius, i: ao.configuration.intensity } : null;
   if (ao) {
-    ao.enabled = true;
     ao.configuration.aoRadius = 0.008;
     ao.configuration.intensity = 2.2;
   }
@@ -423,6 +422,8 @@ export function enterFightSet(s: Stage, z0: number, fighters: THREE.Object3D[], 
   // La pelea tiene su propio regulador (`degrade`): el general se apaga mientras dura.
   const autoWas = s.autoQuality;
   s.autoQuality = false;
+  const everyWas = s.shadowEvery;
+  s.shadowEvery = 1;
   const setPR = (pr: number): void => {
     s.renderer.setPixelRatio(pr);
     s.resize();
@@ -556,6 +557,7 @@ export function enterFightSet(s: Stage, z0: number, fighters: THREE.Object3D[], 
       }
       setPR(prWas);
       s.autoQuality = autoWas;
+      s.shadowEvery = everyWas;
     },
   };
 }

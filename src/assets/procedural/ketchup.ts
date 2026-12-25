@@ -217,5 +217,9 @@ export function createKetchupStroke(seed: number, params: KetchupParams = {}): T
   // Los trazos no se atraviesan ni se pinta encima de ellos, pero se pueden elegir (clic + Supr) y
   // borrar con la goma (Shift + mantener con el sobrecito).
   mesh.userData.stroke = true;
+  // ¿Está dibujado ADELANTE (el lado +Z, BUILDER_FACE)? Sólo eso es la cara: lo de la espalda o los costados es adorno.
+  let nz = 0;
+  for (let i = 2; i < N.length; i += 3) nz += N[i];
+  mesh.userData.front = nz > 0.2 * (N.length / 3);
   return mesh;
 }

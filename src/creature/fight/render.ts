@@ -366,7 +366,7 @@ export function broccoliView(scene: THREE.Scene, model: FighterModel, level = 1,
   return modelView(scene, model, inner, new THREE.Matrix4().makeScale(K, K, K).multiply(new THREE.Matrix4().makeTranslation(0, -BROCCOLI_CY, 0)));
 }
 
-/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO DURO, 3 MONSTRUO DE QUINOA (estos dos en metros, con el origen en su centro). */
+/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO RE DURO, 3 MONSTRUO DE QUINOA (estos dos en metros, con el origen en su centro). */
 export function rivalView(scene: THREE.Scene, model: FighterModel, level: number, parts: BroccoliParts | null = null): FighterView {
   if (level === 2) return modelView(scene, model, createEgg(), new THREE.Matrix4().makeTranslation(0, -EGG.cy, 0));
   if (level >= 3) return modelView(scene, model, createQuinoa(), new THREE.Matrix4().makeTranslation(0, -QUINOA.cy, 0));

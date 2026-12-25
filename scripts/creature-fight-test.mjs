@@ -490,14 +490,17 @@ try {
 
   // ── Chupetín: carga corta y visible; abajo (pierna fija) patea con el cuerpo entero si tiene otra pierna ──
   {
-    const withPop = (id) => {
+    const withPop = (id, loose) => {
       const s = snap('criatura-20261011-1623');
       const stick = s.pieces.find((p) => p.id === id);
       stick.type = 'chupetin';
       s.pieces.push({ id: `${id}~caramelo`, type: 'chupetin-caramelo', kind: 'blob', seed: 1, cosmetic: false, stability: 'stable', shape: { kind: 'capsule', a: stick.shape.b, b: stick.shape.b, radius: 0.0105 } });
       s.links.push({ ...s.links.find((l) => l.childId === id), id: `lk-${id}`, parentId: id, childId: `${id}~caramelo`, mode: 'tail', exit: null, crossings: [] });
-      return fighterFromSnapshot(s);
+      return fighterFromSnapshot(s, 'TU CHIZITO', loose);
     };
+    // Caminando (aventura) el chupetín es una pierna que se mueve; peleando es fijo. (Era "solo tiembla, no se mueve".)
+    const fixedLegs = (l) => withPop('palito-selva-mv47mu5p-6', l).limbs.filter((q) => q.rigid && q.role === 'leg').length;
+    ok(fixedLegs(true) === 0 && fixedLegs(false) === 1, 'pierna de chupetín: camina en la aventura, fija en la pelea');
     const P = withPop('palito-mv47lm1n-2');
     const m = fight(P);
     const k = P.limbs.findIndex((l) => l.rigid);
@@ -580,7 +583,7 @@ try {
     ok(kicker >= 0 && moved > 0.03, `al patear, la otra pierna se acomoda para sostenerlo (${(moved * 57.3).toFixed(1)}°)`);
   }
 
-  // ── Rivales por nivel: 1 brócoli, 2 huevo duro (brazos largos, menos defensa), 3 quinoa (defensa y se rearma) ──
+  // ── Rivales por nivel: 1 brócoli, 2 huevo re duro (brazos largos, menos defensa), 3 quinoa (defensa y se rearma) ──
   {
     // Mi criatura con el frente REAL del juego (cara +Z, arriba +X), como la arma mount.ts.
   const mine = fighterFromSnapshot({ ...snap('criatura-20261011-1623'), orientation: { front: [0, 0, 1], up: [1, 0, 0] } });
@@ -1067,8 +1070,8 @@ try {
       if (mv.guard === 'block') ok(g.hit?.blocked, `${id}: se bloquea`);
       if (mv.guard === 'break') ok(g.gb, `${id}: rompe la guardia`);
     }
-    // HUEVO DURO: pinchazo largo (se bloquea) y látigo bajo (no se bloquea y derriba).
-    for (const id of RIVAL_MOVES['HUEVO DURO']) {
+    // HUEVO RE DURO: pinchazo largo (se bloquea) y látigo bajo (no se bloquea y derriba).
+    for (const id of RIVAL_MOVES['HUEVO RE DURO']) {
       const mv = MOVES[id];
       const open = run(id, false, rivalFighter(2));
       ok(open.hit && !open.hit.blocked, `huevo ${id}: pega (cuadro ${open.at})`);

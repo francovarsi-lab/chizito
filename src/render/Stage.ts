@@ -18,6 +18,9 @@ import { CONFIG } from '../config';
 import { BokehDofPass } from './BokehDofPass';
 import { LookEffect } from './LookEffect';
 
+const QUALITY_KEY = 'chz-calidad';
+const CAPTURE = new URLSearchParams(location.search).has('capture');
+
 /**
  * Renderer, cámara fija (50 mm), luz de ventana con sombras suaves y postprocesado:
  * AO (N8AO) → profundidad de campo bokeh → tone mapping AgX → viñeta → grano → SMAA.
@@ -37,14 +40,19 @@ export class Stage {
   /** Punto que la profundidad de campo mantiene en foco (el chizito o la pieza en la mano). */
   readonly focusTarget = new THREE.Vector3();
   private focusDistance = 0.2;
-  /** Regulador de calidad: si no llega a ~50 fps baja un escalón (nunca vuelve a subir). La pelea lo apaga y usa el suyo. */
-  autoQuality = !new URLSearchParams(location.search).has('capture');
+  /** Regulador de calidad: si no llega a ~50 fps baja un escalón (vuelve a probar uno más arriba al abrir de nuevo). La pelea lo apaga y usa el suyo. */
+  autoQuality = !CAPTURE;
   /** Capturas: avanzar cuadros sin dibujarlos (sólo se dibuja el último). */
   dry = false;
   /** Escalón actual (0 = todo; `?calidad=N` lo fija de entrada). */
   quality = 0;
   private ao: { enabled: boolean } | null = null;
-  private gov = { acc: 0, n: 0, warm: 2.5, frame: 0, last: 0 };
+  private gov = { acc: 0, n: 0, warm: 1.5, frame: 0, last: 0, stalls: 0 };
+  /** Cada cuántos cuadros se rehace la sombra del sol: armando casi nada se mueve (3); la aventura y la pelea la piden siempre (1). */
+  shadowEvery = 3;
+  /** Cuadros por segundo medidos en la última ventana (`?fps` los muestra). */
+  fps = 0;
+  private readonly readout = new URLSearchParams(location.search).has('fps') ? document.body.appendChild(document.createElement('div')) : null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -53,12 +61,13 @@ export class Stage {
       stencil: false,
       depth: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: new URLSearchParams(location.search).has('capture'),
+      preserveDrawingBuffer: CAPTURE,
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.pixelRatioMax));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false; // la pide `render`, según `shadowEvery`
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const cam = CONFIG.camera;
@@ -82,8 +91,8 @@ export class Stage {
     sc.bottom = -0.6;
     sc.near = 0.5;
     sc.far = 3;
-    this.sun.shadow.mapSize.set(4096, 4096);
-    this.sun.shadow.radius = 7;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 3.5;
     this.sun.shadow.blurSamples = 16;
     this.sun.shadow.bias = -0.00004;
     this.sun.shadow.normalBias = 0.0004;
@@ -138,56 +147,63 @@ export class Stage {
     const grain = new NoiseEffect({ blendFunction: BlendFunction.SOFT_LIGHT, premultiply: false });
     grain.blendMode.opacity.value = 0.035;
     this.composer.addPass(new EffectPass(this.camera, this.aberration, bloom, tone, look, vignette));
-    this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.HIGH }), grain));
+    this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), grain));
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
-    const q0 = Number(new URLSearchParams(location.search).get('calidad') ?? 0);
-    for (let i = 1; i <= q0; i++) this.setQuality(i);
+    if (this.readout) this.readout.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;background:#000c;color:#fff;font:13px/1.4 monospace;padding:4px 8px;pointer-events:none';
+    // Arranca donde quedó la última vez, menos uno (si aquella vez fue un tirón suelto, se recupera solo).
+    const asked = new URLSearchParams(location.search).get('calidad');
+    this.setQuality(Number(asked ?? (this.autoQuality ? Number(localStorage.getItem(QUALITY_KEY) ?? 0) - 1 : 0)));
   }
 
-  /** Escalones: 1 resolución 1 · 2 sin AO · 3 sombra 1024 y cada dos cuadros · 4 sin desenfoque · 5 resolución 0,75. */
+  /** ¿Dibuja sin placa de video? (aceleración apagada en el navegador: nada puede andar fluido así). */
+  get gpu(): string {
+    const gl = this.renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  }
+
+  /** Escalones (se suman): 1 sin AO · 2 resolución 1 y sombra 1024 · 3 sin desenfoque · 4 resolución 0,75 · 5 resolución 0,6. */
   setQuality(q: number): void {
+    q = THREE.MathUtils.clamp(q || 0, 0, 5);
+    if (q === this.quality) return;
     this.quality = q;
-    const pr = window.devicePixelRatio;
-    if (q === 1) this.renderer.setPixelRatio(Math.min(1, pr, CONFIG.pixelRatioMax));
-    if (q === 2 && this.ao) this.ao.enabled = false;
-    if (q === 3) {
+    if (q >= 1 && this.ao) this.ao.enabled = false;
+    if (q >= 2 && this.sun.shadow.mapSize.x > 1024) {
       this.sun.shadow.mapSize.set(1024, 1024);
       this.sun.shadow.map?.dispose();
       (this.sun.shadow as { map: unknown }).map = null;
-      this.renderer.shadowMap.autoUpdate = false;
-      this.renderer.shadowMap.needsUpdate = true;
     }
-    if (q === 4) this.dof.enabled = false;
-    if (q === 5) this.renderer.setPixelRatio(0.75);
+    if (q >= 3) this.dof.enabled = false;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.pixelRatioMax, q >= 5 ? 0.6 : q >= 4 ? 0.75 : q >= 2 ? 1 : 9));
     this.resize();
   }
 
+  /** Mide y baja la calidad en menos de un segundo; si va MUY lento, varios escalones juntos (antes tardaba 13 s, de a uno). */
   private govern(): void {
     const g = this.gov;
-    // Reloj propio: el dt del bucle viene recortado a 1/20 y no sirve para medir.
+    // Reloj propio: el dt del bucle viene recortado y no sirve para medir.
     const now = performance.now();
     const dt = g.last ? (now - g.last) / 1000 : 0;
     g.last = now;
-    // Desde el escalón 3 la sombra se rehace cada dos cuadros.
-    if (this.quality >= 3) this.renderer.shadowMap.needsUpdate = (++g.frame & 1) === 0;
-    if (!this.autoQuality || this.quality >= 5) return;
-    // Un tirón suelto (carga, compilación) no cuenta: espera un rato antes de medir otra vez.
-    if (dt > 0.25) {
-      g.warm = Math.max(g.warm, 1);
+    // Un tirón suelto (carga, compilación, volver de otra pestaña) no cuenta; tres seguidos no son un tirón: es que no da.
+    if (dt > 0.25 && ++g.stalls < 3) {
+      g.warm = Math.max(g.warm, 0.6);
       return;
     }
-    if ((g.warm -= dt) > 0) return;
+    if (dt <= 0.25) g.stalls = 0;
+    if (g.stalls === 0 && (g.warm -= dt) > 0) return;
     g.acc += dt;
     g.n++;
-    if (g.acc < 1.2) return;
-    const fps = g.n / g.acc;
+    if (g.acc < 0.7) return;
+    this.fps = g.n / g.acc;
     g.acc = g.n = 0;
-    if (fps < 50) {
-      this.setQuality(this.quality + 1);
-      g.warm = 1.5;
-    }
+    if (this.readout) this.readout.textContent = `${this.fps.toFixed(0)} fps · calidad ${this.quality} · ${this.gpu}`;
+    if (!this.autoQuality || this.quality >= 5 || this.fps >= 50) return;
+    this.setQuality(this.quality + (this.fps < 18 ? 3 : this.fps < 33 ? 2 : 1));
+    localStorage.setItem(QUALITY_KEY, String(this.quality));
+    g.warm = 0.8;
   }
 
   resize(): void {
@@ -206,6 +222,8 @@ export class Stage {
     this.focusDistance += (d - this.focusDistance) * Math.min(1, dt * 6);
     this.dof.focusDistance = this.focusDistance;
     if (this.dry) return;
+    const every = CAPTURE ? 1 : this.quality >= 2 ? Math.max(2, this.shadowEvery) : this.shadowEvery;
+    if (this.gov.frame++ % every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.composer.render(dt);
     this.govern();
   }

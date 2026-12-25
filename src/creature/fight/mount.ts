@@ -1182,7 +1182,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         fpFor = v;
         fpStrokes = [];
         v.root.traverse((o) => {
-          if (o.userData.stroke) fpStrokes.push(o);
+          if (o.userData.front) fpStrokes.push(o);
         });
         fpInit = false;
       }
@@ -1328,7 +1328,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       const face = new THREE.Box3();
       const body = new THREE.Box3().setFromObject(v.root);
       v.root.traverse((o) => {
-        if (o.visible && (FACE.has(o.name) || o.userData.stroke)) face.expandByObject(o);
+        if (o.visible && (FACE.has(o.name) || o.userData.front)) face.expandByObject(o);
       });
       let h: THREE.Vector3;
       const n = new THREE.Vector3();
@@ -1394,7 +1394,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       ],
     },
     2: {
-      name: 'HUEVO DURO',
+      name: 'HUEVO RE DURO',
       tag: 'diez minutos de hervor, cero piedad',
       lines: [
         { at: 1.1, until: 4.6, text: 'Diez minutos en agua hirviendo… y salí más duro que nunca.', sound: 'huevo-frase1' },
@@ -1763,7 +1763,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     if (!set || dt <= 0) return;
     perfN++;
     perfAcc += dt;
-    if (perfN < 50) return;
+    if (perfN < 25) return;
     const avg = perfAcc / perfN;
     perfN = 0;
     perfAcc = 0;
@@ -1823,7 +1823,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   /** Lo que hay que saber de cada rival (se dice al empezar: cada uno se pelea distinto). */
   const RIVAL_TIP = [
     'EL BROCOLOCO: si la tabla se agrieta bajo tus pies, salí o saltá (↑): brotan raíces',
-    'HUEVO DURO: es gelatina (los golpes seguidos rebotan) y tira cáscaras que quedan en la tabla: no las pises',
+    'HUEVO RE DURO: es gelatina (los golpes seguidos rebotan) y tira cáscaras que quedan en la tabla: no las pises',
     'MONSTRUO DE QUINOA: los golpes rápidos se HUNDEN en sus granos. Mantené Q / W para cargarlos y reventarlo. Si se frena a juntar sus granos, se cura: ¡pegale ahí!',
   ];
   let absorbTips = 0;
@@ -2192,7 +2192,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         });
       }
       set = enterFightSet(g.stage, z0, views.map((v) => v.root), [g.bowlShadow?.decal, g.contactShadow?.decal].filter((d): d is THREE.Object3D => !!d));
-      level2 = 0;
+      level2 = [0, 2, 2][game().stage.quality] ?? 3; // lo que la mesa ya bajó no se vuelve a medir
       perfN = 0;
       perfAcc = 0;
       // El juego mueve el chizito en cada cuadro (sacudida, rotor): la pelea se actualiza y se posa justo antes de dibujar.
@@ -2321,7 +2321,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   host.append(nag);
   let nagT = 0;
   btn.addEventListener('click', () => {
-    const hasFace = [...game().construction.nodes.values()].some((n) => n.data.type === 'ketchup');
+    const hasFace = game().construction.faceStrokes().length > 0;
     if (!hasFace) {
       nag.classList.remove('on');
       void nag.offsetWidth; // vuelve a saltar en cada clic

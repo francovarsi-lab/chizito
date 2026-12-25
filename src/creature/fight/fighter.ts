@@ -167,8 +167,11 @@ function segDist(p: V3, a: V3, b: V3): number {
   return dist(p, [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]);
 }
 
-/** Luchador a partir de la criatura armada (el snapshot que ya produce el resolver del constructor). */
-export function fighterFromSnapshot(s: CreatureSnapshot, name = 'TU CHIZITO'): FighterModel {
+/**
+ * Luchador a partir de la criatura armada (el snapshot que ya produce el resolver del constructor). `loose` (la aventura): toda vara
+ * se articula, también el chupetín y la que atraviesa (en la pelea son fijas y pegan con el cuerpo entero; caminando, sólo temblaban).
+ */
+export function fighterFromSnapshot(s: CreatureSnapshot, name = 'TU CHIZITO', loose = false): FighterModel {
   const basis = makeBasis(s.orientation.front, s.orientation.up);
   const core = s.pieces.find((p) => p.id === s.coreId);
   if (!core || core.shape.kind !== 'capsule') throw new Error('la criatura no tiene chizito raíz');
@@ -231,7 +234,7 @@ export function fighterFromSnapshot(s: CreatureSnapshot, name = 'TU CHIZITO'): F
       const dir = norm(sub(far.p, pivot));
       // Sección del chizito donde entra (a lo largo del eje largo): piernas abajo (un pedazo chico), cabeza arriba, brazos al medio.
       const role = zoneOf(pivot[1], half);
-      const rigid = through || role === 'head' || ids.some((id) => byId.get(id)?.type === 'chupetin');
+      const rigid = role === 'head' || (!loose && (through || ids.some((id) => byId.get(id)?.type === 'chupetin')));
       const mass = points.reduce((a, q) => a + q.m, 0);
       const kinds = new Set(points.map((q) => q.kind));
       const kind: HitKind = kinds.has('heavy') ? 'heavy' : kinds.has('cut') ? 'cut' : 'light';
@@ -252,7 +255,7 @@ export function fighterFromSnapshot(s: CreatureSnapshot, name = 'TU CHIZITO'): F
         points,
         through,
         kind,
-        clip: rigid ? null : { point: link.anchor, normal: link.axis },
+        clip: rigid || through ? null : { point: link.anchor, normal: link.axis },
         label: [...new Set(names)].join(' + '),
       });
     }
@@ -381,10 +384,10 @@ export interface RivalSpec {
   absorb?: boolean;
 }
 
-/** HUEVO DURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
+/** HUEVO RE DURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
 export const EGG: RivalSpec = {
   key: 'huevo',
-  name: 'HUEVO DURO',
+  name: 'HUEVO RE DURO',
   cy: 0.044,
   body: [{ a: [0, 0.035], b: [0, 0.053], r: 0.0185 }],
   shell: { rx: 0.0195, ry: 0.026, rz: 0.0195 },
@@ -502,7 +505,7 @@ export function rivalFromSpec(spec: RivalSpec): FighterModel {
   };
 }
 
-/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO DURO, 3 MONSTRUO DE QUINOA. */
+/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO RE DURO, 3 MONSTRUO DE QUINOA. */
 export function rivalFighter(level: number): FighterModel {
   if (level >= 3) return rivalFromSpec(QUINOA);
   if (level === 2) return rivalFromSpec(EGG);

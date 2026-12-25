@@ -87,7 +87,7 @@ function holder(from: readonly number[], to: readonly number[]): { g: THREE.Grou
   return { g, L: dir.length() };
 }
 
-// ───────────────────────── HUEVO DURO ─────────────────────────
+// ───────────────────────── HUEVO RE DURO ─────────────────────────
 
 let eggMats: Record<string, THREE.Material> | null = null;
 function eggMaterials(): Record<string, THREE.Material> {
@@ -303,7 +303,7 @@ ${sh.vertexShader}`
   g.userData.whip = u;
 }
 
-/** HUEVO DURO pelado: clara lisa y gelatinosa, brazos largos de espárrago, patas de tallo y cara de aceituna y morrón. */
+/** HUEVO RE DURO pelado: clara lisa y gelatinosa, brazos largos de espárrago, patas de tallo y cara de aceituna y morrón. */
 export function createEgg(): THREE.Group {
   const spec = EGG;
   const M = eggMaterials();

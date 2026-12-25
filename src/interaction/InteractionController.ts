@@ -50,12 +50,14 @@ export enum InteractionState {
 /** Recipiente de los sobrecitos de ketchup (no es una pieza: activa el modo DRAWING). */
 export const KETCHUP_BOWL = 'ketchup';
 
-/** Velocidades del clavado (m/s): el golpe inicial, mantener para hundir más, y sacar. */
+/** Velocidades del clavado (m/s): la punta que prende, mantener para hundir, y sacar. */
 const STAB_SPEED = 0.07;
-const PUSH_SPEED = 0.024;
+const PUSH_SPEED = 0.03;
 const PULL_SPEED = 0.03;
-/** Hasta dónde entra sola con un toque (fracción de la profundidad máxima). */
-const STAB = 0.4;
+/** Lo que entra sola con un toque: apenas PRENDE la punta (m). Lo demás lo empuja el jugador manteniendo (antes entraba sola el 40 %). */
+const STAB = 0.0032;
+/** La masa se resiste: entra a los tirones (cruje, cede, cruje…), no como en manteca. Tirones por segundo. */
+const GRIND_HZ = 6;
 /** Píxeles de arrastre que no inclinan nada (un clic nunca es perfectamente quieto). */
 const TILT_DEAD_PX = 5;
 /** Sensibilidad del ángulo con el mouse (rad/px). */
@@ -885,7 +887,7 @@ export class InteractionController {
   /** ¿Está en el golpe inicial? (Sigue solo hasta quedar firme, aunque ya se haya soltado el botón.) */
   private stabbing(): boolean {
     const a = this.active;
-    return this.press === 'push' && !!a && !a.selected && !this.stuck && a.aim.depth < STAB * this.maxDepth(a);
+    return this.press === 'push' && !!a && !a.selected && !this.stuck && a.aim.depth < Math.min(STAB, this.maxDepth(a));
   }
 
   private stopPress(): void {
@@ -1353,8 +1355,9 @@ export class InteractionController {
     const aim = a.aim;
     if (this.press === 'push') {
       const crust = aim.depth < 0 ? 1 : 0.3 + 0.7 * THREE.MathUtils.smoothstep(aim.depth, 0.0005, 0.0045);
+      const grind = (this.pressTime * GRIND_HZ) % 1 < 0.5 ? 1.8 : 0.2;
       const before = aim.depth;
-      aim.depth = Math.min(this.maxDepth(a), aim.depth + (stab ? STAB_SPEED * crust : PUSH_SPEED * accel) * dt);
+      aim.depth = Math.min(this.maxDepth(a), aim.depth + (stab ? STAB_SPEED * crust : PUSH_SPEED * accel * grind) * dt);
       if (aim.depth > before && this.blockedByBall(a)) {
         aim.depth = before; // la bola de un chupetín no se atraviesa
         this.stuck = true;

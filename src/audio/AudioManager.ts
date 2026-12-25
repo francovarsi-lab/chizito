@@ -1,4 +1,5 @@
 import { probeFile } from '../assets/probe';
+import levels from './levels.json';
 
 /**
  * Sonidos del juego. Para cada id busca public/assets/sounds/<id>.(ogg|mp3|wav); si no existe, usa un
@@ -23,7 +24,7 @@ import { probeFile } from '../assets/probe';
  *  dura lo mismo que el audio, entre 3 y 14 s); nene-hmm (el nene levanta la cabeza o sospecha), nene-asco (¡IUUU! te vio), nene-tira
  *  (te revolea al piso).
  */
-const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga'] as const;
+export const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga'] as const;
 export type SoundId = (typeof IDS)[number];
 
 const EXTENSIONS: [string, number[]][] = [
@@ -32,9 +33,16 @@ const EXTENSIONS: [string, number[]][] = [
   ['wav', [0x52, 0x49, 0x46, 0x46]], // RIFF
 ];
 
+/** Volumen de la música (las canciones vienen masterizadas a tope: 0,42 es más o menos la mitad de lo que suena un golpe). */
+const MUSIC = 0.42;
+const SFX_GAIN = 1.5;
+/** Los que corren la música al sonar. */
+const LOUD = /^(golpe|bloqueo|escudo|guardia|barrida|ko|round|pelea|combo|japish|tuki|pimba|soplamoco|risa|rugido|poder|.*frase|nene|caida|globo|derrite|rompe|logro)/;
+
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private musicBus: GainNode | null = null;
   private files = new Map<SoundId, AudioBuffer>();
   private noise: AudioBuffer | null = null;
   private lastCrunch = 0;
@@ -57,21 +65,56 @@ export class AudioManager {
 
   private ensure(): AudioContext {
     if (!this.ctx) {
-      this.ctx = new AudioContext();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.volume;
-      // Compresor: los sonidos suenan presentes sin saturar cuando se pisan varios a la vez.
-      const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -16;
-      comp.ratio.value = 4;
-      this.master.connect(comp).connect(this.ctx.destination);
-      const len = this.ctx.sampleRate;
-      this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const d = this.noise.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.graph(new AudioContext());
       void this.loadFiles();
     }
-    return this.ctx;
+    return this.ctx!;
+  }
+
+  /**
+   * Dos canales APARTE: efectos y música. Antes compartían el compresor y la canción aplastaba todo lo demás. Los efectos pasan por un
+   * cuartito (eco corto: un golpe seco de sintetizador suena a juguete; con sala suena a algo que está ahí) y la música baja un
+   * instante con cada golpe fuerte (`duck`).
+   */
+  private graph(ctx: AudioContext): void {
+    this.ctx = ctx;
+    const len = ctx.sampleRate;
+    this.noise = ctx.createBuffer(1, len, len);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4;
+    limiter.knee.value = 3;
+    limiter.ratio.value = 16;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    limiter.connect(ctx.destination);
+    this.master = ctx.createGain();
+    this.master.gain.value = this.volume * SFX_GAIN;
+    this.master.connect(limiter);
+    const room = ctx.createConvolver();
+    const ir = ctx.createBuffer(2, Math.round(len * 0.32), len);
+    for (let c = 0; c < 2; c++) {
+      const r = ir.getChannelData(c);
+      for (let i = 0; i < r.length; i++) r[i] = (Math.random() * 2 - 1) * Math.exp((-7 * i) / r.length);
+    }
+    room.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.28;
+    this.master.connect(room).connect(wet).connect(limiter);
+    this.musicBus = ctx.createGain();
+    this.musicBus.connect(limiter);
+  }
+
+  /** La música se corre un instante para que el golpe se escuche. */
+  private duck(k: number): void {
+    const g = this.musicBus?.gain;
+    if (!g || !this.music) return;
+    const t = this.ctx!.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(1 - 0.55 * k, t + 0.02);
+    g.linearRampToValueAtTime(1, t + 0.45);
   }
 
   /** Los efectos se cargan al primer gesto; las CANCIONES no (decodificadas ocupan ~50 MB cada una): ver `loadSong`. */
@@ -124,24 +167,41 @@ export class AudioManager {
     const t = this.ctx.currentTime;
     m.out.gain.cancelScheduledValues(t);
     m.out.gain.setValueAtTime(m.out.gain.value, t);
-    m.out.gain.linearRampToValueAtTime(on ? 0 : 0.32, t + 0.35);
+    m.out.gain.linearRampToValueAtTime(on ? 0 : MUSIC, t + 0.35);
   }
+
+  /** Cada sonido sale por su perilla (`levels.json`, medido con `scripts/audio-probe.mjs --write`): ninguno queda mudo ni tapa al resto. */
+  private knobs = new Map<SoundId, GainNode>();
+  private level(id: SoundId): GainNode {
+    let g = this.knobs.get(id);
+    if (!g) {
+      g = this.ctx!.createGain();
+      g.gain.value = 10 ** (((levels as Record<string, number>)[id] ?? 0) / 20);
+      g.connect(this.master!);
+      this.knobs.set(id, g);
+    }
+    return g;
+  }
+  /** Por dónde salen los sintetizados que se están armando (la perilla del sonido en curso). */
+  private bus: GainNode | null = null;
 
   play(id: SoundId, intensity = 1): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    this.bus = this.level(id);
     const file = this.files.get(id);
     // CENSURADO: la voz del villano se tapa con el pitido de la tele.
     if (this.censor && /-frase\d$|^risa$|^rugido$/.test(id)) {
       this.tone({ f0: 1000, f1: 1000, dur: Math.min(2.6, file?.duration ?? 1.1), gain: 0.16, type: 'sine', attack: 0.01 });
       return;
     }
+    if (LOUD.test(id)) this.duck(intensity);
     if (file) {
       const src = this.ctx.createBufferSource();
       src.buffer = file;
-      src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      if (!/frase|^caida/.test(id)) src.playbackRate.value = 0.94 + Math.random() * 0.12; // el mismo golpe dos veces nunca suena igual
       const g = this.ctx.createGain();
       g.gain.value = 0.4 + 0.6 * intensity;
-      src.connect(g).connect(this.master!);
+      src.connect(g).connect(this.level(id));
       src.start();
       return;
     }
@@ -469,7 +529,7 @@ export class AudioManager {
       f.frequency.value = o.lp;
       node = node.connect(f);
     }
-    node.connect(g).connect(this.master!);
+    node.connect(g).connect(this.bus!);
     osc.start(t);
     osc.stop(t + o.dur + 0.05);
   }
@@ -509,7 +569,7 @@ export class AudioManager {
         fg.gain.value = gn * 2.2;
         osc.connect(bp).connect(fg).connect(g);
       }
-      g.connect(this.master!);
+      g.connect(this.bus!);
       osc.start(t + 0.02);
       osc.stop(t + len + 0.05);
     });
@@ -538,8 +598,10 @@ export class AudioManager {
     const ctx = this.ctx!;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0, ctx.currentTime);
-    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : 0.32, ctx.currentTime + 2.2);
-    out.connect(this.master!);
+    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : MUSIC, ctx.currentTime + 2.2);
+    const trim = ctx.createGain(); // las canciones no vienen todas igual de fuertes
+    trim.gain.value = 10 ** (((levels as Record<string, number>)[song] ?? 0) / 20);
+    out.connect(trim).connect(this.musicBus!);
     const fadeOut = (): number => {
       out.gain.cancelScheduledValues(ctx.currentTime);
       out.gain.setValueAtTime(out.gain.value, ctx.currentTime);
@@ -612,7 +674,7 @@ export class AudioManager {
   private burst(o: { freq: number; q: number; dur: number; gain: number; delay?: number; lowFreq?: number; at?: number; out?: AudioNode; type?: BiquadFilterType; sweep?: number; attack?: number }): void {
     const ctx = this.ctx!;
     const t = o.at ?? ctx.currentTime + (o.delay ?? 0);
-    const dest = o.out ?? this.master!;
+    const dest = o.out ?? this.bus!;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     const bp = ctx.createBiquadFilter();

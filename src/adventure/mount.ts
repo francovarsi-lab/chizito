@@ -55,7 +55,7 @@ const STORY: Record<string, { lines: string[]; goal?: string; back?: boolean }> 
 const MISSIONS = [
   { n: 1, title: '¡A CORRER!', text: 'Llegá a la TORTA, del otro lado de la mesa, sin que te vea el nene. Para correr vas a necesitar piernas.', need: 'Ponele DOS PIERNAS (palitos en la parte de abajo)', role: 'leg' as const },
   { n: 2, title: '¡A TREPAR!', text: 'La torta es altísima. Para treparla vas a necesitar BRAZOS (palitos en el medio). Después, volvé a la torta.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
-  { n: 3, title: '¡GUERRA!', text: 'La VIANDA SANA no te deja llegar al bowl: EL BROCOLOCO, HUEVO DURO y el MONSTRUO DE QUINOA. Rearmate para pelear: brazos que peguen y escudos de papita o nacho.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
+  { n: 3, title: '¡GUERRA!', text: 'La VIANDA SANA no te deja llegar al bowl: EL BROCOLOCO, HUEVO RE DURO y el MONSTRUO DE QUINOA. Rearmate para pelear: brazos que peguen y escudos de papita o nacho.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
   { n: 4, title: '¡A VOLAR!', text: 'Ganaste la guerra: ¡a casa! La caja del KIOSCO está en el piso. Elegí el papel del avión: pesado va rápido pero cae más; torcido, tira para un lado.', need: 'Ponele DOS BRAZOS (para hacer equilibrio)', role: 'arm' as const },
 ];
 const GO = ['¡A CORRER!', '¡A LA TORTA!', '¡A PELEAR!', '¡A VOLAR!'];
@@ -194,13 +194,13 @@ const toward = (d: readonly number[], to: readonly number[], a: number): Q => qA
 export function adventureNeeds(g: Game, pieces: PieceRegistry, level1 = false): { why: string | null; model: FighterModel | null; legs: number; arms: number; face: boolean } {
   let model: FighterModel | null = null;
   try {
-    model = fighterFromSnapshot(resolveSnapshot({ construction: g.construction, pieces, orientation: { front: [...BUILDER_FACE], up: [...DEFAULT_COMBAT_UP] } }));
+    model = fighterFromSnapshot(resolveSnapshot({ construction: g.construction, pieces, orientation: { front: [...BUILDER_FACE], up: [...DEFAULT_COMBAT_UP] } }), 'TU CHIZITO', true);
   } catch {
     model = null;
   }
   const arms = model?.limbs.filter((l) => l.role === 'arm').length ?? 0;
   const legs = model?.limbs.filter((l) => l.role === 'leg').length ?? 0;
-  const face = [...g.construction.nodes.values()].some((n) => n.data.type === 'ketchup');
+  const face = g.construction.faceStrokes().length > 0;
   const why = !face ? '¡Usá el ketchup para dibujarle un rostro!' : level1 && arms > 0 ? 'Todavía NO lleva brazos: son para trepar la torta. Sacáselos (Supr) y ponele sólo las piernas.' : legs < 2 ? `Para correr, tu chizito necesita DOS PIERNAS: clavale ${legs ? 'otro palito' : 'dos palitos'} en la parte de abajo.` : null;
   return { why, model, legs, arms, face };
 }
@@ -215,6 +215,8 @@ interface Foot {
   rad: number;
   rigid: boolean;
   p: THREE.Vector3;
+  /** Dónde QUISO pisar (si no llega, el pie patina hacia la cadera: sin esto daba pasitos sin parar estando quieto). */
+  goal: THREE.Vector3;
   planted: boolean;
   swing: { from: THREE.Vector3; to: THREE.Vector3; u: number; dur: number } | null;
 }
@@ -383,7 +385,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** Los planos de la presentación: [desde cuándo (s), subtítulo]. */
   const FILM: [number, string][] = [
     [0, 'Un cumpleañito. Los papás son JIPIS: acá nadie come chatarra.'],
-    [5, 'Brocoloquitos, avena, yogur… El nene come sano y mira todo.'],
+    [5, 'Brócoli, avena, yogur… El nene come sano y mira todo.'],
     [10, 'Los chizitos llegaron POR ERROR. Nadie los va a comer.'],
     [15, 'Su última chance: TOSTARSE en la llama de la vela, arriba de la torta. Tostaditos, nadie se les resiste.'],
     [21, 'Eligieron a TU chizito. Llegá a la torta… sin que te vea el nene.'],
@@ -468,9 +470,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (mesh) {
         mesh.geometry.computeBoundingBox();
         const b = mesh.geometry.boundingBox!;
-        rad = Math.min(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+        // Tope: la bola del chupetín no es el grosor de la vara (apoya en la punta: el largo ya la cuenta).
+        rad = Math.min(b.max.x - b.min.x, b.max.z - b.min.z, 0.0072) / 2;
       }
-      feet.push({ limb: i, hip, tip, reach: l.reach, rad, rigid: l.rigid, p: new THREE.Vector3(), planted: true, swing: null });
+      feet.push({ limb: i, hip, tip, reach: l.reach, rad, rigid: l.rigid, p: new THREE.Vector3(), goal: new THREE.Vector3(), planted: true, swing: null });
     }
   };
   /** Planta los pies donde caen las puntas con el cuerpo parado en (x, z) (al empezar y al aterrizar). */
@@ -478,6 +481,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     for (const f of feet) {
       toWorld(f.tip, c, q, f.p);
       f.p.y = groundY(f.p.x, f.p.z);
+      f.goal.copy(f.p);
       f.planted = true;
       f.swing = null;
     }
@@ -544,7 +548,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         let bestE = 0;
         feet.forEach((f, i) => {
           if (f.rigid) return;
-          const e = Math.hypot(f.p.x - home[i].x - vel.x * swingDur * 0.5, f.p.z - home[i].z - vel.z * swingDur * 0.5);
+          const e = Math.hypot(f.goal.x - home[i].x - vel.x * swingDur * 0.5, f.goal.z - home[i].z - vel.z * swingDur * 0.5);
           const thr = Math.max(0.12 * f.reach, 0.4 * sp * swingDur + 0.1 * f.reach);
           if (e > thr && e > bestE) {
             bestE = e;
@@ -555,6 +559,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
           const f = feet[best];
           const to = home[best].clone().addScaledVector(vel, swingDur * (S.running ? 2.2 : 1.6));
           f.swing = { from: f.p.clone(), to, u: 0, dur: swingDur };
+          f.goal.copy(to);
           f.planted = false;
           if (sp > 0.02) game().audio.play('paso', S.running ? 0.9 : 0.6);
         }
@@ -583,6 +588,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
           const target = home[i].clone().addScaledVector(out, crouch * 0.38 * f.reach);
           f.p.x += (target.x - f.p.x) * Math.min(1, dt * 14);
           f.p.z += (target.z - f.p.z) * Math.min(1, dt * 14);
+          f.goal.copy(f.p); // al enderezarse vuelve a pararse
         }
       });
       // Alto e inclinación del cuerpo para que las piernas apoyadas lleguen justo a sus pies (Newton en 2 incógnitas).
@@ -812,9 +818,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     if (from) g.stage.camera.setFocalLength(16);
     big.classList.remove('on');
   };
-  /** Boca arriba, con la cara (la que dibujó) mirando al cielo y la cabeza hacia la mesa (se cae de espaldas). */
+  /** Boca arriba, con el FRENTE mirando al cielo (siempre el mismo, se dibuje lo que se dibuje atrás) y la cabeza hacia la mesa (se cae de espaldas). */
   const supine = (head: THREE.Vector3): THREE.Quaternion => {
-    const n = face?.normal ?? new THREE.Vector3(...BUILDER_FACE);
+    const n = new THREE.Vector3(...BUILDER_FACE);
     const L = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), n, new THREE.Vector3(1, 0, 0).cross(n));
     const W = new THREE.Matrix4().makeBasis(head, UP, head.clone().cross(UP));
     return new THREE.Quaternion().setFromRotationMatrix(W.multiply(L.transpose()));
@@ -1260,7 +1266,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         // El nene comiendo, cerca, con un paneo lateral.
         const fromMe = me.clone().setY(kidHead.y).sub(kidHead).normalize();
         const lat = new THREE.Vector3(-fromMe.z, 0, fromMe.x);
-        // Por arriba de los vasos (tapaban el plato de brocoloquitos).
+        // Por arriba de los vasos (tapaban el plato de brócoli).
         tp = kidHead.clone().addScaledVector(fromMe, 1.2).addScaledVector(lat, 0.5 + 0.25 * u).add(new THREE.Vector3(0, 0.0, 0));
         tl = kidHead.clone().add(new THREE.Vector3(0, -0.22, 0));
         lens = 32;
@@ -1596,6 +1602,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       cam.setFocalLength(20);
       g.stage.dof.focusBand = 4;
       open = true;
+      g.stage.shadowEvery = 1;
       document.body.classList.add('adv');
       ui.classList.add('on');
       const stage = g.stage;
@@ -1610,6 +1617,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (!open) return;
       open = false;
       const g = game();
+      g.stage.shadowEvery = 3;
       delete (g.stage as { render?: unknown }).render;
       restoreScene();
       face?.dispose();
