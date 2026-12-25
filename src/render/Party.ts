@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { broccoliMaterial, broccoliPile } from '../assets/procedural/broccoli';
 import { mulberry32 } from '../util/noise';
 import { ROOM } from './Room';
 
@@ -14,13 +15,15 @@ export interface Party {
 }
 
 /** La torta: dónde está y el radio del piso de abajo (la aventura la usa de meta). */
-export const CAKE = { x: 2.1, z: -3.7, r: 0.24 };
+export const CAKE = { x: ROOM.cx + 2.1, z: -3.7, r: 0.24 };
 
 const PASTEL = ['#ffb3c7', '#9fe0c9', '#c9b6f2', '#ffe08f', '#9fd0f5', '#ffc9a3'];
 
 export function buildParty(): Party {
   const group = new THREE.Group();
   group.name = 'fiesta';
+  // Todo lo de acá está medido desde el centro de la mesa.
+  group.position.x = ROOM.cx;
   const animated: ((t: number) => void)[] = [];
   const rnd = mulberry32(2024);
 
@@ -114,7 +117,7 @@ export function buildParty(): Party {
     const ph = rnd() * 6;
     const top = Math.min(y, ceil - r * 1.18 - 0.004);
     animated.push((time) => {
-      if (holder.userData.at) return void holder.position.copy(holder.userData.at);
+      if (holder.userData.at) return void holder.position.copy(holder.userData.at).setX(holder.userData.at.x - ROOM.cx);
       holder.position.set(x + Math.sin(time * 0.11 + ph) * 0.05, top - Math.abs(Math.sin(time * 0.7 + ph)) * 0.004, z + Math.sin(time * 0.08 + ph * 2) * 0.04);
       holder.rotation.z = Math.sin(time * 0.5 + ph) * 0.05;
       holder.rotation.x = Math.sin(time * 0.43 + ph) * 0.04;
@@ -129,7 +132,7 @@ export function buildParty(): Party {
   //    son mallas instanciadas (una llamada de dibujo por tipo). ──
   const cake = new THREE.Group();
   cake.name = 'torta';
-  cake.position.set(CAKE.x, 0, CAKE.z);
+  cake.position.set(CAKE.x - ROOM.cx, 0, CAKE.z);
   const crumbC = document.createElement('canvas');
   crumbC.width = 256;
   crumbC.height = 64;
@@ -367,7 +370,26 @@ export function buildParty(): Party {
   const placed: [number, number, number][] = [];
   const free = (x: number, z: number, r: number): boolean =>
     // Lejos del constructor (adelante al centro), de la torta y de lo ya puesto; adentro de la mesa.
-    !(Math.abs(x) < 0.5 && z > -0.7) && Math.hypot(x - CAKE.x, z - CAKE.z) > CAKE.r + 0.25 && !(x < -2.4 && z > -0.3) && Math.abs(x) < t2.halfW - 0.12 && z > t2.zBack + 0.12 && z < t2.zFront - 0.1 && placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) > r + pr + 0.12);
+    !(Math.abs(x + ROOM.cx) < 0.75 && z > -1.1) && Math.hypot(x + ROOM.cx - CAKE.x, z - CAKE.z) > CAKE.r + 0.25 && Math.abs(x) < t2.halfW - 0.12 && z > t2.zBack + 0.12 && z < t2.zFront - 0.1 && placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) > r + pr + 0.12);
+  // PLATOS DE BRÓCOLI a lo largo de la mesa: los mismos que se pelean después, acá tirados y sin alma. Sólidos (tapan de la vista).
+  const vegMat = broccoliMaterial();
+  const piles = [1, 2, 3].map((s) => broccoliPile(s, 0.085));
+  const spots: [number, number][] = [[-1.25, -0.42], [-2.35, -1.75], [-0.75, -1.5], [0.15, -0.6], [0.4, -2.35], [-1.35, -2.75], [1.3, -1.35], [-0.35, -3.6], [1.35, -2.75], [2.45, -1.2], [-2.4, -3.4]];
+  spots.forEach(([x, z], i) => {
+    const g = new THREE.Group();
+    const dish = new THREE.Mesh(plateGeo, plateMat);
+    dish.position.y = 0.004;
+    dish.scale.set(1.15, 1, 1.15);
+    const veg = new THREE.Mesh(piles[i % 3], vegMat);
+    veg.position.y = 0.008;
+    veg.castShadow = veg.receiveShadow = true;
+    g.add(dish, veg);
+    g.position.set(x, 0, z);
+    g.rotation.y = i * 2.1;
+    g.userData.adv = 'whole';
+    group.add(g);
+    placed.push([x, z, 0.12]);
+  });
   const kinds = ['cup', 'cup', 'down', 'napkins', 'napkins', 'plate', 'juice', 'tower', 'soda', 'soda'] as const;
   for (let tries = 0, n = 0; n < 85 && tries < 3000; tries++) {
     const x = (rnd() * 2 - 1) * t2.halfW;
@@ -420,7 +442,7 @@ export function buildParty(): Party {
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 240, 0.0012, 5),
       new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, sheen: 0.5 }),
     );
-    m.position.set(x, 0, z);
+    m.position.set(x - ROOM.cx, 0, z);
     m.rotation.y = yaw;
     group.add(m);
   }

@@ -9,9 +9,12 @@ import { mulberry32 } from '../util/noise';
  *
  *   x: −3,8 ……… pared izq.            mesa GIGANTE 6 × 4,7 m (x ±3, z −4,4 … +0,3), con el borde de atrás contra la pared           pared der. ……… +3,8
  *   y: −0,75 piso · 0 mesa · 2,3 techo                 z: −4,43 pared del fondo, pegada a la mesa
- *   (2026-11-30, pedido de Franco: mesa gigante para el trayecto de la AVENTURA; el constructor sigue adelante al centro.)
+ *   (2026-11-30, pedido de Franco: mesa gigante para el trayecto de la AVENTURA. 2026-12-25: el armado quedó en la ESQUINA de adelante a
+ *   la izquierda, opuesta a la torta: la habitación entera está corrida `cx` a la derecha y el constructor sigue en el origen.)
  */
 export const ROOM = {
+  /** Centro de la mesa y de la habitación en x (el armado y la pelea están siempre en x = 0). */
+  cx: 2.25,
   table: { halfW: 3, zBack: -4.4, zFront: 0.3, legInset: 0.08 },
   floorY: -0.75,
   ceilingY: 2.3, // con la torta de 1,5 m, a 1,6 el techo partía el globo de la cima al medio
@@ -129,6 +132,7 @@ export function buildRoom(): Room {
   }
 
   for (const grp of [g, tableGroup]) {
+    grp.position.x = ROOM.cx;
     grp.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.userData.noPick = true;
     });

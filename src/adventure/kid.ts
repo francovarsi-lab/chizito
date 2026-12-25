@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { broccoliGeometry, broccoliMaterial } from '../assets/procedural/broccoli';
 import { prepareGlb } from '../assets/AssetRegistry';
 
 /**
@@ -59,42 +59,6 @@ export function loadKid(): Promise<[THREE.Mesh, THREE.Mesh]> {
     return g.getObjectByProperty('isMesh', true) as THREE.Mesh;
   };
   return (parts ??= Promise.all([one('nene-cabeza'), one('nene-cuerpo')]));
-}
-
-/** Un BRÓCOLI: el rival de la pelea, versión bocado (copa de ramitos, tallo, cara de malo). Una malla con color por vértice. */
-export function broccoliBite(): THREE.BufferGeometry {
-  const all: THREE.BufferGeometry[] = [];
-  const c = new THREE.Color();
-  const add = (g: THREE.BufferGeometry, hex: string, m: THREE.Matrix4, dark = 0): void => {
-    const o = (g.index ? g.toNonIndexed() : g).applyMatrix4(m);
-    o.deleteAttribute('uv');
-    const p = o.attributes.position;
-    const a = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      // Ramitos: más claros arriba, granulados.
-      c.set(hex).multiplyScalar(1 + dark * ((p.getY(i) - 0.03) * 22 + (((Math.sin(i * 91.7) * 4375.5) % 1) * 0.25)));
-      a.set([c.r, c.g, c.b], i * 3);
-    }
-    o.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    all.push(o);
-  };
-  const at = (x: number, y: number, z: number, sx: number, sy = sx, sz = sx, rz = 0): THREE.Matrix4 => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), V(sx, sy, sz));
-  add(new THREE.CylinderGeometry(0.0085, 0.0062, 0.026, 14), '#b9d27a', at(0, 0.013, 0, 1));
-  for (let i = 0; i < 15; i++) {
-    const u = i / 15;
-    const r = 0.0135 * Math.sqrt(1 - (1 - u) ** 2 * 0.15) * (i < 9 ? 1 : i < 14 ? 0.55 : 0);
-    const th = i * 2.4;
-    add(new THREE.IcosahedronGeometry(1, 2), '#4f9a35', at(Math.cos(th) * r, 0.029 + (i < 9 ? 0 : i < 14 ? 0.0065 : 0.009), Math.sin(th) * r, 0.0078 + 0.0012 * Math.sin(i * 5)), 1);
-  }
-  for (const s of [-1, 1]) {
-    add(new THREE.SphereGeometry(1, 12, 9), '#fbfbf4', at(s * 0.0036, 0.0185, 0.0076, 0.0031, 0.0033, 0.0018));
-    add(new THREE.SphereGeometry(1, 8, 6), '#20130c', at(s * 0.0031, 0.0182, 0.0091, 0.0013, 0.0015, 0.0007));
-    add(new THREE.BoxGeometry(1, 1, 1), '#c8321f', at(s * 0.0037, 0.0222, 0.0092, 0.0062, 0.0014, 0.0014, s * 0.45));
-  }
-  add(new THREE.SphereGeometry(1, 12, 8), '#4a1512', at(0, 0.0115, 0.0072, 0.0042, 0.0016, 0.0012));
-  const g = mergeGeometries(all)!;
-  g.computeVertexNormals();
-  return g;
 }
 
 function tieDye(): THREE.CanvasTexture {
@@ -363,8 +327,8 @@ export function buildKid(): KidView {
   plate.name = 'plato-nene';
   const ceramic = M(new THREE.MeshPhysicalMaterial({ color: '#f7f1e6', roughness: 0.2, clearcoat: 0.7 }));
   mesh(G(new THREE.CylinderGeometry(0.1, 0.085, 0.012, 40)), ceramic, plate, V(0, 0.006, 0));
-  const veg = M(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
-  const bro = G(broccoliBite());
+  const veg = M(broccoliMaterial());
+  const bro = G(broccoliGeometry(1, false, 5));
   [[0, 0], [-0.045, 0.02], [0.04, 0.032], [-0.02, -0.045], [0.043, -0.03], [-0.012, 0.055]].forEach(([x, z], i) => {
     mesh(bro, veg, plate, V(x, 0.012, z), 1 + 0.15 * Math.sin(i * 7)).rotation.y = 0.8 * Math.sin(i * 2.3);
   });

@@ -230,6 +230,8 @@ function rnd(s: AdvState): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const range = (s: AdvState, [a, b]: readonly number[]): number => a + rnd(s) * (b - a);
+/** Lejos del nene come tranquilo (hasta ×2,6 entre mirada y mirada): al principio se avanza; cerca de la torta mira cada dos por tres. */
+const calm = (mi: Mission, s: AdvState): number => (mi.kid ? 1 + 1.6 * clamp((Math.hypot(s.x - mi.kid.x, s.z - mi.kid.z) - 1.5) / 3.5, 0, 1) : 1);
 
 const onTable = (mi: Mission, x: number, z: number): boolean => x >= mi.bounds.x0 && x <= mi.bounds.x1 && z >= mi.bounds.z0 && z <= mi.bounds.z1;
 
@@ -672,7 +674,7 @@ function stepKid(s: AdvState, mi: Mission): void {
       const e = u < 0.45 ? 0.5 * smooth(u / 0.45) : u < 0.6 ? 0.5 : 0.5 + 0.5 * smooth((u - 0.6) / 0.4);
       const want = k.a0 + (k.a1 - k.a0) * e;
       k.yaw += clamp(wrap(want - k.yaw), -C.turn * 1.6 * dt, C.turn * 1.6 * dt);
-      if (k.t >= k.dur) setKid(s, 'eat', Math.round(range(s, C.eat)));
+      if (k.t >= k.dur) setKid(s, 'eat', Math.round(range(s, C.eat) * calm(mi, s)));
       break;
     }
     case 'sus':

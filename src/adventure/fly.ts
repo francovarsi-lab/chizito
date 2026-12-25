@@ -89,6 +89,8 @@ export interface FlyState {
 }
 
 const T = ROOM.table;
+/** El recorrido está medido desde el centro de la mesa. */
+const CX = ROOM.cx;
 const F = ROOM.floorY;
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 const ease = (k: number): number => 1 - Math.exp(-k * FLY.dt);
@@ -113,12 +115,13 @@ const PATH: [number, number, number][] = [
 
 /** `load` = masa de la criatura / masa de referencia; `side` = cuánto se corre su centro de masa a la derecha (m). */
 export function createFly(paper: Paper, load = 1, side = 0, blocks: { x: number; z: number; r: number; top: number }[] = []): FlyWorld {
-  const start: Ring = { x: 2.05, y: 0.07, z: T.zFront - 0.03, yaw: (-3 * Math.PI) / 4 };
-  const box = { x: 1.95, z: 0.86, w: 0.5, h: 0.38, d: 0.42 };
-  const pts: [number, number, number][] = [[start.x, start.y, start.z], ...PATH, [box.x, F + 0.2, box.z + 0.2]];
-  const rings = PATH.map(([x, y, z], i) => ({ x, y, z, yaw: Math.atan2(pts[i + 2][0] - pts[i][0], pts[i][2] - pts[i + 2][2]) }));
-  const cyl = (id: string, x: number, z: number, r: number, y0: number, y1: number): Solid => ({ k: 'cyl', id, x, z, r, y0, y1 });
-  const ball = (x: number, y: number, z: number, amp: number, ph: number): Solid => ({ k: 'ball', id: 'globo', x, y, z, r: 0.1, amp, ph });
+  const start: Ring = { x: CX + 2.05, y: 0.07, z: T.zFront - 0.03, yaw: (-3 * Math.PI) / 4 };
+  const box = { x: CX + 1.95, z: 0.86, w: 0.5, h: 0.38, d: 0.42 };
+  const path = PATH.map(([x, y, z]): [number, number, number] => [x + CX, y, z]);
+  const pts: [number, number, number][] = [[start.x, start.y, start.z], ...path, [box.x, F + 0.2, box.z + 0.2]];
+  const rings = path.map(([x, y, z], i) => ({ x, y, z, yaw: Math.atan2(pts[i + 2][0] - pts[i][0], pts[i][2] - pts[i + 2][2]) }));
+  const cyl = (id: string, x: number, z: number, r: number, y0: number, y1: number): Solid => ({ k: 'cyl', id, x: x + CX, z, r, y0, y1 });
+  const ball = (x: number, y: number, z: number, amp: number, ph: number): Solid => ({ k: 'ball', id: 'globo', x: x + CX, y, z, r: 0.1, amp, ph });
   const wall = (id: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Solid => ({ k: 'box', id, x0, x1, y0, y1, z0, z1 });
   const far = 9;
   const m = 0.012;
@@ -126,15 +129,15 @@ export function createFly(paper: Paper, load = 1, side = 0, blocks: { x: number;
   const solids: Solid[] = [
     wall('piso', -far, far, F - far, F, -far, far),
     wall('techo', -far, far, ROOM.ceilingY, far, -far, far),
-    wall('pared', -far, -ROOM.sideX, -far, far, -far, far),
-    wall('pared', ROOM.sideX, far, -far, far, -far, far),
+    wall('pared', -far, CX - ROOM.sideX, -far, far, -far, far),
+    wall('pared', CX + ROOM.sideX, far, -far, far, -far, far),
     wall('pared', -far, far, -far, far, -far, ROOM.backZ),
     wall('pared', -far, far, -far, far, ROOM.frontZ, far),
-    wall('mesa', -T.halfW, T.halfW, -0.03, y1, T.zBack, T.zFront),
+    wall('mesa', CX - T.halfW, CX + T.halfW, -0.03, y1, T.zBack, T.zFront),
     // El mantel que cuelga: por debajo se pasa.
-    wall('mantel', -T.halfW - m, T.halfW + m, -ROOM.clothDrop, y1, T.zFront, T.zFront + m),
-    wall('mantel', -T.halfW - m, -T.halfW, -ROOM.clothDrop, y1, T.zBack, T.zFront),
-    wall('mantel', T.halfW, T.halfW + m, -ROOM.clothDrop, y1, T.zBack, T.zFront),
+    wall('mantel', CX - T.halfW - m, CX + T.halfW + m, -ROOM.clothDrop, y1, T.zFront, T.zFront + m),
+    wall('mantel', CX - T.halfW - m, CX - T.halfW, -ROOM.clothDrop, y1, T.zBack, T.zFront),
+    wall('mantel', CX + T.halfW, CX + T.halfW + m, -ROOM.clothDrop, y1, T.zBack, T.zFront),
     ...[-1, 1].flatMap((sx) => [T.zBack, T.zFront].map((z) => cyl('pata', sx * (T.halfW - T.legInset), z + (z < 0 ? 1 : -1) * T.legInset, 0.035, F, 0))),
     ball(0.78, 0, 0.95, 0.16, 0),
     ball(-0.3, 0, 0.86, 0.18, 2.1),
@@ -148,7 +151,7 @@ export function createFly(paper: Paper, load = 1, side = 0, blocks: { x: number;
     cyl('chicle', -1.3, -1.8, 0.02, -0.5, 0),
     cyl('chicle', -0.1, -2.12, 0.02, -0.48, 0),
     cyl('chicle', 1.42, -1.04, 0.02, -0.5, 0),
-    ...blocks.map((b) => cyl('cosa', b.x, b.z, b.r, 0, b.top)),
+    ...blocks.map((b) => cyl('cosa', b.x - CX, b.z, b.r, 0, b.top)),
     // La caja del kiosco, acostada con la boca hacia la mesa.
     wall('caja', box.x - box.w / 2 - 0.01, box.x - box.w / 2, F, F + box.h, box.z, box.z + box.d),
     wall('caja', box.x + box.w / 2, box.x + box.w / 2 + 0.01, F, F + box.h, box.z, box.z + box.d),

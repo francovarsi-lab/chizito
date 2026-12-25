@@ -40,9 +40,9 @@ async function main() {
 
   const backdrop = buildBackdrop(assets);
   stage.scene.add(backdrop.root);
-  // Las lucecitas de la pelea también están de día, suaves: es la misma mesa (la pelea las enciende a pleno).
+  // Las lucecitas, sólo en la pelea: cuelgan atrás de la tabla, y de día en la mesa grande se veían flotando en el aire.
   const bulbs = createBulbs(CONFIG.chizitoCenter.z);
-  backdrop.farProps.add(bulbs.group);
+  backdrop.farProps.getObjectByName('solo-pelea')!.add(bulbs.group);
   cheapen(backdrop.farProps);
 
   // Telón fotográfico opcional (public/assets/backdrop.jpg): reemplaza la pared y el fondo modelado.
@@ -180,7 +180,7 @@ async function main() {
     rig.update(dt);
     if (rig.moved && photo) photo.layout();
     backdrop.party.update(dt);
-    bulbs.update(dt);
+    if (bulbs.group.parent!.visible) bulbs.update(dt);
     interaction.update(dt);
     shake.busy = interaction.busy;
     shake.update(dt);

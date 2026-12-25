@@ -322,8 +322,8 @@ export function startFly(ctx: FlyCtx): FlyMode {
     const fast = p.v / w.v0;
     const want = pos.clone().addScaledVector(f, -0.33).setY(p.y + 0.115 - Math.sin(p.pitch) * 0.13);
     const T = ROOM.table;
-    if (Math.abs(want.x) < T.halfW + 0.09 && want.z < T.zFront + 0.09 && p.y < 0) want.y = Math.min(want.y, -ROOM.clothDrop - 0.05);
-    want.set(THREE.MathUtils.clamp(want.x, -ROOM.sideX + 0.05, ROOM.sideX - 0.05), Math.max(want.y, F + 0.06), Math.min(want.z, ROOM.frontZ - 0.05));
+    if (Math.abs(want.x - ROOM.cx) < T.halfW + 0.09 && want.z < T.zFront + 0.09 && p.y < 0) want.y = Math.min(want.y, -ROOM.clothDrop - 0.05);
+    want.set(THREE.MathUtils.clamp(want.x, ROOM.cx - ROOM.sideX + 0.05, ROOM.cx + ROOM.sideX - 0.05), Math.max(want.y, F + 0.06), Math.min(want.z, ROOM.frontZ - 0.05));
     camRoll += (-p.bank * 0.28 - camRoll) * (1 - Math.exp(-dt * 5));
     camTo(want, pos.clone().addScaledVector(f, 0.3).setY(p.y + 0.03 + Math.sin(p.pitch) * 0.2), 7, 23 - 5 * THREE.MathUtils.clamp(fast - 1, 0, 0.8), dt, shot < 0);
     shot = 0;

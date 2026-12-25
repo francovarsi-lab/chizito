@@ -138,7 +138,7 @@ export function buildFlyView(scene: THREE.Scene, o: FlyWorld): FlyView {
   const noise = new Simplex3(31);
   const thread = keep(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 4).translate(0, 0.5, 0));
   const threadMat = std('#fff6e4', 0.9);
-  const inside = (x: number, z: number): boolean => Math.abs(x) < ROOM.table.halfW && z < ROOM.table.zFront;
+  const inside = (x: number, z: number): boolean => Math.abs(x - ROOM.cx) < ROOM.table.halfW && z < ROOM.table.zFront;
 
   // ── Aros de queso (snack inflado: gordos, desparejos, con polvo naranja), colgados de un hilo. ──
   const ringGeo = keep(new THREE.TorusGeometry(0.15, 0.021, 20, 72));

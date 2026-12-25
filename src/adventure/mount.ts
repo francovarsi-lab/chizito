@@ -23,6 +23,7 @@ import { PieceRegistry } from '../pieces/PieceRegistry';
 import { BUILDER_FACE, DEFAULT_COMBAT_UP } from '../model/Construction';
 import { ROOM } from '../render/Room';
 import { CAKE } from '../render/Party';
+import { BULBS_NAME } from '../render/Bulbs';
 import { BOWL_LAYER, HERO_LAYER } from '../render/ContactShadow';
 import { CONFIG } from '../config';
 import { ADV, coverSpot, createAdventure, gaitOf, groundAt, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
@@ -60,11 +61,11 @@ const MISSIONS = [
 ];
 const GO = ['¡A CORRER!', '¡A LA TORTA!', '¡A PELEAR!', '¡A VOLAR!'];
 const PAPER_TEXT: Record<PaperId, [string, string]> = { selva: ['PALITO DE LA SELVA', 'chico: rápido y ágil'], servilleta: ['SERVILLETA', 'grande: lenta, flota más'] };
-/** Zona de armado: el centro de la mesa, entre los recipientes de ingredientes (donde flota el chizito en el constructor). */
+/** Zona de armado: la esquina opuesta a la torta, entre los recipientes de ingredientes (donde flota el chizito en el constructor). */
 const ARMADO = { x: 0, z: -0.012, r: 0.05 };
 /** El nene: al costado derecho de la mesa, mirando hacia el centro (−x). Su plato, adelante, al borde. */
-const KID_AT = { x: 3.33, z: -2.6 };
-const KID_PLATE = { x: 2.9, z: -2.68 };
+const KID_AT = { x: ROOM.cx + 3.33, z: -2.6 };
+const KID_PLATE = { x: ROOM.cx + 2.9, z: -2.68 };
 /** Zoom de la vista global (C o la rueda): entra casi toda la mesa. */
 const FAR = 3.4;
 
@@ -171,7 +172,7 @@ function scenePlats(scene: THREE.Scene, skip: THREE.Object3D, objs: { o: THREE.O
     if (box.min.y > 0.1 && tag !== 'climb') return;
     if (box.max.y < 0.004 || box.max.y > 0.6) return;
     if (Math.max(hx, hz) > 0.25) return;
-    if (Math.abs(x) > t.halfW || z < t.zBack || z > t.zFront) return;
+    if (Math.abs(x - ROOM.cx) > t.halfW || z < t.zBack || z > t.zFront) return;
     meshes.push(mesh);
     plats.push({ x, z, r: Math.max(hx, hz) * 0.94, top: box.max.y, climb: tag === 'climb' });
   });
@@ -809,8 +810,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     const dur = THREE.MathUtils.clamp(g.audio.duration('caida') ?? 6.5, 3, 14);
     // Por qué borde se fue: tiene que salir por delante del faldón del mantel (sobra 1,2 cm), si no cae escondido detrás.
     const t = ROOM.table;
-    const out = new THREE.Vector3(p.x > t.halfW ? 1 : p.x < -t.halfW ? -1 : 0, 0, p.x > t.halfW || p.x < -t.halfW ? 0 : 1);
-    const past = out.x ? (p.x - out.x * t.halfW) * out.x : p.z - t.zFront;
+    const px = p.x - ROOM.cx;
+    const out = new THREE.Vector3(px > t.halfW ? 1 : px < -t.halfW ? -1 : 0, 0, Math.abs(px) > t.halfW ? 0 : 1);
+    const past = out.x ? (px - out.x * t.halfW) * out.x : p.z - t.zFront;
     // La cabeza queda hacia atrás de por donde va (se cae de espaldas).
     const hd = from ? Math.atan2(v.x, -v.z) : s.heading;
     fall = { t: 0, real: 0, after: 0, scale: real / dur, p, v, y0: p.y, q0: from ? g.pivot.quaternion.clone() : standing(s.heading), head: new THREE.Vector3(-Math.sin(hd), 0, Math.cos(hd)), out, clear: Math.max(0, 0.045 - past), broke: false, wide: !!from, parts: [], hidden: [] };
@@ -881,7 +883,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     return {
       id: level === 1 ? 'a-la-torta-y-volver' : 'a-la-torta-con-brazos',
       start: { x: ARMADO.x, z: ARMADO.z, heading: Math.atan2(CAKE.x - ARMADO.x, ARMADO.z - CAKE.z) }, // de cara a la torta
-      bounds: { x0: -t.halfW, x1: t.halfW, z0: t.zBack, z1: t.zFront },
+      bounds: { x0: ROOM.cx - t.halfW, x1: ROOM.cx + t.halfW, z0: t.zBack, z1: t.zFront },
       plats,
       puddles,
       lanes: [], // sin confites rodando (Franco: "sacá los confites girantes")
@@ -1512,6 +1514,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     btn.classList.toggle('ready', counts.face && (level === 1 ? counts.legs >= 2 && counts.arms === 0 : counts.arms >= 2));
   }, 250);
 
+  /** Las lucecitas son de la arena de la pelea: acá se verían flotando. */
+  const setBulbs = (on: boolean): void => {
+    const b = game().stage.scene.getObjectByName(BULBS_NAME);
+    if (b) b.visible = on;
+  };
   const controller = {
     btn,
     open(): void {
@@ -1531,6 +1538,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       g.interaction.hideFront();
       if (g.contactShadow) g.contactShadow.decal.visible = false;
       if (fightOnly) fightOnly.visible = true;
+      setBulbs(false);
       // Las articulaciones de la pelea (cada extremidad gira en su punto de clavado). Al cerrar, `dispose` devuelve todo.
       view = creatureView(g.construction, g.pivot, model, g.stage.renderer);
       g.pivot.position.set(0, 0, 0);
@@ -1647,6 +1655,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         if (g.contactShadow) g.contactShadow.decal.visible = saved.shadow;
         const fo = g.stage.scene.getObjectByName('solo-pelea');
         if (fo) fo.visible = saved.fightOnly;
+        setBulbs(true);
         const sun = g.stage.sun;
         sun.position.copy(saved.sun);
         sun.target.position.copy(saved.target);
