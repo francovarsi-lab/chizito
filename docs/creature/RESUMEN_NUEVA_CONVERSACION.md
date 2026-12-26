@@ -1,13 +1,13 @@
-# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-24)
+# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-26)
 
 ## PROMPT PARA PEGAR EN EL CHAT NUEVO
-> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/elegant-bardeen-1njw8w` (sigue a `claude/determined-bardeen-ciacxz`; nunca main, sin pull
+> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/kind-volta-c99xof` (sigue a `claude/elegant-bardeen-1njw8w`; nunca main, sin pull
 > requests). Antes de tocar nada leé enteros `CLAUDE.md`, `docs/creature/RESUMEN_NUEVA_CONVERSACION.md` (este archivo),
-> `docs/PLAN_RANKING_Y_AVENTURA.md` y `docs/RANKING.md`. Forma de trabajo: un commit y un push por tanda, firmados por Franco
+> `docs/ROADMAP.md` y `docs/RANKING.md`. Forma de trabajo: un commit y un push por tanda, firmados por Franco
 > Varsi; reportes cortos (qué cambió, qué mirar, qué quedó sin probar) y SIEMPRE el link para jugar:
-> https://chizito-git-claude-elegant-bardeen-1njw8w-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
+> https://chizito-git-claude-kind-volta-c99xof-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
 > Fluidez primero (60 fps). La dificultad de la pelea está FIJADA (`docs/creature/BALANCE.md`): no cambiarla sin avisar. Lo que
-> sigue es la AVENTURA: leé "Lo que dijo Franco de la aventura" y "Pendiente" de este archivo y seguí desde ahí. Antes de
+> sigue está en `docs/ROADMAP.md` (hay decisiones de Franco pendientes al final). Antes de
 > mostrarle algo, mirá las capturas vos (`node scripts/adventure-shots.mjs <dir>` con `npx vite --port 5173`) y no le mandes
 > nada que se vea roto.
 
@@ -18,6 +18,17 @@
 - DESCARTADO, no volver a poner: barra de aire, "NIVEL N", "¡MAREADO!", "trastabilla"/"se está estabilizando"/"atajada"
   (se dice ¡BLOQUEADO!), pasteles, granitos flotando en la quinoa, la bola de quinoa, "arboletes" (son ARBOLITOS), la mano que
   barre de costado en la aventura, el viento, el alero y meterse abajo de un vaso, la historia de "se cortó la luz" (la fiesta está iluminada: no tiene sentido).
+
+## Hecho el 2026-12-25 y 26 (detalle en CLAUDE.md; donde contradiga lo de abajo, vale esto)
+- Bugs: sin titileo, las piernas de chupetín caminan, el frente es siempre el frente, clavar a mano, copo de avena sin daño, mucho más liviano.
+- La película del principio (cocina, padres y tío sin rostro, horas que pasan, café, vela) y el título como guirnalda del cumpleaños.
+- Tutorial que tapa la vista y señala lo único que hay que tocar. SEIS etapas y se rearma antes de cada una.
+- Mesa entera por delante (armado en la esquina opuesta a la torta), platos con brócolis sin alma. Ya no se vuelve al armado para trepar.
+- Escalada nueva (de presa en presa), 75 % más dramático, cima con diálogos, bola de fuego que asusta al nene.
+- Esquí de verdad (esquíes en los pies, llama, ola; se puede perder). Emboscada: la madre, la tabla, el tupper; sólo pies y sombras.
+- Pelea con más golpe; el Brocoloco se descubre recién cuando lo canta la canción (4,38 s). HUEVO RE DURO. Mano del nene rehecha.
+- Carrera ¡AL HORNO! con ruedas en los pies: la historia termina en la puerta de la cocina.
+- SIN PROBAR POR UNA PERSONA: dificultad de escalada, esquí, vuelo y carrera (sólo robots).
 
 ## Hecho el 2026-12-24 (detalle en CLAUDE.md, sección Aventura; donde contradiga lo de abajo, vale esto)
 - Constructor: clavar en un solo gesto; en la misión 1 toda vara es pierna. Botones reacomodados. Cámara global (C) y cuerpo según el armado.
@@ -172,7 +183,7 @@
     chizito se tuesta, la torta se derrite y baja esquiando. Analizar y crear los dos juegos. La carrot cake pasa a TORTA DE
     AVENA PROTEICA (jipis: sin azúcar). ✔ en código (diseño en CLAUDE.md, "LA ESCALADA"); falta que lo juegue.
 
-## Pendiente (aventura)
+## Pendiente (aventura) — VIEJO: lo vigente está en `docs/ROADMAP.md`
 - AUDIO de la caída: Franco lo pasa → `public/assets/sounds/caida.mp3` (la cámara lenta se ajusta sola a su duración).
 - Que el nene recorra la mesa (patrulla) y más nenes; voz del nene: Franco graba `nene-hmm`, `nene-asco`, `nene-tira`.
 - La torta sana es una primera versión ("después pensamos").

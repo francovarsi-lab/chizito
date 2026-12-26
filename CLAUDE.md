@@ -2,8 +2,8 @@
 
 Dos partes en la misma mesa 3D: el CONSTRUCTOR (clavar palitos y snacks en un chizito, eligiendo punto y ángulo;
 divertido, satisfactorio y fotográficamente real; sin stats ni economía) y la PELEA (botón PELEAR: la criatura armada
-pelea contra el brócoli con física propia; ver "Pelea"). Ramas: esta (`claude/compassionate-carson-41ubkc`) junta el
-constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/creature-interpreter`). NO pushear a `main`.
+pelea contra el brócoli con física propia; ver "Pelea"). Rama actual: `claude/kind-volta-c99xof` (junta constructor,
+intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP.md`.
 
 ## Forma de trabajo del usuario (Franco) — vale para TODO el proyecto, siempre
 - "Hay que apuntar al 100 para llegar al 10": nivel de juego top, con todos los detalles analizados para destacar según su
@@ -18,7 +18,7 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
   Meshy (30).
 - Sonidos: los va a grabar él; dejar ids de sonido listos para reemplazar por archivos.
 - SIEMPRE, al terminar cada tanda, pasarle el LINK PARA JUGAR (y para pasarle a sus amigos). El link fijo de la rama es
-  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-determined-bardeen-ciacxz-el-mejor-lugar`; la anterior era `claude-stoic-newton-87biy2`):
+  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-kind-volta-c99xof-el-mejor-lugar`):
   siempre muestra el último deploy de la rama. Vercel: proyecto `chizito`, equipo `team_JOLVbkkbKQEXlwexy9OhUAzu`; la protección
   "Vercel Authentication" está APAGADA (2026-11-21, pedido del usuario) para que cualquiera abra el link sin pedir permiso.
 
@@ -349,7 +349,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   El tope de carga del chupetín sube con ese peso (`swing.loadCharge`).
 - Botón PELEAR arriba a la derecha (siempre, sin flag). Misma mesa, misma criatura real (sus mallas): la cámara pasa a una
   vista lateral que sigue el medio de los dos y se aleja/acerca para encuadrarlos. La criatura del jugador es TU CHIZITO.
-  RIVALES, uno por nivel (`rivalFighter` / `rivalView`; `?nivel=2|3` arranca contra ése): 1 EL BROCOLOCO; 2 HUEVO DURO
+  RIVALES, uno por nivel (`rivalFighter` / `rivalView`; `?nivel=2|3` arranca contra ése): 1 EL BROCOLOCO; 2 HUEVO RE DURO
   (pelado y gelatinoso: rebota más al recibir, brazos LARGOS de espárrago con yema, patas de tallo, recibe ×1,25); 3 MONSTRUO
   DE QUINOA (miles de granos en InstancedMesh, brazos pesados, recibe ×0,7 y se REARMA: tras 1,5 s sin recibir recupera 1,6
   de vida por segundo; SIN granos flotando (pedido del usuario): al reagruparse los granos se JUNTAN en los puños, que
@@ -439,7 +439,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   cuerpo) toca: lo que se ve es lo que pega. Con `FighterModel.moves`, la IA usa `rivalDecide` (decide cada `think` cuadros por
   distancia y vida, castiga trabas, se cubre si el otro ya carga). EL BROCOLOCO: zanahoriazo, doble, cabezazo (rompe guardia,
   30 cuadros de aviso sacudiendo la copa), pisotón (salta, rompe guardia) + VAPORAZO (poder).
-- HUEVO DURO (T6): brazos de LÁTIGO (`whipify` en rivals3d: geometría horneada en el marco del brazo + shader que dobla en
+- HUEVO RE DURO (T6): brazos de LÁTIGO (`whipify` en rivals3d: geometría horneada en el marco del brazo + shader que dobla en
   L/3 y 2L/3; `render.ts` mueve los ángulos con un resorte sobre la velocidad de giro del brazo, tope 25° por tramo, y una
   ondulación en reposo). Ataques: PINCHAZO largo (alcance 8,5 cm, 14 de aviso) y LÁTIGO bajo ('low': hay que saltarlo; derriba).
   Rebota con golpes cargados (`FIGHT.bounce`). FASE 2 (vida < 40): se ve la grieta y la yema, recibe ×1,3 y ataca 20 % más rápido.
@@ -748,32 +748,40 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - El NOMBRE se pide sólo al TERMINAR una corrida o un desafío ("¿TE ANOTÁS?", con el último ya escrito; "NO, GRACIAS" = no se
   manda). No hay botón de apodo.
 
-## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04/05) — estado, HISTORIA y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`
-- EL JUEGO ARRANCA POR LA AVENTURA: después de la intro no sale el cartel de ingredientes (tecla I) sino el CARTEL DE MISIÓN
-  (`#adv-mission`, arriba a la izquierda) con dos casillas: CARA de ketchup (obligatoria, como para pelear) y DOS PIERNAS (cuenta
-  en vivo; se recuenta sólo cuando cambia la construcción). El botón rojo ¡A CORRER! late cuando está listo. PELEAR sigue directo.
-  UNA SOLA CONTINUIDAD en 4 MISIONES (`MISSIONS` en mount.ts; se arma de nuevo antes de cada una): 1 ¡A CORRER! (piernas: llegar a la
-  torta y VOLVER A LA ZONA DE ARMADO) → 2 ¡A TREPAR! (brazos: escalada, cima, derretida, bajada con la vela y EMBOSCADA) → 3
-  ¡GUERRA! (la pelea de siempre contra los 3) → 4 ¡A VOLAR! (avión de papel hasta la caja del KIOSCO) → vuelve a la 1.
-  `?mision=2|3|4` arranca en esa etapa. En la misión 1 NO se puede salir con brazos ("Todavía SIN BRAZOS"). Historia entera de
-  corrido en el navegador: `node scripts/story-test.mjs` (12 OK, ~70 s).
-  La botella de gaseosa se corrió a la izquierda (x −0,74): tapaba la vista de la torta al bowl.
-  PIERNAS SIN FALSOS "BRAZO" (2026-12-24, "no se puede poner piernas porque interpreta que son brazos"): en la misión 1 toda vara que
-  se clava en el chizito raíz ES una pierna; si se la pone alta, se desliza sola a la zona de piernas. Ya no rebota con un cartel.
+## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04/05) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`; lo que sigue, en `docs/ROADMAP.md`
+- EL JUEGO ARRANCA POR LA AVENTURA. SEIS ETAPAS (`STAGES` en mount.ts, `?mision=1…6`), y ANTES DE CADA UNA SE REARMA EL CHIZITO (pedido
+  central de Franco: "el objetivo es tener que armar y rearmar para diferentes objetivos"): 1 ¡A CORRER! (cara + dos piernas; cruzar
+  la mesa hasta la torta) → 2 ¡A TREPAR! (brazos; escalada, resbalón, cima, bola de fuego) → 3 ¡A ESQUIAR! (un esquí en cada pie;
+  termina en la EMBOSCADA) → 4 ¡A PELEAR! (los tres rivales) → 5 ¡A VOLAR! (qué papel hace de avión) → 6 ¡AL HORNO! (una rueda en cada
+  pie; carrera). En todas SE PUEDE PERDER. PELEAR sigue directo. Historia entera en el navegador: `node scripts/story-test.mjs [A|B]`.
+  En la etapa 1 toda vara clavada en el chizito raíz ES una pierna (si se la pone alta, se desliza sola a la zona de piernas).
+- TUTORIAL QUE TAPA LA VISTA (`adventure/coach.ts`, 2026-12-25; "no quiero texto explicativo abajo, arriba, al costado… un cartel que
+  bloquee la vista y diga: hacé esto"): cartel de dos o tres palabras; después todo a oscuras menos LO QUE HAY QUE TOCAR (los agujeros
+  se recortan de verdad: por el resto no pasan los clics; si dos se pisan, se achican) y una mano que señala. Qué paso toca lo decide
+  `coachStep` mirando la construcción. Las ayudas viejas arrancan apagadas (H las prende); en juego las teclas se achican a los 11 s y la
+  misión se va a los 8. Prueba con el mouse de verdad: `node scripts/coach-test.mjs`.
+- LO QUE VA EN LOS PIES (`PieceDefinition.ski` / `wheel`, `InteractionController.feet`): papita, nacho y palito de la selva van de ESQUÍ;
+  esos tres y la aceituna, de RUEDA (el número es cuánto entra la pierna: hasta el eje). Se montan en la punta (`mount: 'tail'`).
+- EL FRENTE ES EL FRENTE: la cara son sólo los trazos del lado de adelante (`Construction.faceStrokes()`); lo que se dibuje atrás no gira
+  nada. CLAVAR ya no es automático: al apretar entra `STAB` (3,2 mm) y para hundir hay que mantener.
+- LA MESA ENTERA POR DELANTE (`ROOM.cx`): el armado quedó en la ESQUINA opuesta a la torta (la habitación está corrida `cx` a la derecha;
+  el constructor y la pelea siguen en x = 0). Por eso ya no se vuelve al armado antes de trepar. Al principio el nene mira menos
+  (`calm` en engine.ts: come más tiempo cuanto más lejos estás de él).
+- BRÓCOLIS SIN ALMA (`assets/procedural/broccoli.ts`): en platos por la mesa y en el del nene, caídos, con ojitos de verdura que miran la nada.
+  Come BRÓCOLI: la palabra BROCOLOCO sólo existe en la pelea.
 - CÁMARA GLOBAL (2026-12-24): más alta y lejos (se ve la mesa y para dónde ir); C alterna entre cerca y general. Movimiento según el
   ARMADO: largo de piernas, peso y reparto cambian velocidad, salto, giro e inclinación.
 - `adventure/rig.ts`: pose de extremidades compartida por la escalada, la bajada y el vuelo (no copiarla en cada modo).
-- LA PRESENTACIÓN (2026-12-11, la primera vez que se sale a correr): 5 planos de cine en el motor (`film`, `FILM` en mount.ts, 26
-  s, franjas negras, cortes secos, subtítulos): la fiesta de arriba · el nene comiendo sano · el bowl de chizitos que nadie quiere ·
-  la torta desde abajo hasta la vela · tu chizito en contrapicado. Espacio/Enter/Esc la saltean; el motor no avanza mientras. `?pelicula` la fuerza (capturas, con `&mision2`).
 - RENDIMIENTO (2026-12-11, "está todo EXTREMADAMENTE lento"): medido en la aventura, ~650 mil triángulos, 1254 llamadas de dibujo
   y todo otra vez para la sombra; el JS no pesa (< 2 %): es GPU. REGULADOR DE CALIDAD GLOBAL (`Stage.autoQuality`/`setQuality`,
-  reloj propio): si no llega a 50 fps baja un escalón y no vuelve a subir: 1 resolución 1 · 2 sin AO · 3 sombra 1024 y rehecha
-  cada 2 cuadros · 4 sin desenfoque · 5 resolución 0,75. `?calidad=N` lo fija de entrada. La pelea lo apaga y usa su `degrade`.
+  reloj propio): si no llega a 50 fps baja un escalón (o dos o tres, si va muy lento) y no vuelve a subir: 1 sin AO · 2
+  resolución 1 y sombra 1024 cada 2 cuadros · 3 sin desenfoque · 4 resolución 0,75 · 5 resolución 0,6. `?calidad=N` lo fija de entrada, se
+  recuerda en el navegador y `?fps` muestra cuadros, escalón y placa (es lo que hay que pedirle a Franco si algo va lento). Los focos y las
+  lucecitas existen sólo en la pelea: cada luz puntual encarece TODOS los materiales. La pelea lo apaga y usa su `degrade`.
   Palito héroe 160×40 (antes 280×64 = 36 mil triángulos cada uno).
 - NENE JIPI v3 (2026-12-24, "armate en 3d algo mejor que ese diseño"): dos GLB (`nene-cabeza.glb`, `nene-cuerpo.glb`; Higgsfield: imagen →
   SAM 3D; concepto en `docs/arte/nene-concepto.jpg`), `loadKid()` los pide en ratos libres; los brazos siguen siendo `SkinnedMesh` de dos
-  huesos (goma) con manga y mano en código. Come BROCOLOQUITOS (brócolis chicos con cara). Laboratorios: `lab/nene.html`, `lab/glb.html`.
+  huesos (goma) con manga y mano en código. Come BRÓCOLI (ramitos sin alma, `assets/procedural/broccoli.ts`). Laboratorios: `lab/nene.html`, `lab/glb.html`.
 - EL NENE GORDO JIPI (`adventure/kid.ts`): parado al lado de
   la mesa a la derecha (x 3,33, z −2,6; el plato al borde en (2,9; −2,68)), mira hacia −x. Ciclo (`engine.ts`, `Kid`): COME mirando el
   plato (sólo ve a 75 cm del plato) → LEVANTA LA CABEZA (aviso, `kidUp`) → BARRE la mesa (±1,35 rad con pausa) → come. SOSPECHA
@@ -833,26 +841,42 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - LA TORTA (2026-12-24): motor puro `climb.ts` (`node scripts/climb-test.mjs`), `slope.ts` (`slope-test.mjs`); dibujo y secuencia
   `climbMode.ts`, `slopeView.ts`, `candle.ts`, `ambush.ts` (los abre `mount.ts` al llegar con brazos; la aventura espera).
   Capturas: `node scripts/climb-shots.mjs <dir> escalada|resbalon|cima|bajada` (se pueden correr a la vez).
-  - ESCALADA: MANTENER ↑ TREPA SOLO; Q/W alternadas con RITMO es el turbo. Cada BORDE da aire. Sin agarre cuelga: ↑, Q o W lo salvan; si
-    se cae se agarra solo del borde de abajo. OJO: partido no se avanza el motor NI se leen sus eventos. Caen arándanos, almendras y
-    copos. SIN VIENTO (pedido dos veces: no volver a ponerlo) y SIN ALERO. C mira para abajo.
-  - EL RESBALÓN DEL 75 % (reemplaza "la duda"): se le suelta la mano y CAE de verdad, filmado: susto en primer plano, cámara que se
-    acerca y gira, caída en cámara lenta, manotazo en el borde y "¡POR ELLOS!". No depende del jugador y nunca lo mata.
-  - LA CIMA se filma DESDE ARRIBA: se asoma por el borde, va a la vela, la ARRANCA CON SUS BRAZOS (`candle.ts`: la vela va entre
-    las dos manos; si pesa, tironea), hace la señal al bowl, el globo se prende, lo tuesta y la torta se derrite.
-  - LA BAJADA (reemplaza al río en hélice, "es un tobogán, no es un juego"): se derrite SÓLO el costado que da a la mesa y queda una
-    MONTAÑA en S hasta el bowl. Física de esquí: ← → giran, ↓ se agacha, ↑ cuña, ESPACIO salta. La LLAMA es la vida: chocar la
-    achica, las puertas de banderines la avivan; si se apaga vuelve a la última puerta.
-  - LA EMBOSCADA: llegando al bowl cae la VIANDA (tupper COMIDA SANA) y salen los tres rivales (los mismos modelos de la pelea) → GUERRA. OJO: al
-    terminar cierra la aventura en medio del cuadro (`if (!open) return` después de `climbM.update`).
+  - ESCALADA (rehecha el 2026-12-25, "el juego de escalada es muy malo"): DE PRESA EN PRESA. Las flechas dicen a cuál va la mano y ESPACIO
+    SALTA a las lejanas (aro dorado). ALMENDRA firme, ARÁNDANO que se suelta, BANANA que rebota, PALITO para descansar, OBLEAS cada
+    tres pisos (punto de control: se rajan y a la tercera se parten). Colgado se gasta el agarre. SIN VIENTO y SIN ALERO (no volver a
+    ponerlos). El cuerpo NUNCA pasa la altura de la torta: apenas la mano toca el borde, corte a la cima. Dibujo: `holdsView.ts`.
+  - EL RESBALÓN DEL 75 %: patina, la cámara CAE sola hasta la mesa y vuelve, cae de verdad y queda colgado de UNA mano; zoom al bowl (la
+    esperanza está ahí) y se levanta. Nunca lo mata; ESPACIO lo saltea.
+  - LA CIMA: abraza la vela, tironea, la levanta; los chizitos hablan de a uno ("estamos salvados") y RECIÉN DESPUÉS ven el globo. BOLA
+    DE FUEGO: el nene grita, llora y se va corriendo. Se derrite SÓLO la mitad que mira lejos de él, sobre sí misma.
+  - LA BAJADA (`slope.ts`, `slopeView.ts`, `skiMode.ts`): montaña compacta con un CAMINO DE CORNISA en zigzag. ← → giran, ↓ se agacha,
+    ↑ frena, ESPACIO salta. La LLAMA es la vida y atrás viene una OLA de yogur: quedarse quieto o frenar de más pierde. Cada esquí se
+    maneja distinto (`GEAR`).
+  - LA EMBOSCADA (`ambush.ts`): "¡HIJO! ¿QUÉ PASÓ?", la madre (sin rostro) suelta LA TABLA (`makeBoard`, la misma donde se pelea) y EL TUPPER
+    (`makeTupper`) entre él y el bowl y corre a ver al nene. Se corta la luz y bajan los tres: SÓLO pies y sombras. La tabla no queda en
+    la mesa mientras te armás para la guerra (se metería en los recipientes). OJO: al terminar cierra la aventura en medio del cuadro
+    (`if (!open) return` después de `climbM.update`).
+  - Las escenas filmadas comparten `shots.ts` (cámara con lente y temblor, sol, público, "una vez").
+- LA MANO Y EL BRAZO (`hand.ts`, `arm.ts`): UNA piel continua (campo de distancia + surface nets, 16 huesos), la misma para el nene y los
+  grandes. Laboratorio: `lab/mano.html`.
+- LA CARRERA (2026-12-26; `race.ts` puro, `raceMode.ts`, `raceView.ts`; `node scripts/race-test.mjs`; capturas `node scripts/race-shots.mjs <dir>
+  <rueda> largada|carrera|gana|pierde|arma`): tres vueltas por una pista de papel en el PISO, por abajo de la mesa, contra los tres rivales
+  sobre rodajas. Acelera solo; ← → doblan, ESPACIO mantenido DERRAPA y al soltarlo da TURBO (con turbo, tocar a otro lo hace trompo), ↓
+  frena. Manchas de aceite que empujan, charcos de ketchup, ladrillitos y brócolis que se le caen al nene. ACEITUNA agarra, PAPITA corre y
+  patina, NACHO arranca (y salta: es un triángulo), PALITO DE LA SELVA no se inmuta (`WHEELS`). El que llega primero CIERRA LA PUERTA; cada
+  derrota afloja a los rivales. La cocina detrás de la puerta NO está modelada: es un shader que traza una caja (piso, azulejos, horno).
 - EL VUELO (2026-12-24, `fly.ts` puro, `flyMode.ts`, `flyView.ts`; `node scripts/fly-test.mjs`): avión plegado con el papel del PALITO DE LA
   SELVA (rápido y ágil) o una SERVILLETA (lenta, flota). Planeador sin motor: trompa abajo = velocidad, sin velocidad entra en
   pérdida; los aros dan velocidad; la criatura pesada baja más y la torcida tira para un lado. Meta: la caja del KIOSCO en el piso.
+  Al final todos siguen crudos ("¡Una velita no alcanza!") y eso abre la carrera. Capturas: `node scripts/fly-shots.mjs <dir>`.
 - TIPOGRAFÍA (2026-12-24): SÓLO dos familias, por variable: `--display` (Bagel Fat One: títulos, botones, números de 17 px o más) y
   `--text` (Baloo 2: todo lo demás). Texto sobre la escena = contorno de tinta (`-webkit-text-stroke` + `paint-order:stroke fill`).
   Teclas en tapitas con `keyHints()` (`ui/keyHints.ts`). Los cuatro botones van ARRIBA A LA
   DERECHA y el cartel de misión es bajo y a dos columnas: abajo tapaban espaditas y aceitunas, y el cartel las papitas, en una
   notebook de 1366×650. Si se agrega algo fijo, medir con esa ventana que no tape ningún recipiente.
+- SONIDO (2026-12-25): efectos y música van por CANALES APARTE (`AudioManager.graph`): la música, a la mitad, y se agacha con cada golpe
+  fuerte. Los efectos y las voces son síntesis nuestra (`python3 scripts/make-sfx.py [id…]`, después `node scripts/audio-probe.mjs --write` mide
+  y nivela). Cualquiera se pisa grabando `<id>.wav/.ogg/.mp3`.
 - SONIDOS (2026-12-24, "son absolutamente chotos, todos"): cada acción tiene su PROPIO sintetizado (se acabaron los alias). De los de
   ElevenLabs quedan `golpe`, `golpe-pesado`, `pifio`, `round`, `globo-fuego`, `vela-levanta`, `esqui`; `pick`, `crack`, `bloqueo`, `escudo`,
   `derrite` y `ko` se sacaron a `docs/audio-viejo/` porque MEDIDOS no servían (nivel del 1–3 %, o el golpe llegaba tarde: `crack` a
