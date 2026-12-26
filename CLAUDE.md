@@ -760,6 +760,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   se recortan de verdad: por el resto no pasan los clics; si dos se pisan, se achican) y una mano que señala. Qué paso toca lo decide
   `coachStep` mirando la construcción. Las ayudas viejas arrancan apagadas (H las prende); en juego las teclas se achican a los 11 s y la
   misión se va a los 8. Prueba con el mouse de verdad: `node scripts/coach-test.mjs`.
+  En una SALA contra un amigo no hay etapas ni tutorial (`inRoom`): le tapaba PELEAR al invitado (lo cuida `versus-test.mjs`).
 - LO QUE VA EN LOS PIES (`PieceDefinition.ski` / `wheel`, `InteractionController.feet`): papita, nacho y palito de la selva van de ESQUÍ;
   esos tres y la aceituna, de RUEDA (el número es cuánto entra la pierna: hasta el eje). Se montan en la punta (`mount: 'tail'`).
 - EL FRENTE ES EL FRENTE: la cara son sólo los trazos del lado de adelante (`Construction.faceStrokes()`); lo que se dibuje atrás no gira

@@ -4,8 +4,8 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const dir = process.argv[2] ?? '.';
-const URL = 'http://localhost:5173/';
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const URL = process.env.URL ?? 'http://localhost:5173/';
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 480, height: 270 } });
 const errs = [], warns = [];
 const open = async (q, file) => {
@@ -21,14 +21,14 @@ const T0 = Date.now();
 const log = (t) => console.error(`[${Math.round((Date.now() - T0) / 1000)} s] ${t}`);
 // Sin cara (ketchup) no se puede pelear: las dos criaturas de prueba tienen.
 const A = await open('&anfitrion', 'criatura-20261011-1623.json');
-const B = await open('', 'E.json');
+const B = await open('', 'criatura-20261011-1623.json');
 log('cargadas');
 const card = await A.textContent('#cf-room');
 // PELEAR en los dos.
-for (const p of [A, B]) if (!(await p.evaluate(() => document.querySelector('#cf-btn').disabled))) await p.click('#cf-btn', { force: true });
+for (const p of [A, B]) if (!(await p.evaluate(() => document.querySelector('#cf-btn').disabled))) await p.click('#cf-btn', { timeout: 20000 }); // sin `force`: si algo tapa el botón, falla
 log(`apretado: ${await A.textContent('#cf-room')} | ${await B.textContent('#cf-room')}`);
-await A.waitForFunction(() => window.__fight.isOpen(), null, { timeout: 600000 });
-await B.waitForFunction(() => window.__fight.isOpen(), null, { timeout: 600000 });
+await A.waitForFunction(() => window.__fight.isOpen(), null, { timeout: 60000 });
+await B.waitForFunction(() => window.__fight.isOpen(), null, { timeout: 60000 });
 log('pelea abierta en los dos');
 await A.keyboard.down('ArrowRight');
 await B.keyboard.down('ArrowLeft');

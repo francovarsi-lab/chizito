@@ -1401,6 +1401,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   const coach = new Coach();
   /** Etapa en la que apretó SALTAR (arma libre hasta la que sigue) y paso que se muestra. */
   let skipped = 0;
+  /** En una sala contra un amigo sólo existe la pelea: ni etapas ni tutorial (le tapaba PELEAR al invitado). */
+  const inRoom = (): boolean => document.getElementById('cf-room')?.hidden === false;
   let coachNow: CoachStep | null = null;
   coach.onCard = () => game().audio.play('drop', 0.8);
   coach.onAction = (a) => {
@@ -1490,7 +1492,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   const steer = (type: string, hit: SurfaceHit): SurfaceHit => {
     const g = game();
     const root = g.construction.root;
-    if (level !== RUN || skipped === RUN || !RODS.has(type) || hit.node !== root) return hit;
+    if (level !== RUN || skipped === RUN || inRoom() || !RODS.has(type) || hit.node !== root) return hit;
     const half = root.object.userData.half as number;
     const p = root.object.worldToLocal(hit.point.clone());
     if (zoneOf(p.x, half) !== 'arm') return hit;
@@ -1502,7 +1504,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     const g = game();
     g.interaction.steer = steer;
     g.interaction.feet = level === SKI ? 'ski' : level === KART ? 'wheel' : null;
-    btn.hidden = open || (document.getElementById('cf-btn')?.hidden ?? true);
+    btn.hidden = open || inRoom() || (document.getElementById('cf-btn')?.hidden ?? true);
     coachTick();
     card.hidden = btn.hidden || coach.open;
     if (btn.hidden) return;
