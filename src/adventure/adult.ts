@@ -11,11 +11,12 @@ import type { Hand, HandShape } from './hand';
 
 export type AdultId = 'madre' | 'padre' | 'tio';
 
-/** Alto (hasta el cuello), hombro (en partes del alto, desde el medio), manga y piel de cada uno. */
-const WHO: Record<AdultId, { h: number; sx: number; sy: number; sleeve: string; to: number; arm: number; slim: number; girth: number }> = {
-  madre: { h: 1.5, sx: 0.112, sy: 0.375, sleeve: '#7f9d80', to: 0.62, arm: 0.047, slim: 0.76, girth: 0.03 },
-  padre: { h: 1.6, sx: 0.128, sy: 0.352, sleeve: '#d9cbb0', to: 0.8, arm: 0.052, slim: 0.86, girth: 0.03 },
-  tio: { h: 1.48, sx: 0.178, sy: 0.3, sleeve: '#7a2f9a', to: 1.72, arm: 0.06, slim: 0.98, girth: 0.03 },
+/** Alto (hasta el cuello), hombro (en partes del alto, desde el medio), manga y piel de cada uno. `cut`: desde dónde las mangas del modelo
+ *  (cortas y huecas) se pliegan adentro del hombro; `low`, hasta qué altura. */
+const WHO: Record<AdultId, { h: number; sx: number; sy: number; sz: number; cut: number; low: number; sleeve: string; to: number; arm: number; slim: number; girth: number }> = {
+  madre: { h: 1.5, sx: 0.108, sy: 0.372, sz: -0.018, cut: 0.1, low: 0.22, sleeve: '#7f9d80', to: 0.62, arm: 0.047, slim: 0.76, girth: 0.03 },
+  padre: { h: 1.6, sx: 0.132, sy: 0.342, sz: -0.03, cut: 0.125, low: 0.17, sleeve: '#d9cbb0', to: 0.8, arm: 0.052, slim: 0.86, girth: 0.03 },
+  tio: { h: 1.48, sx: 0.192, sy: 0.292, sz: -0.042, cut: 0.2, low: 0.08, sleeve: '#8f3aa8', to: 1.72, arm: 0.06, slim: 0.98, girth: 0.03 },
 };
 
 export interface HandPose {
@@ -66,6 +67,13 @@ export function createAdult(id: AdultId): Adult {
   const ready = loadAdult(id).then((m) => {
     if (!alive) return;
     const g = keep(m.geometry.clone());
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.abs(p.getX(i));
+      if (x < W.cut || p.getY(i) < W.low) continue;
+      const w = THREE.MathUtils.smoothstep(x, W.cut, W.cut + 0.05) * 0.55;
+      p.setXYZ(i, Math.sign(p.getX(i)) * (W.cut + (x - W.cut) * 0.1), THREE.MathUtils.lerp(p.getY(i), W.sy, w), THREE.MathUtils.lerp(p.getZ(i), W.sz, w));
+    }
     g.scale(H, H, H).translate(0, H / 2, 0);
     const y = g.attributes.position;
     const si = new Uint16Array(y.count * 4);
@@ -89,7 +97,7 @@ export function createAdult(id: AdultId): Adult {
   const arms = ([-1, 1] as const).map((side): Arm =>
     createArm(root, {
       side,
-      shoulder: new THREE.Vector3(side * W.sx * H, (0.5 + W.sy) * H - waist, 0),
+      shoulder: new THREE.Vector3(side * W.sx * H, (0.5 + W.sy) * H - waist, W.sz * H),
       l1: L1,
       l2: L2,
       profile: [[0, R], [L1 * 0.4, R * 0.98], [L1, R * 0.8], [L1 + L2 * 0.25, R * 0.84], [L1 + L2 * 0.7, R * 0.62], [L1 + L2, R * 0.5]],

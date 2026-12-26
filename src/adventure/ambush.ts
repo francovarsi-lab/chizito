@@ -51,26 +51,9 @@ function label(): THREE.CanvasTexture {
   return t;
 }
 
-/** Arma todo escondido. `z0` = el z de la pelea; el chizito llega por la derecha (+x). */
-export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: number, floorY: number): Promise<Ambush> {
-  await preloadFightSet();
-  const parts = await loadBroccoliParts();
-  const at = new THREE.Vector3(0, 0, z0 + BOARD.dz);
-  const group = new THREE.Group();
-  scene.add(group);
-  const board = makeBoard();
-  board.castShadow = board.receiveShadow = true;
-  scene.add(board);
-  const mom = createAdult('madre');
-  await mom.ready;
-  mom.root.traverse((o) => (o.frustumCulled = false));
-  scene.add(mom.root);
-  const bin: { dispose(): void }[] = [];
-  const keep = <T extends { dispose(): void }>(x: T): T => (bin.push(x), x);
-
-  // ── La vianda: caja de plástico esmerilado con tapa verde y cuatro trabas ──
+/** El TUPPER: caja de plástico esmerilado con tapa verde, cuatro trabas y un colchón de hojas. El mismo en la cocina y en la emboscada. */
+export function makeTupper(keep: <T extends { dispose(): void }>(x: T) => T): { box: THREE.Group; lid: THREE.Group } {
   const box = new THREE.Group();
-  group.add(box);
   const ring = new THREE.Shape();
   const rr = (s: THREE.Shape | THREE.Path, w: number, d: number, r: number): void => {
     s.moveTo(-w + r, -d).lineTo(w - r, -d).quadraticCurveTo(w, -d, w, -d + r).lineTo(w, d - r).quadraticCurveTo(w, d, w - r, d).lineTo(-w + r, d).quadraticCurveTo(-w, d, -w, d - r).lineTo(-w, -d + r).quadraticCurveTo(-w, -d, -w + r, -d);
@@ -104,6 +87,28 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: n
   for (let i = 0; i < 26; i++) leaves.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(((i * 0.618) % 1 - 0.5) * (W - 0.045), 0.012 + 0.006 * ((i * 0.37) % 1), ((i * 0.414) % 1 - 0.5) * (D - 0.04)), new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 1.3, i * 2.1, i * 0.7)), new THREE.Vector3(1, 1, 1)));
   box.add(leaves);
   box.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
+  return { box, lid };
+}
+
+/** Arma todo escondido. `z0` = el z de la pelea; el chizito llega por la derecha (+x). */
+export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: number, floorY: number): Promise<Ambush> {
+  await preloadFightSet();
+  const parts = await loadBroccoliParts();
+  const at = new THREE.Vector3(0, 0, z0 + BOARD.dz);
+  const group = new THREE.Group();
+  scene.add(group);
+  const board = makeBoard();
+  board.castShadow = board.receiveShadow = true;
+  scene.add(board);
+  const mom = createAdult('madre');
+  await mom.ready;
+  mom.root.traverse((o) => (o.frustumCulled = false));
+  scene.add(mom.root);
+  const bin: { dispose(): void }[] = [];
+  const keep = <T extends { dispose(): void }>(x: T): T => (bin.push(x), x);
+
+  const { box, lid } = makeTupper(keep);
+  group.add(box);
 
   // ── Los tres, con la guardia de la pelea (medio segundo de motor para que se acomoden) ──
   const spots: [number, number, number][] = [[0, 0.15, 0], [-0.075, 0.115, 0.3], [0.08, 0.11, -0.3]];

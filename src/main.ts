@@ -15,11 +15,11 @@ import { Overlay } from './ui/Overlay';
 import { AudioManager } from './audio/AudioManager';
 import { Crumbs } from './fx/Crumbs';
 import { Shake } from './fx/Shake';
-import { CameraRig } from './render/CameraRig';
+import { CameraRig, type IntroShot } from './render/CameraRig';
 import { BOWL_LAYER, ContactShadow, markBowl, markHero } from './render/ContactShadow';
 import { addPhotoFade, loadPhotoBackdrop, updatePhotoResolution } from './render/PhotoBackdrop';
 import { Persistence } from './persistence/Persistence';
-import { Title, type TitleStyle } from './ui/Title';
+import { Title } from './ui/Title';
 import { ZoneGuides } from './render/ZoneGuides';
 import { InfoCard } from './ui/InfoCard';
 import { createBulbs } from './render/Bulbs';
@@ -203,21 +203,23 @@ async function main() {
     interaction.enabled = false;
     rig.startIntro(INTRO_SHOT);
     document.getElementById('help')?.classList.add('hidden');
-    const style = (params.get('titulo') ?? 'arcade') as TitleStyle;
-    title = new Title('CUMPLEAÑITO', '', ['arcade', 'globo', 'neon'].includes(style) ? style : 'arcade');
+    title = new Title('CUMPLEAÑITO');
   };
   const startGame = () => {
     if (started) return;
     started = true;
     audio.play('pick');
     void title?.hide();
-    rig.flyIn(3.2, () => {
-      interaction.enabled = true;
-      // Al llegar, el chizito "salta" a escena y se muestra dónde está su frente.
-      shake.intro(0.03);
-      interaction.showFront();
-      // El juego arranca por la AVENTURA: el cartel de misión (adventure/mount.ts) dice qué armar. Ingredientes: tecla I.
-    });
+    const fly = (from?: IntroShot): void =>
+      rig.flyIn(from ? 1.8 : 3.2, () => {
+        interaction.enabled = true;
+        // Al llegar, el chizito "salta" a escena y se muestra dónde está su frente.
+        shake.intro(0.03);
+        interaction.showFront();
+        // El juego arranca por la AVENTURA: el tutorial (adventure/mount.ts) dice qué armar. Ingredientes: tecla I.
+      }, from);
+    // Primero la película (cocina, tío, café, fuego); si no cargó, directo a la mesa.
+    void adventure.then((a) => a.prologue(fly)).catch(() => fly());
   };
   const wantsIntro = params.has('capture') ? params.has('intro') : !params.has('sinintro');
 
@@ -309,11 +311,13 @@ function bootMessage(text: string): void {
 }
 
 // ── Pelea (botón PELEAR): siempre disponible, se carga aparte cuando el juego ya arrancó. ──
-// ── Aventura "¡QUE NO TE COMAN!" (botón AVENTURA, prototipo A1): cuando el juego ya arrancó. ──
-void import('./creature/fight/install').then(async (fi) => {
+// ── Aventura "¡QUE NO TE COMAN!": cuando el juego ya arrancó. ──
+const adventure = import('./creature/fight/install').then(async (fi) => {
   await fi.installFight();
   const { mountAdventure } = await import('./adventure/mount');
-  (window as unknown as { __adv: unknown }).__adv = mountAdventure(() => (window as unknown as { __chizito: import('./creature/fight/mount').Game }).__chizito);
+  const adv = mountAdventure(() => (window as unknown as { __chizito: import('./creature/fight/mount').Game }).__chizito);
+  (window as unknown as { __adv: unknown }).__adv = adv;
+  return adv;
 });
 // ── Herramientas de desarrollo (?dev): panel "ESTRUCTURA DETECTADA" y probador del intérprete. No son para el jugador. ──
 if (new URLSearchParams(location.search).has('dev')) void import('./creature/install').then((m) => m.installCreature());

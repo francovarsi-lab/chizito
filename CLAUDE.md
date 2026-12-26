@@ -240,15 +240,19 @@ constructor (`claude/friendly-faraday-2lyzl2`) y el intérprete/pelea (`claude/c
   de ketchup (el 31 no arranca, con aviso; el cargador descarta los de más con aviso).
 
 ## Intro
-- Al abrir: plano general de la habitación (`CameraRig.startIntro`, lente de 26 mm desde (−0,08; 0,64; 1,22), deriva
-  lenta) con guirnaldas, globos, torta con velitas y serpentinas (`render/Party.ts`, animado; dentro de `farProps`) y
-  el título "CUMPLEAÑITO" (sin S y sin subtítulo; `ui/Title.ts` + CSS `#title` en index.html) con confeti y "tocá
-  para empezar". Clic o tecla → el título salta y se va, la cámara viaja en curva (3,2 s, ease in-out) hasta la pose de
-  juego, recién ahí se habilita el juego (`interaction.enabled`), el chizito salta y se muestra el frente.
-- Estética del título en exploración (el usuario está en proceso creativo: "arcade pero no 8 bits"): tres estilos
-  comparables con `?titulo=arcade` (Bungee, caramelo con borde blanco y relieve; por defecto) | `globo` (Baloo 2
-  inflado y brillante) | `neon` (neón pastel). `?sinintro` la saltea; en `?capture` sólo con `&intro`
-  (`__chizito.startGame()` la dispara). Capturas: `node scripts/intro-shots.mjs <dir>`.
+- Al abrir: plano general de la habitación (`CameraRig.startIntro`, 26 mm) y el título "CUMPLEAÑITO" (2026-12-26): es la GUIRNALDA del
+  cumpleaños, once banderines de papel con una letra cada uno, todas iguales, SIN contornos ("los contornos hacen que no parezca
+  algo positivo") (`ui/Title.ts` + CSS `#title`). Al tocar, se suelta el hilo y los banderines caen.
+- LA PELÍCULA (`adventure/prologue.ts`, 20 planos, 66 s, siempre después del título; ESPACIO la saltea): los chizitos esperan en el
+  bowl; en la COCINA (`adventure/kitchen.ts`, decorado aparte en z = 24, se arma con el título en pantalla y se tira al terminar)
+  el tío nostálgico avisa que dejó los chizitos y los padres jipis le dicen que no (cumpleaños SANO); pasan las horas (11, 14, 18) y
+  nadie los toca; el padre tuesta café ("crudos, no los quiere nadie; tostados, todos") → "¡NECESITAMOS FUEGO!" → la vela → "Voy yo".
+  LOS GRANDES NUNCA MUESTRAN EL ROSTRO: `neckline()` pone el borde de arriba del cuadro a la altura del cuello. Los chizitos hablan
+  de a uno (`crowd.speak`), sin cara. Un plano = un dato en `takes` (duración, frases, `draw`). La gaseosa y los chizitos son "lo que
+  dejó el tío". `?sinintro` saltea título y película; en `?capture` sólo con `&intro`. Capturas:
+  `node scripts/prologue-shots.mjs <dir> [desde,hasta,cuántas]`. Decorado y actores suben a la placa durante el título.
+- LOS GRANDES (`adult.ts`): el modelo 3D trae mangas cortas y huecas; se pliegan adentro del hombro (`cut`/`low`) y la manga de verdad la
+  hace `arm.ts` (hombro redondo, puño doblado). Laboratorio: `lab/grandes.html`.
 
 ## Feedback (fase 3)
 - Al primer contacto: micro-sacudida del chizito (resorte amortiguado, ~3 mm, `fx/Shake.ts`) + "crack" + 2 migas.

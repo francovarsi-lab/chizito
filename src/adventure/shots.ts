@@ -110,7 +110,7 @@ export function crowdOf(scene: THREE.Object3D): Crowd {
       if (!p) return at;
       // Habla a los saltitos: dos cabezazos por sílaba, apenas.
       const k = Math.max(0, Math.sin(t * 13)) * Math.max(0, 1 - t / 1.5);
-      p.o.position.y = p.y + 0.006 + 0.005 * k;
+      p.o.position.y = p.y + 0.011 + 0.006 * k;
       p.o.rotation.z = p.rot.z + 0.09 * Math.sin(t * 6.5) * Math.max(0, 1 - t / 1.6);
       return p.c;
     },

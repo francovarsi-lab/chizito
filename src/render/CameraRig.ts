@@ -48,11 +48,15 @@ export class CameraRig {
     this.applyIntro();
   }
 
-  /** Viaja del plano general a la pose de juego; `onDone` al llegar. */
-  flyIn(duration = 3.2, onDone?: () => void): void {
+  /** Viaja del plano general (o de `from`, si viene de otra escena) a la pose de juego; `onDone` al llegar. */
+  flyIn(duration = 3.2, onDone?: () => void, from?: IntroShot): void {
     if (!this.intro) {
       onDone?.();
       return;
+    }
+    if (from) {
+      this.intro.shot = from;
+      this.intro.t = 0;
     }
     this.intro.fly = 0;
     this.intro.duration = duration;

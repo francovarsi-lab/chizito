@@ -36,6 +36,8 @@ import { keyHints } from '../ui/keyHints';
 import { buildKid, loadKid, type KidMood, type KidView } from './kid';
 import { startClimb, type ClimbCtx, type ClimbMode } from './climbMode';
 import { startSki } from './skiMode';
+import { prepareSet, startPrologue, type FilmSet, type Prologue } from './prologue';
+import type { IntroShot } from '../render/CameraRig';
 import type { PaperId } from './fly';
 import { startFly, type FlyMode } from './flyMode';
 
@@ -109,6 +111,8 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 @keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
+#adv .skip{position:absolute;right:22px;bottom:0;height:9vh;display:none;align-items:center;gap:8px;border:0;background:none;color:#fff;opacity:.75;cursor:pointer;pointer-events:auto;font:800 14px/1 var(--text)}#adv.film .skip{display:flex}#adv .skip:hover{opacity:1}
+#adv .skip kbd{padding:5px 8px 4px;border-radius:7px;background:#fff;color:#0d1024;font:800 12px/1 var(--text)}
 #adv-mission{position:fixed;left:22px;top:22px;z-index:31;display:flex;gap:8px;font:800 14px/1 var(--text)}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
 #adv-mission span{padding:9px 12px 8px;border-radius:12px;background:#fff8ee;color:#e8352b;box-shadow:inset 0 0 0 2px #e8352b}
@@ -233,8 +237,9 @@ interface Foot {
   swing: { from: THREE.Vector3; to: THREE.Vector3; u: number; dur: number } | null;
 }
 
-export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; debug(): unknown; step(n: number, inp: AdvInput): void; climb(): ClimbMode | null; climbStart(): void } {
+export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film(): Prologue | null; prologue(done: (from: IntroShot) => void): void; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; debug(): unknown; step(n: number, inp: AdvInput): void; climb(): ClimbMode | null; climbStart(): void } {
   requestIdleCallback(() => void loadKid()); // así ya está cuando se sale a correr
+  if (game().rig.inIntro) requestIdleCallback(() => void (filmSet ??= prepareSet(game())), { timeout: 1500 });
   const st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
@@ -252,6 +257,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   ui.innerHTML = `<div class="top"><div class="eye"><svg viewBox="0 0 54 32"><path d="M3 16 Q27 -6 51 16 Q27 38 3 16Z" fill="#fff"/><circle class="pup" cx="27" cy="16" r="8" fill="#2b1a10"/><path class="lid" d="M3 16 Q27 -6 51 16 Q27 -6 3 16Z" fill="#f1b995"/></svg><div class="meter"><i></i></div><b></b></div><div class="goal"><b>MISIÓN</b><span></span></div><div class="clock">0:00<small></small></div></div>
 <div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="drama"></div><div class="act"><kbd>E</kbd><span></span></div>
 <div class="keys">${keyHints(WALK_KEYS)}</div>
+<button class="skip"><kbd>ESPACIO</kbd>SALTAR</button>
 <div class="end"><div class="card"><h2></h2><p></p><button data-a="again">EMPEZAR DE NUEVO</button><button class="alt" data-a="exit">VOLVER A ARMAR</button></div></div>`;
   document.body.append(btn, card, ui);
   const $ = <T extends HTMLElement>(s: string): T => ui.querySelector(s) as T;
@@ -259,6 +265,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const bubble = $('.bubble');
   const sub = $('.sub');
   const dramaEl = $('.drama') as HTMLElement;
+  $('.skip').addEventListener('click', () => film?.skip());
   let dramaT = 0;
   const actEl = $('.act');
 
@@ -295,9 +302,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let bigT = 0;
   let subT = 0;
   let told = { up: 0, cover: 0 };
-  /** LA PRESENTACIÓN (la primera vez): planos de cine con subtítulos; Espacio, Enter o Esc la saltean. */
-  let film: { t: number; shot: number; then: () => void } | null = null;
-  let filmSeen = false;
+  /** LA PELÍCULA del principio (`prologue.ts`), con su decorado armado mientras se ve el título. */
+  let film: Prologue | null = null;
+  let filmSet: FilmSet | null = null;
   /** Lo tiraron (el nene): la caída arranca de su mano. */
   let thrown = false;
   /**
@@ -361,24 +368,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     dramaT = secs;
     sub.classList.remove('on');
   };
-  const endFilm = (): void => {
-    if (!film) return;
-    const then = film.then;
-    film = null;
-    sub.classList.remove('on');
-    camInit = false;
-    then();
-  };
-  /** Los planos de la presentación: [desde cuándo (s), subtítulo]. */
-  const FILM: [number, string][] = [
-    [0, 'Un cumpleañito. Los papás son JIPIS: acá nadie come chatarra.'],
-    [5, 'Brócoli, avena, yogur… El nene come sano y mira todo.'],
-    [10, 'Los chizitos llegaron POR ERROR. Nadie los va a comer.'],
-    [15, 'Su última chance: TOSTARSE en la llama de la vela, arriba de la torta. Tostaditos, nadie se les resiste.'],
-    [21, 'Eligieron a TU chizito. Llegá a la torta… sin que te vea el nene.'],
-  ];
-  const FILM_END = 26;
-
   const readInput = (): AdvInput => {
     const h = (...c: string[]): boolean => c.some((k) => keys.has(k));
     const e = (...c: string[]): boolean => c.some((k) => edges.has(k));
@@ -952,10 +941,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     if (level === FLY) openFly();
     else if (level === CLIMB) openClimb();
     else if (level === SKI) openClimb('ski');
-    else if (query.has('pelicula') && !filmSeen) {
-      filmSeen = true;
-      film = { t: 0, shot: -1, then: go };
-    } else go();
+    else go();
   };
 
 
@@ -983,12 +969,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       myBlob!.visible = false;
       actEl.classList.remove('on');
       bubble.classList.remove('on');
-      if (bigT > 0 && (bigT -= dt) <= 0) big.classList.remove('on');
-      if (subT > 0 && (subT -= dt) <= 0) sub.classList.remove('on');
-      if (dramaT > 0 && (dramaT -= dt) <= 0) dramaEl.classList.remove('on');
+      tickText(dt);
       return;
     }
-    if (!arrive && !fall && !film) {
+    if (!arrive && !fall) {
       acc += dt;
       let n = 0;
       while (acc >= ADV.dt && n < 6 && !fall) {
@@ -1222,64 +1206,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     let rate = 6;
     let lens = 26;
     let cine = false;
-    if (film) {
-      // ── LA PRESENTACIÓN ──
-      film.t += dt;
-      const t = film.t;
-      let shot = 0;
-      while (shot + 1 < FILM.length && t >= FILM[shot + 1][0]) shot++;
-      if (shot !== film.shot) {
-        film.shot = shot;
-        camInit = false; // corte seco
-        subtitle(FILM[shot][1], (FILM[shot + 1]?.[0] ?? FILM_END) - FILM[shot][0] - 0.3);
-      }
-      const u = (t - FILM[shot][0]) / ((FILM[shot + 1]?.[0] ?? FILM_END) - FILM[shot][0]);
-      const me = new THREE.Vector3(s.x, s.y, s.z);
-      const tiers = g.stage.scene.getObjectByName('torta')?.userData.tiers as Plat[] | undefined;
-      const cake = tiers ? new THREE.Vector3(tiers[0].x, 0, tiers[0].z) : me.clone();
-      const cakeTop = tiers ? tiers[tiers.length - 1].top : 1;
-      const bowl = g.stage.scene.getObjectByName('hinchada')?.getWorldPosition(new THREE.Vector3()) ?? me.clone();
-      const mid = me.clone().lerp(cake, 0.5);
-      const toKid = kidHead.clone().setY(0).sub(mid.clone().setY(0)).normalize();
-      const side = new THREE.Vector3(-toKid.z, 0, toKid.x);
-      rate = 2.5;
-      if (shot === 0) {
-        // La fiesta entera, de arriba, con un empuje lento.
-        tp = mid.clone().addScaledVector(side, -1.1 + 0.25 * u).add(new THREE.Vector3(0, 0.75 - 0.15 * u, 0));
-        tl = mid.clone().add(new THREE.Vector3(0, 0.1, 0));
-        lens = 22;
-      } else if (shot === 1) {
-        // El nene comiendo, cerca, con un paneo lateral.
-        const fromMe = me.clone().setY(kidHead.y).sub(kidHead).normalize();
-        const lat = new THREE.Vector3(-fromMe.z, 0, fromMe.x);
-        // Por arriba de los vasos (tapaban el plato de brócoli).
-        tp = kidHead.clone().addScaledVector(fromMe, 1.2).addScaledVector(lat, 0.5 + 0.25 * u).add(new THREE.Vector3(0, 0.0, 0));
-        tl = kidHead.clone().add(new THREE.Vector3(0, -0.22, 0));
-        lens = 32;
-      } else if (shot === 2) {
-        // El bowl de chizitos que nadie quiere: casi a la altura de la mesa, acercándose despacio.
-        const dir = me.clone().sub(bowl).setY(0).normalize();
-        // Alta y de 3/4: casi a ras de la mesa lo tapaba el bowl de papitas de adelante.
-        tp = bowl.clone().addScaledVector(dir, 0.3 - 0.07 * u).add(new THREE.Vector3(0, 0.17 - 0.03 * u, 0));
-        tl = bowl.clone().add(new THREE.Vector3(0, 0.03, 0));
-        lens = 34;
-      } else if (shot === 3) {
-        // LA TORTA: desde abajo, la mirada sube de la base a la vela.
-        const dir = me.clone().sub(cake).setY(0).normalize();
-        tp = cake.clone().addScaledVector(dir, 0.9).add(new THREE.Vector3(0, 0.04 + 0.1 * u, 0));
-        tl = cake.clone().add(new THREE.Vector3(0, THREE.MathUtils.lerp(0.15, cakeTop + 0.05, THREE.MathUtils.smoothstep(u, 0.05, 0.85)), 0));
-        lens = 24;
-      } else {
-        // TU CHIZITO: contrapicado de héroe, la cámara se acerca y él mira hacia la torta.
-        const dir = cake.clone().sub(me).setY(0).normalize();
-        const lat = new THREE.Vector3(-dir.z, 0, dir.x);
-        tp = me.clone().addScaledVector(dir, 0.16 - 0.06 * u).addScaledVector(lat, 0.05).add(new THREE.Vector3(0, 0.006, 0));
-        tl = me.clone().add(new THREE.Vector3(0, tall * 0.7, 0));
-        lens = 26;
-      }
-      if (t >= FILM_END) endFilm();
-      cine = true;
-    } else if (fall) {
+    if (fall) {
       // PLANO CENITAL que CAE CON ÉL: arriba, mirando derecho hacia abajo, con su cabeza arriba del cuadro. La cámara cae apenas
       // más lenta (se va viendo el piso que se acerca) y frena antes: él sigue y se parte.
       const prog = THREE.MathUtils.clamp((fall.y0 - fall.p.y) / (fall.y0 - ROOM.floorY), 0, 1);
@@ -1350,7 +1277,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       tp.z = Math.min(tp.z, ROOM.frontZ - 0.05);
       tl = new THREE.Vector3(s.x, s.y + 0.02, s.z).addScaledVector(f, climbing ? 0 : 0.18 * zoom);
     }
-    if (!fall && !film && k.phase !== 'toss')
+    if (!fall && k.phase !== 'toss')
       for (const p of mi.plats) {
         const d = Math.hypot(tp.x - p.x, tp.z - p.z);
         if (tp.y < p.top + 0.01 && d < p.r + 0.01) {
@@ -1426,11 +1353,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   };
 
   const onKey = (down: boolean) => (e: KeyboardEvent): void => {
-    if (!open || (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+    if ((!open && !film) || (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (film) return void (down && !e.repeat && /^(Space|Enter|Escape)$/.test(e.code) && film.skip());
     if (!down) return void keys.delete(e.code);
-    if (film && !e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) return endFilm();
     if (e.code === 'Escape') return controller.close();
     if (!e.repeat) edges.add(e.code);
     keys.add(e.code);
@@ -1579,8 +1506,39 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     const b = game().stage.scene.getObjectByName(BULBS_NAME);
     if (b) b.visible = on;
   };
+  /** Carteles que se apagan solos. */
+  const tickText = (dt: number): void => {
+    if (bigT > 0 && (bigT -= dt) <= 0) big.classList.remove('on');
+    if (subT > 0 && (subT -= dt) <= 0) sub.classList.remove('on');
+    if (dramaT > 0 && (dramaT -= dt) <= 0) dramaEl.classList.remove('on');
+  };
   const controller = {
     btn,
+    film: () => film,
+    /** La película del principio; `done` recibe desde dónde sigue la cámara. */
+    prologue(done: (from: IntroShot) => void): void {
+      const g = game();
+      filmSet ??= prepareSet(g);
+      document.body.classList.add('adv');
+      ui.classList.add('on', 'cine', 'film');
+      const stage = g.stage;
+      const render = stage.render.bind(stage);
+      film = startPrologue(g, filmSet, { root: ui, subtitle, drama }, (from) => {
+        film = filmSet = null;
+        delete (stage as { render?: unknown }).render;
+        document.body.classList.remove('adv');
+        sub.classList.remove('on');
+        dramaEl.classList.remove('on');
+        ui.classList.remove('cine', 'film');
+        window.setTimeout(() => open || ui.classList.remove('on'), 700); // lo que tarda en irse el negro
+        done(from);
+      });
+      stage.render = (dt: number) => {
+        film?.update(dt);
+        tickText(dt);
+        render(dt);
+      };
+    },
     open(): void {
       const g = game();
       if (open || g.rig.inIntro) return;

@@ -24,7 +24,7 @@ lo hace el intérprete (otra rama), que lee ese JSON.
   (se desenvuelve desde el nudo; colores verde, rojo, naranja, cola).
 - Chizito: arranca PARADO y de frente; F lo devuelve a esa pose. Porosidad según foto del usuario.
 - Intro: plano general de una habitación simple (mesa con mantel celeste PEGADA a la pared del fondo, piso, 3 paredes lisas, guirnaldas
-  clavadas, globos), título **CUMPLEAÑITO** (estilos `?titulo=arcade|globo|neon`), viaje de cámara al chizito.
+  clavadas, globos), título **CUMPLEAÑITO** (la guirnalda de banderines), viaje de cámara al chizito.
 - Contrato con el intérprete: frente de combate por criatura (por defecto −Y, arriba +X; acepta ±X/±Y),
   `src/creature/limits.ts` compartido (MAX_PIECES 40, MAX_STROKES 30), `PieceDefinition.structure` (vara/bulto/placa +
   masa). **Avisar antes** de cambiar el formato del archivo de criatura o la orientación inicial del chizito.
@@ -51,7 +51,7 @@ lo hace el intérprete (otra rama), que lee ese JSON.
 ## Comandos útiles (entorno del chat)
 - `npm run dev` (Vite en :5173) · `npx tsc --noEmit` · `npm run build`
 - Capturas: `node scripts/one.mjs "<query>" out.png [frames]` (query: `intro`, `seed=N`, `sinintro`…);
-  intro: `node scripts/intro-shots.mjs <dir>`.
+  título y película: `node scripts/prologue-shots.mjs <dir>`.
 - Pruebas: `play-test`, `phase3-test`, `pieces-test`, `ketchup-test`, `fixes-test`, `phase4-test`, `golosinas-test`,
   `combat-front-test`, `mount-test`, `espadita-test`, `nacho-test`, `home-test` (todas en `scripts/`, con Vite corriendo).
   El render por software es lento: correr las largas en segundo plano.

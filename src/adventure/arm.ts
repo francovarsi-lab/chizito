@@ -56,8 +56,9 @@ export function createArm(root: THREE.Object3D, o: ArmSpec): Arm {
     }
     return P[P.length - 1][1];
   };
-  /** Tubo pesado a dos huesos (0 = brazo, 1 = antebrazo), en la pose de unión: brazo recto hacia +Y desde el hombro. */
-  const tube = (s0: number, s1: number, rad: (s: number) => number, rings: number, capTop: boolean): THREE.BufferGeometry => {
+  /** Tubo pesado a dos huesos (0 = brazo, 1 = antebrazo), en la pose de unión: brazo recto hacia +Y desde el hombro.
+   *  Con `hem` es una manga: el puño se dobla hacia adentro hasta la piel (abierta se veía el caño hueco). */
+  const tube = (s0: number, s1: number, rad: (s: number) => number, rings: number, hem = 0): THREE.BufferGeometry => {
     const seg = 24;
     const pos: number[] = [];
     const idx: number[] = [];
@@ -66,15 +67,17 @@ export function createArm(root: THREE.Object3D, o: ArmSpec): Arm {
     const uv: number[] = [];
     const ringS: number[] = [];
     const cap = o.profile[0][1] * 0.72;
-    if (capTop) for (let i = 0; i < 6; i++) ringS.push(s0 - cap * Math.cos((i / 6) * Math.PI / 2));
-    const end = capTop ? s1 - WRIST : s1;
+    for (let i = 0; i < 6; i++) ringS.push(s0 - cap * Math.cos((i / 6) * Math.PI / 2));
+    const end = hem ? s1 : s1 - WRIST;
     for (let i = 0; i <= rings; i++) ringS.push(s0 + (end - s0) * (i / rings));
     // La punta de la muñeca, redonda (con la mano quebrada se veía el caño hueco).
-    if (capTop) for (let i = 1; i <= 6; i++) ringS.push(end + WRIST * Math.sin((i / 6) * Math.PI / 2));
+    if (!hem) for (let i = 1; i <= 6; i++) ringS.push(end + WRIST * Math.sin((i / 6) * Math.PI / 2));
+    else ringS.push(end, end, end - 0.02);
     const soft = L1 * 0.16;
     const fore = (s: number): number => THREE.MathUtils.smoothstep(s, L1 - soft, L1 + soft);
-    for (const s of ringS) {
+    ringS.forEach((s, n) => {
       let r = rad(Math.max(s, s0));
+      if (hem && n >= ringS.length - 3) r = n === ringS.length - 3 ? r - hem * 0.25 : radius(s) + 0.0015;
       if (s < s0) r *= Math.sqrt(Math.max(0, 1 - ((s0 - s) / cap) ** 2));
       if (s > end) r *= Math.sqrt(Math.max(0, 1 - ((s - end) / WRIST) ** 2));
       const flat = 1 - 0.1 * fore(s);
@@ -86,7 +89,7 @@ export function createArm(root: THREE.Object3D, o: ArmSpec): Arm {
         si.push(0, 1, 0, 0);
         sw.push(1 - w, w, 0, 0);
       }
-    }
+    });
     for (let i = 0; i < ringS.length - 1; i++)
       for (let j = 0; j < seg; j++) {
         const a = i * seg + j;
@@ -111,9 +114,9 @@ export function createArm(root: THREE.Object3D, o: ArmSpec): Arm {
   // Se arma con el dueño en el origen: los huesos se miden sin su giro.
   const holder = new THREE.Group();
   holder.add(upB, foreB);
-  const meshes = [new THREE.SkinnedMesh(tube(0, L1 + L2 + PAST, radius, 40, true), o.skin)];
+  const meshes = [new THREE.SkinnedMesh(tube(0, L1 + L2 + PAST, radius, 40), o.skin)];
   const sl = o.sleeve;
-  if (sl) meshes.push(new THREE.SkinnedMesh(tube(-0.02, sl.to, (s) => radius(s) + sl.wide[0] + (sl.wide[1] - sl.wide[0]) * THREE.MathUtils.smoothstep(s, sl.to * 0.3, sl.to), 26, false), sl.mat));
+  if (sl) meshes.push(new THREE.SkinnedMesh(tube(-0.02, sl.to, (s) => radius(s) + sl.wide[0] + (sl.wide[1] - sl.wide[0]) * THREE.MathUtils.smoothstep(s, sl.to * 0.3, sl.to), 26, sl.wide[1]), sl.mat));
   holder.updateMatrixWorld(true);
   const skel = new THREE.Skeleton([upB, foreB]);
   for (const m of meshes) {

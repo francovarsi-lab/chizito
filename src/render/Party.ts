@@ -275,12 +275,26 @@ export function buildParty(): Party {
   dripMesh.userData.adv = 'skip';
   cake.add(dripMesh);
   // Arriba: UNA vela de cera de abejas (LA vela, 'vela') entre frutillas.
-  const flameMat = new THREE.MeshBasicMaterial({ color: '#ffd27a', toneMapped: false });
+  const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  // La llama: una gota con la punta fina, blanca en la panza, naranja arriba y azul en el pie.
+  const drop = new THREE.SphereGeometry(0.006, 16, 16);
+  const dp = drop.attributes.position;
+  const dc = new Float32Array(dp.count * 3);
+  const dk = new THREE.Color();
+  for (let i = 0; i < dp.count; i++) {
+    const h = dp.getY(i) / 0.006; // −1 pie … 1 punta
+    const w = h > -0.3 ? 1 - 0.55 * ((h + 0.3) / 1.3) ** 1.2 : 1;
+    dp.setXYZ(i, dp.getX(i) * w, h > 0 ? dp.getY(i) * 1.45 : dp.getY(i), dp.getZ(i) * w);
+    if (h < -0.45) dk.set('#5a86ff').lerp(new THREE.Color('#fff3c4'), (h + 1) / 0.55);
+    else dk.set('#fff3c4').lerp(new THREE.Color('#ff8a1e'), Math.max(0, (h + 0.1) / 1.1) ** 1.3);
+    dk.toArray(dc, i * 3);
+  }
+  drop.setAttribute('color', new THREE.BufferAttribute(dc, 3));
   const vela = new THREE.Group();
   vela.name = 'vela';
   const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 16), new THREE.MeshStandardMaterial({ color: '#e8b04a', roughness: 0.7 }));
   candle.position.set(ox, y0 + 0.035, oz);
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), flameMat);
+  const flame = new THREE.Mesh(drop, flameMat);
   flame.position.set(ox, y0 + 0.08, oz);
   vela.add(candle, flame);
   vela.traverse((o) => (o.userData.adv = 'skip'));
@@ -295,7 +309,7 @@ export function buildParty(): Party {
 
   // ── La mesa GIGANTE llena de cosas de la fiesta, repartidas al azar (semilla fija: siempre la misma mesa) lejos de donde se
   //    arma el chizito y de la torta: vasos (algunos dados vuelta), pilas de servilletas y platos (se suben de un salto),
-  //    cajitas de jugo, torres de vasos y CHARCOS de gaseosa (pegajosos). En la aventura son el mapa. ──
+  //    cajitas de jugo, torres de vasos y CHARCOS de jugo (pegajosos). En la aventura son el mapa. ──
   const t2 = ROOM.table;
   const cupMat = new THREE.MeshPhysicalMaterial({ color: '#fdfdfd', roughness: 0.35, clearcoat: 0.4 });
   const stripeMats = ['#e8323c', '#2f9fd4', '#7ae582', '#b388ff', '#ffd23f'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4 }));
@@ -371,7 +385,7 @@ export function buildParty(): Party {
   };
   const plateGeo = new THREE.CylinderGeometry(0.09, 0.075, 0.008, 40);
   const plateMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.5 });
-  const sodaMat = new THREE.MeshPhysicalMaterial({ color: '#4a1f0e', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.82 });
+  const juiceMat = new THREE.MeshPhysicalMaterial({ color: '#f08a1c', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.82 });
   const placed: [number, number, number][] = [];
   const free = (x: number, z: number, r: number): boolean =>
     // Lejos del constructor (adelante al centro), de la torta y de lo ya puesto; adentro de la mesa.
@@ -418,8 +432,8 @@ export function buildParty(): Party {
       cup(x + 0.04, z, true);
       cup(x, z, true, 0.09);
     } else {
-      // Charco de gaseosa derramada: plano, brillante y pegajoso.
-      const m = new THREE.Mesh(new THREE.CircleGeometry(0.06 + rnd() * 0.05, 32), sodaMat);
+      // Charco de jugo derramado: plano, brillante y pegajoso.
+      const m = new THREE.Mesh(new THREE.CircleGeometry(0.06 + rnd() * 0.05, 32), juiceMat);
       m.rotation.x = -Math.PI / 2;
       m.scale.set(1, 0.6 + rnd() * 0.5, 1);
       m.position.set(x, 0.0009, z);

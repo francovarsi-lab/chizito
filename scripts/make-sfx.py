@@ -106,6 +106,11 @@ S = {
     'pisada': lambda: mix((thump(.3, 90, 38, 14, 2), 0, 1), (band(noise(.12), 200, 1200) * env(.12, .002, 40), 0, .25)),
     'roce': lambda: crunch(0.14, 26, 500, 2600, 1, (.003, .01)),
     'boing': lambda: boing(.4, 190),
+    # ── La cocina ──
+    'cuchillo': lambda: room(mix((snap(.02, 2500, 11000, 260), 0, .5), (crunch(.05, 14, 1500, 6000, 1, (.002, .006)), 0, .5), (knock(310, 34, .4), .018, 1), (thump(.12, 170, 80, 26), .018, .5)), .25, .2),
+    'tueste': lambda: mix((band(noise(4.2), 2500, 9000) * np.interp(t(4.2), [0, .4, 3.2, 4.2], [.05, .22, .3, 0]) * (1 + .5 * low(noise(4.2), 9) * 30), 0, 1), *[(knock(900 + 700 * R.random(), 120, .3), .6 + 3.2 * R.random() ** .7, .35 + .5 * R.random()) for _ in range(34)]),
+    # "Cumpleaños feliz" (dominio público) en cajita de música: lenta, le faltan dientes y se queda sin cuerda.
+    'cajita': lambda: room(mix(*[(modes(1.6, 1046.5 * 2 ** (n / 12), [1, 2, 6.27], 3.2, [1, .22, .12]), at, .8 - .02 * at) for n, at in zip([-5, -5, -3, -5, 0, -1, -5, -5, -3, -5, 2, 0, -5, -5, 7, 4, 0, -1, -3], np.cumsum([0, .52, .3, .66, .68, .72, 1.25, .54, .33, .7, .76, .82, 1.5, .62, .38, .86, .96, 1.08, 1.25]))]), .9, .45),
     # ── Pelea: siempre capas (aire → chasquido → cuerpo → crujido del chizito → sala) ──
     'golpe': lambda: room(mix((snap(0.03, 1800, 9000, 180), 0, .8), (thump(0.2, 230, 78, 22), 0, 1), (knock(420, 60), 0, .35), (crunch(0.09, 60), 0.004, .55))),
     'golpe-pesado': lambda: room(mix((snap(0.05, 900, 7000, 90), 0, .9), (thump(0.42, 190, 46, 9, 2.6), 0, 1.25), (knock(210, 26, .35), 0.002, .5), (crunch(0.2, 170), 0.006, .75), (thump(0.3, 90, 38, 11), 0.05, .6)), .32, .3),
