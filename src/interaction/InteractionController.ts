@@ -138,8 +138,8 @@ export class InteractionController {
   readonly commands: CommandStack;
   /** false durante la intro: el juego no responde al mouse ni al teclado. */
   enabled = true;
-  /** Etapa del ESQUÍ (la prende la aventura): papitas, nachos y palitos de la selva van en la punta de las piernas. */
-  skiing = false;
+  /** Qué va en la punta de las piernas en esta etapa (lo dice la aventura): esquíes, ruedas o nada. */
+  feet: 'ski' | 'wheel' | null = null;
   private active: ActivePiece | null = null;
   private rotating = false;
   private press: 'push' | 'pull' | null = null;
@@ -661,13 +661,17 @@ export class InteractionController {
 
   /** Pieza que no se clava sino que se ensarta en la cola de un palito (chizito extra). */
   private mountOnly(a: ActivePiece): boolean {
-    return (!!a.def.mountsOnTail && !a.def.canPierce) || (this.skiing && !!a.def.ski);
+    return (!!a.def.mountsOnTail && !a.def.canPierce) || !!this.onFoot(a.def);
+  }
+  /** Cuánto entra esta pieza como esquí o rueda en la punta de una pierna, si es lo que toca. */
+  private onFoot(def: PieceDefinition): number | undefined {
+    return this.feet ? def[this.feet] : undefined;
   }
 
   /** Palito (u otra pieza `tailMount`) clavado bajo el cursor con la cola libre, o null. */
   private pickFreeTail(): PieceNode | null {
     const p = this.d.input.pointer;
-    if (this.skiing && this.active?.def.ski) {
+    if (this.active && this.onFoot(this.active.def)) {
       // La vara es finita: vale la punta libre más cercana al cursor.
       let best: { n: PieceNode; d: number } | null = null;
       for (const n of this.d.construction.nodes.values()) {
@@ -687,7 +691,8 @@ export class InteractionController {
   /** Dónde va la pieza (`targetPos`/`targetQuat`, en el marco del palito `P`): acostada sobre la punta, de cara a la cámara. */
   private presentPose(a: ActivePiece, P: THREE.Object3D): void {
     const tail = this.tmpV.setFromMatrixPosition(tailFrame(P));
-    const r = a.def.dimensions.thickness / 2;
+    const wheel = this.feet === 'wheel' ? a.def.wheel : undefined;
+    const r = wheel ?? a.def.dimensions.thickness / 2;
     // Centro de la pieza (en su marco) para presentarla centrada, sea 'centered' o 'tip', a pocos mm
     // por encima de la punta del palito.
     const center = (a.object.userData.localCenter as THREE.Vector3 | undefined) ?? localCenter(a.object);
@@ -700,11 +705,16 @@ export class InteractionController {
     x.addScaledVector(y, -x.dot(y));
     if (x.lengthSq() < 1e-6) x.set(1, 0, 0);
     x.normalize();
-    if (this.skiing && a.def.ski) {
+    if (this.onFoot(a.def)) {
       // Esquí: acostado contra la punta de la pierna (su lado fino, Z, a lo largo de la vara) y con la trompa hacia el frente.
       const f = new THREE.Vector3(...BUILDER_FACE).transformDirection(this.d.construction.root.object.matrixWorld).applyQuaternion(inv);
       f.addScaledVector(y, -f.dot(y)).normalize();
-      this.targetQuat.setFromRotationMatrix(this.tmpM.makeBasis(new THREE.Vector3().crossVectors(f, y), f, y));
+      const side = new THREE.Vector3().crossVectors(f, y);
+      // Rueda: parada, con el eje de costado (lo chato, sobre su lado fino Z; lo alargado, sobre su largo Y).
+      if (!wheel) this.tmpM.makeBasis(side, f, y);
+      else if (a.def.dimensions.thickness < 0.004) this.tmpM.makeBasis(f, y, side);
+      else this.tmpM.makeBasis(f, side, y.clone().negate());
+      this.targetQuat.setFromRotationMatrix(this.tmpM);
     } else this.targetQuat.setFromRotationMatrix(this.tmpM.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
     this.targetPos.copy(wantCenter).sub(center.clone().applyQuaternion(this.targetQuat));
   }
@@ -817,7 +827,8 @@ export class InteractionController {
       const cos = Math.cos(a.aim.tiltX) * Math.cos(a.aim.tiltY);
       return Math.min(max, a.def.depthStop(a.seed, cos));
     }
-    if (this.skiing && a.def.ski) return a.def.ski;
+    const foot = this.onFoot(a.def);
+    if (foot) return foot;
     const tailY = new THREE.Vector3().setFromMatrixPosition(tailFrame(a.mount.object)).y;
     return Math.max(0.004, tailY - a.mount.data.depth - 0.003);
   }
@@ -1345,7 +1356,7 @@ export class InteractionController {
     const p = input.pointer;
     const k = 1 - Math.exp(-dt * 16);
     const hit = this.mountOnly(a) ? null : this.rotating ? this.hover : this.pickEntry();
-    const leg = this.skiing && a.def.ski && !this.rotating ? this.pickFreeTail() : null;
+    const leg = this.onFoot(a.def) && !this.rotating ? this.pickFreeTail() : null;
     if (leg) {
       // Esquí: se ve ya puesto en el pie, a punto de entrar.
       this.hover = null;

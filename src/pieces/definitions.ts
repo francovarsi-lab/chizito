@@ -53,6 +53,7 @@ export const PALITO: PieceDefinition = {
 export const PAPITA: PieceDefinition = {
   type: 'papita',
   ski: 0.004,
+  wheel: 0.022,
   displayName: 'Papita',
   dimensions: { length: PAPITA_RADIUS * 2, thickness: PAPITA_THICKNESS },
   frame: 'tip',
@@ -67,6 +68,7 @@ export const PAPITA: PieceDefinition = {
 
 export const ACEITUNA: PieceDefinition = {
   type: 'aceituna',
+  wheel: 0.0075,
   displayName: 'Aceituna',
   dimensions: { length: ACEITUNA_LENGTH, thickness: ACEITUNA_DIAMETER },
   frame: 'tip',
@@ -83,6 +85,7 @@ export const ACEITUNA: PieceDefinition = {
 export const NACHO: PieceDefinition = {
   type: 'nacho',
   ski: 0.004,
+  wheel: 0.021,
   displayName: 'Nacho',
   dimensions: { length: NACHO_RADIUS * 1.5, thickness: NACHO_THICKNESS },
   frame: 'tip',
@@ -139,6 +142,7 @@ export const KETCHUP: PieceDefinition = {
 export const PALITO_SELVA: PieceDefinition = {
   type: 'palito-selva',
   ski: 0.005,
+  wheel: 0.0036,
   displayName: 'Palito de la selva',
   dimensions: { length: SELVA_LENGTH, thickness: SELVA_WIDTH },
   frame: 'tip',

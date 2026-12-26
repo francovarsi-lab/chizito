@@ -85,6 +85,8 @@ export interface PieceDefinition {
   mountsOnTail?: boolean;
   /** Sirve de ESQUÍ: en la etapa del esquí se ensarta, acostada, en la punta de una pierna. Cuánto entra (m). */
   ski?: number;
+  /** Sirve de RUEDA: en la etapa de la carrera va en la punta de una pierna, que le entra hasta el eje (m del borde al centro). */
+  wheel?: number;
 
   /** Puede atravesar otras piezas (palito: sí; papita: entra de canto). */
   canPierce: boolean;

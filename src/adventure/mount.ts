@@ -40,6 +40,7 @@ import { prepareSet, startPrologue, type FilmSet, type Prologue } from './prolog
 import type { IntroShot } from '../render/CameraRig';
 import type { PaperId } from './fly';
 import { startFly, type FlyMode } from './flyMode';
+import { startRace, type RaceMode } from './raceMode';
 
 /**
  * LA HISTORIA (de Franco): los chizitos nacieron para que se los coman, pero los trajeron por error al cumpleañito del hijo de
@@ -48,7 +49,7 @@ import { startFly, type FlyMode } from './flyMode';
 /**
  * Las ETAPAS: antes de cada una se REARMA al chizito (el corazón del juego). `need` = qué le falta en el cuerpo; `go` = el botón.
  */
-type Part = 'leg' | 'arm' | 'ski';
+type Part = 'leg' | 'arm' | 'ski' | 'wheel';
 interface Stage {
   go: string;
   need: Part;
@@ -62,8 +63,9 @@ const STAGES: Stage[] = [
   { go: '¡A ESQUIAR!', need: 'ski', card: 'PARA BAJAR: ESQUÍES', icon: '🎿' },
   { go: '¡A PELEAR!', need: 'arm', card: '¡ARMATE PARA LA GUERRA!', icon: '🥊' },
   { go: '¡A VOLAR!', need: 'arm', card: 'ELEGÍ TU AVIÓN', icon: '✈️' },
+  { go: '¡AL HORNO!', need: 'wheel', card: 'PARA CORRER: RUEDAS', icon: '🛞' },
 ];
-const [RUN, CLIMB, SKI, WAR, FLY] = [1, 2, 3, 4, 5];
+const [RUN, CLIMB, SKI, WAR, FLY, KART] = [1, 2, 3, 4, 5, 6];
 const PAPER_TEXT: Record<PaperId, [string, string]> = { selva: ['PALITO DE LA SELVA', 'rápido'], servilleta: ['SERVILLETA', 'flota'] };
 /** Zona de armado: la esquina opuesta a la torta, entre los recipientes de ingredientes (donde flota el chizito en el constructor). */
 const ARMADO = { x: 0, z: -0.012 };
@@ -110,7 +112,10 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv.cine .drama{bottom:27%}#adv .drama.on{opacity:1}#adv .drama i{font-style:normal;display:inline-block;white-space:pre;animation:adv-slam .34s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
-#adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
+#adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0;visibility:hidden}
+/* Lo escrito se lee una vez y molesta después: las teclas quedan chiquitas y tenues; la misión, a los 8 s, se va. */
+#adv.on .keys{animation:advHush .8s 11s forwards;transform-origin:0 100%}@keyframes advHush{to{opacity:.4;scale:.76}}
+#adv.on .goal{animation:advGone .8s 8s forwards}@keyframes advGone{to{opacity:0}}
 #adv .skip{position:absolute;right:22px;bottom:0;height:9vh;display:none;align-items:center;gap:8px;border:0;background:none;color:#fff;opacity:.75;cursor:pointer;pointer-events:auto;font:800 14px/1 var(--text)}#adv.film .skip{display:flex}#adv .skip:hover{opacity:1}
 #adv .skip kbd{padding:5px 8px 4px;border-radius:7px;background:#fff;color:#0d1024;font:800 12px/1 var(--text)}
 #adv-mission{position:fixed;left:22px;top:22px;z-index:31;display:flex;gap:8px;font:800 14px/1 var(--text)}
@@ -190,12 +195,13 @@ const norm = (a: V3): V3 => {
 /** Giro que lleva la extremidad (dirección de reposo `d`, marco del luchador) un ángulo `a` hacia `to`. */
 const toward = (d: readonly number[], to: readonly number[], a: number): Q => qAxis(norm(cross(d, to)), a);
 
-/** Qué tiene puesto tu chizito: la CARA de ketchup, piernas, brazos y esquíes (`tips`: piernas con la punta libre). */
+/** Qué tiene puesto tu chizito: la CARA de ketchup, piernas, brazos, esquíes y ruedas (`tips`: piernas con la punta libre). */
 export interface Needs {
   model: FighterModel | null;
   legs: number;
   arms: number;
   skis: number;
+  wheels: number;
   tips: string[];
   face: boolean;
 }
@@ -209,17 +215,19 @@ export function adventureNeeds(g: Game, pieces: PieceRegistry): Needs {
   const limbs = (role: string): string[] => model?.limbs.filter((l) => l.role === role).map((l) => l.id) ?? [];
   const legs = limbs('leg');
   const onTip = (id: string) => g.construction.nodes.get(id)?.children.find((c) => c.data.mount === 'tail');
+  const shod = (as: 'ski' | 'wheel'): number => legs.filter((id) => pieces.get(onTip(id)?.data.type ?? 'chizito')[as]).length;
   return {
     model,
     legs: legs.length,
     arms: limbs('arm').length,
-    skis: legs.filter((id) => pieces.get(onTip(id)?.data.type ?? 'chizito').ski).length,
+    skis: shod('ski'),
+    wheels: shod('wheel'),
     tips: legs.filter((id) => !onTip(id)),
     face: g.construction.faceStrokes().length > 0,
   };
 }
-/** ¿Está listo para la etapa? Siempre cara y dos piernas; trepar y pelear piden brazos; bajar, un esquí en cada pie. */
-export const stageReady = (part: Part, n: Needs): boolean => !!n.model && n.face && n.legs >= 2 && (part === 'arm' ? n.arms >= 2 : part === 'ski' ? n.skis > 0 && !n.tips.length : true);
+/** ¿Está listo para la etapa? Siempre cara y dos piernas; trepar y pelear piden brazos; bajar, un esquí en cada pie; correr contra los rivales, una rueda. */
+export const stageReady = (part: Part, n: Needs): boolean => !!n.model && n.face && n.legs >= 2 && (part === 'arm' ? n.arms >= 2 : part === 'ski' || part === 'wheel' ? n[`${part}s`] > 0 && !n.tips.length : true);
 
 /** Pie de una pierna de apoyo: cadera y punta de reposo en el marco del chizito; dónde pisa (mundo) y su paso en el aire. */
 interface Foot {
@@ -279,7 +287,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   let shadowSize = 0;
   let goalRing: THREE.Mesh | null = null;
   /** Etapa (`STAGES`). */
-  // `?mision=2|3|4|5` arranca en esa etapa (`?mision2`: el nombre viejo de la 2).
+  // `?mision=2…6` arranca en esa etapa (`?mision2`: el nombre viejo de la 2).
   const query = new URLSearchParams(location.search);
   let level = query.has('mision2') ? 2 : THREE.MathUtils.clamp(Math.round(Number(query.get('mision')) || 1), 1, STAGES.length);
   let paper: PaperId = 'selva';
@@ -744,7 +752,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     $('.end p').textContent = subTxt;
     const again = $('.end [data-a=again]');
     const exit = $('.end [data-a=exit]');
-    again.textContent = flight ? 'VOLAR DE NUEVO' : won ? 'CORRER DE NUEVO' : 'EMPEZAR DE NUEVO';
+    again.textContent = won ? 'CORRER DE NUEVO' : 'EMPEZAR DE NUEVO';
     again.classList.toggle('alt', won);
     exit.classList.toggle('alt', !won);
     if (won) exit.after(again);
@@ -755,7 +763,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     const a = (e.target as HTMLElement).dataset.a;
     if (a === 'again') start();
     if (a === 'exit') {
-      if (flight) level = RUN; // terminó la historia
+      if (kart) level = RUN; // terminó la historia
       controller.close();
     }
   });
@@ -879,15 +887,21 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     };
     void fight.open();
   };
-  /** EL VUELO (etapa 5): del borde de la mesa a la caja del kiosco. Fin de la historia: la próxima vez arranca de nuevo. */
+  /** EL VUELO (etapa 5): del borde de la mesa a la caja del kiosco. */
   let flight: FlyMode | null = null;
   const openFly = (): void => {
-    flight = startFly({ ...modeCtx(), paper, blocks: mi!.plats.filter((p) => !p.gone), side: com[1], arrived: () => end('¡DE VUELTA AL KIOSCO!', 'Todos los chizitos, sanos, salvos y tostaditos. Mañana los compra alguien que los quiera.', true) });
+    flight = startFly({ ...modeCtx(), paper, blocks: mi!.plats.filter((p) => !p.gone), side: com[1], arrived: () => next(KART) });
     climbM = flight;
+  };
+  /** LA CARRERA (etapa 6): por el piso, hasta el horno. Fin de la historia por ahora: la próxima vez arranca de nuevo. */
+  let kart: RaceMode | null = null;
+  const openKart = (): void => {
+    kart = startRace({ ...modeCtx(), arrived: () => end('¡LLEGASTE AL HORNO!', 'Continuará… en la COCINA.', true) });
+    climbM = kart;
   };
   const restoreScene = (): void => {
     climbM?.dispose();
-    climbM = flight = null;
+    climbM = flight = kart = null;
     if (kid) {
       kid.root.visible = true;
       kid.root.position.set(KID_AT.x, ROOM.floorY, KID_AT.z);
@@ -939,6 +953,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     sub.classList.remove('on');
     const go = (): void => say('¡A LA TORTA!', 1.8);
     if (level === FLY) openFly();
+    else if (level === KART) openKart();
     else if (level === CLIMB) openClimb();
     else if (level === SKI) openClimb('ski');
     else go();
@@ -1381,7 +1396,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   // Lo que falta, en una pastilla chica arriba a la izquierda, y el botón (late cuando ya está armado). Las extremidades se
   // recuentan sólo cuando cambia la construcción (resolverla cuesta).
   let sig = '';
-  let needs: Needs = { model: null, legs: 0, arms: 0, skis: 0, tips: [], face: false };
+  let needs: Needs = { model: null, legs: 0, arms: 0, skis: 0, wheels: 0, tips: [], face: false };
   let cardHtml = '';
   const coach = new Coach();
   /** Etapa en la que apretó SALTAR (arma libre hasta la que sigue) y paso que se muestra. */
@@ -1445,8 +1460,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     };
     if (needs.legs < 2) return limbStep('leg');
     if (st.need === 'arm' && needs.arms < 2) return limbStep('arm');
-    if (st.need === 'ski' && !stageReady('ski', needs)) {
-      if (!held || !pieces.get(held).ski) return { ...bowl('ELEGÍ', 'papita', 'nacho', 'palito-selva'), card };
+    if ((st.need === 'ski' || st.need === 'wheel') && !stageReady(st.need, needs)) {
+      if (!held || !pieces.get(held)[st.need]) return { ...bowl('ELEGÍ', 'papita', 'nacho', 'palito-selva', ...(st.need === 'wheel' ? ['aceituna'] : [])), card };
       const at = needs.tips.map((id) => {
         const o = g.construction.nodes.get(id)!.object;
         return holeOf([new THREE.Vector3().setFromMatrixPosition(tailFrame(o)).applyMatrix4(o.matrixWorld)], 74);
@@ -1486,7 +1501,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   window.setInterval(() => {
     const g = game();
     g.interaction.steer = steer;
-    g.interaction.skiing = level === SKI;
+    g.interaction.feet = level === SKI ? 'ski' : level === KART ? 'wheel' : null;
     btn.hidden = open || (document.getElementById('cf-btn')?.hidden ?? true);
     coachTick();
     card.hidden = btn.hidden || coach.open;
@@ -1494,7 +1509,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     recount();
     const st = STAGES[level - 1];
     const chk = (name: string, have: number, of: number): string => `<span class="${have >= of ? 'ok' : ''}">${name} ${Math.min(have, of)}/${of}</span>`;
-    const html = [chk('CARA', needs.face ? 1 : 0, 1), chk('PIERNAS', needs.legs, 2), st.need === 'arm' ? chk('BRAZOS', needs.arms, 2) : '', st.need === 'ski' ? chk('ESQUÍES', needs.skis, needs.skis + needs.tips.length || 2) : ''].join('');
+    const html = [chk('CARA', needs.face ? 1 : 0, 1), chk('PIERNAS', needs.legs, 2), st.need === 'arm' ? chk('BRAZOS', needs.arms, 2) : '', st.need === 'ski' ? chk('ESQUÍES', needs.skis, needs.skis + needs.tips.length || 2) : '', st.need === 'wheel' ? chk('RUEDAS', needs.wheels, needs.wheels + needs.tips.length || 2) : ''].join('');
     // Se compara con lo último que se puso: el navegador reescribe el HTML y siempre daría distinto.
     if (cardHtml !== html) card.innerHTML = cardHtml = html;
     btn.textContent = st.go;

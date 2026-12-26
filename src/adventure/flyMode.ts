@@ -30,7 +30,7 @@ export interface FlyMode extends ClimbMode {
 }
 
 const CSS = `
-#adv.flying .eye,#adv.flying .clock{display:none}
+#adv.flying .eye,#adv.flying .clock,#adv.flying .goal{display:none}
 #adv .fly{position:absolute;right:28px;top:26px;display:none;align-items:center;gap:16px;font:400 17px/1 var(--display);-webkit-text-stroke:.22em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024}
 #adv.flying:not(.cine) .fly{display:flex}
 #adv .fly .rings{display:flex;align-items:center;gap:8px;font-size:24px}
@@ -46,7 +46,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const F = ROOM.floorY;
 /** Segundos: pliegues, salto arriba, mirar para abajo, largada. */
 const TAKE = { fold: 3, hop: 3.5, look: 5.6, go: 6.3 };
-const LAND = { turn: 1.5, call: 2.6, come: 3.2, close: 8, end: 9.6 };
+const LAND = { turn: 1.5, call: 2.6, come: 3.2, close: 8.4, end: 10.8 };
 
 export function startFly(ctx: FlyCtx): FlyMode {
   const g = ctx.game();
@@ -247,8 +247,7 @@ export function startFly(ctx: FlyCtx): FlyMode {
     fold(3);
     ctx.cine(false);
     ctx.subtitle('', 0.01);
-    ctx.say('¡A VOLAR!<small>pasá por los AROS: te dan velocidad · ↑ sube · ↓ pica</small>', 2.6);
-    ctx.ui.querySelector('.goal span')!.textContent = 'Llegá a la caja del KIOSCO, en el piso';
+    ctx.say('¡A VOLAR!<small>pasá por los AROS', 2.6);
     done.add('arriba');
   };
 
@@ -384,6 +383,12 @@ export function startFly(ctx: FlyCtx): FlyMode {
       ctx.drama('¡VIENEN TODOS!', 1.6);
       audio('japish', 1);
       audio('avion', 0.9);
+    });
+    // Él llegó tostado; los demás siguen crudos: a la cocina (la carrera).
+    once('crudos', t > LAND.close - 1.5, () => ctx.subtitle('—¡Seguimos crudos! ¡Una velita no alcanza!', 2.2));
+    once('horno', t > LAND.close + 0.9, () => {
+      ctx.drama('¡AL HORNO!', 1.6);
+      audio('hinchada-eh', 0.9);
     });
     const come = THREE.MathUtils.clamp((t - LAND.come + 1.3) / (LAND.close + 1.1 - LAND.come), 0, 1);
     view.family(come);

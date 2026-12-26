@@ -113,7 +113,12 @@ export class Coach {
       q('.card .btns').innerHTML = (s.card!.buttons ?? [['ok', 'DALE']]).map(([a, t, sm]) => `<button data-a="${a}">${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('');
       return;
     }
-    const holes = s.holes ?? [];
+    const holes = (s.holes ?? []).map((h) => ({ ...h }));
+    // Dos agujeros encimados se achican hasta tocarse: donde se pisan, el recorte quedaba tapado (una lente oscura).
+    holes.forEach((a, i) => holes.slice(i + 1).forEach((b) => {
+      const k = Math.min(1, Math.hypot((a.x - b.x) / (a.rx + b.rx), (a.y - b.y) / (a.ry + b.ry)));
+      for (const h of [a, b]) (h.rx *= k), (h.ry *= k);
+    }));
     // Los agujeros se recortan de verdad: por ahí pasan los clics y por el resto no.
     q('.dim').style.clipPath = `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z${holes.map((h) => `M${h.x - h.rx} ${h.y}a${h.rx} ${h.ry} 0 1 0 ${2 * h.rx} 0a${h.rx} ${h.ry} 0 1 0 ${-2 * h.rx} 0Z`).join('')}")`;
     q('.rings').innerHTML = holes.map((h) => `<div class="ring" style="left:${h.x - h.rx}px;top:${h.y - h.ry}px;width:${2 * h.rx}px;height:${2 * h.ry}px"></div>`).join('');

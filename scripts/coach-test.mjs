@@ -2,6 +2,7 @@
 // Uso: node scripts/coach-test.mjs [dir de capturas]   (con `npm run dev` corriendo)
 import { chromium } from 'playwright';
 const dir = process.argv[2];
+const URL = process.env.URL ?? 'http://localhost:5173/';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 562 } });
 let ok = 0, bad = 0;
@@ -13,7 +14,7 @@ const shot = async (n) => { if (dir) { await frames(2); await page.screenshot({ 
 const coach = () => page.evaluate(() => { const c = document.getElementById('coach'); const r = [...c.querySelectorAll('.ring')].map((x) => x.getBoundingClientRect()).map((b) => [b.x + b.width / 2, b.y + b.height / 2, b.width, b.height]); return { on: c.classList.contains('on'), card: c.classList.contains('carded') ? c.querySelector('h2').textContent : '', label: c.querySelector('.label').textContent, rings: r, foot: c.querySelector('.foot').textContent }; });
 /** Espera (dibujando cuadros) a que el tutorial cumpla `f`. */
 const wait = async (f, max = 40) => { for (let i = 0; i < max; i++) { const c = await coach(); if (f(c)) return c; await frames(2); await page.waitForTimeout(130); } return coach(); };
-await page.goto('http://localhost:5173/?capture&seed=3&calidad=5');
+await page.goto(URL + '?capture&seed=3&calidad=5');
 await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 120000 });
 await page.evaluate(() => { document.getElementById('boot')?.remove(); document.body.classList.add('ready'); });
 await frames(60);
@@ -59,40 +60,45 @@ await shot('6-correr');
 await page.mouse.click(c.rings[0][0], c.rings[0][1]);
 await frames(4);
 check('sale a correr', await page.evaluate(() => !!window.__adv.state()));
-// Etapa 3: los ESQUÍES en los pies (papitas, nachos o palitos de la selva), también con el mouse.
-await page.goto('http://localhost:5173/?capture&seed=3&calidad=5&mision=3');
-await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 120000 });
-await page.evaluate(async () => {
-  document.getElementById('boot')?.remove(); document.body.classList.add('ready');
-  const b = await (await fetch('/assets/creatures/criatura-20261011-1623.json')).json();
-  const root = b.pieces[0].parentId;
-  const rod = (i, x, y) => ({ id: 'T' + i, type: 'palito', parentId: root, seed: 5 + i, attach: { mode: 'pierce', entryPoint: [x, y, 0], direction: x < 0 ? [0.95, -Math.sign(y) * 0.3, 0] : [-0.2, -Math.sign(y), 0], depth: 0.012, spin: 0 } });
-  b.pieces = [...b.pieces.filter((p) => p.type === 'ketchup'), rod(0, -0.017, 0.006), rod(1, -0.017, -0.006), rod(2, 0.006, 0.009), rod(3, 0.006, -0.009)];
-  window.__chizito.persistence.loadText(JSON.stringify(b));
-});
-await frames(60);
-c = await wait((c) => c.card);
-check(`cartel de los esquíes: "${c.card}"`, c.card.includes('ESQU'));
-await page.keyboard.press('Space');
-for (let foot = 1; foot <= 2; foot++) {
-  c = await wait((c) => c.label === 'ELEGÍ');
-  check(`esquí ${foot}: tres para elegir`, c.rings.length === 3);
-  if (foot === 1) await shot('7-elegir-esqui');
-  const pick = c.rings[foot === 1 ? 0 : 0];
-  await page.mouse.click(pick[0], pick[1]);
-  c = await wait((c) => c.label === 'MANTENÉ');
-  await page.mouse.move(c.rings[0][0], c.rings[0][1]); await frames(16);
-  if (foot === 1) await shot('8-esqui-en-el-pie');
-  await page.mouse.down(); await frames(30); await page.mouse.up(); await frames(6);
+// Etapas 3 y 6: ESQUÍES y RUEDAS en los pies, también con el mouse. `picks` = cuál de lo señalado va en cada pie.
+for (const [stage, word, n, picks, title, mode] of [[3, 'ESQU', 3, [0, 0], 'ESQUIAR', ['intro', 'run']], [6, 'RUEDAS', 4, [3, 1], 'AL HORNO', ['race']]]) {
+  await page.goto(`${URL}?capture&seed=3&calidad=5&mision=${stage}`);
+  await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 120000 });
+  await page.evaluate(async () => {
+    document.getElementById('boot')?.remove(); document.body.classList.add('ready');
+    const b = await (await fetch('/assets/creatures/criatura-20261011-1623.json')).json();
+    const root = b.pieces[0].parentId;
+    const rod = (i, x, y) => ({ id: 'T' + i, type: 'palito', parentId: root, seed: 5 + i, attach: { mode: 'pierce', entryPoint: [x, y, 0], direction: x < 0 ? [0.95, -Math.sign(y) * 0.3, 0] : [-0.2, -Math.sign(y), 0], depth: 0.012, spin: 0 } });
+    b.pieces = [...b.pieces.filter((p) => p.type === 'ketchup'), rod(0, -0.017, 0.006), rod(1, -0.017, -0.006), rod(2, 0.006, 0.009), rod(3, 0.006, -0.009)];
+    window.__chizito.persistence.loadText(JSON.stringify(b));
+  });
+  await frames(60);
+  c = await wait((c) => c.card);
+  check(`cartel: "${c.card}"`, c.card.includes(word));
+  await page.keyboard.press('Space');
+  for (let foot = 0; foot < 2; foot++) {
+    c = await wait((c) => c.label === 'ELEGÍ');
+    check(`${word} ${foot + 1}: ${n} para elegir`, c.rings.length === n);
+    if (!foot) await shot(`${stage}-a-elegir`);
+    await page.mouse.click(...c.rings[picks[foot]].slice(0, 2));
+    c = await wait((c) => c.label === 'MANTENÉ');
+    await page.mouse.move(c.rings[0][0], c.rings[0][1]); await frames(16);
+    await shot(`${stage}-b-pie${foot + 1}`);
+    await page.mouse.down(); await frames(30); await page.mouse.up(); await frames(6);
+  }
+  c = await wait((c) => c.label === '¡DALE!');
+  check(`con los dos puestos señala ¡${title}!`, c.label === '¡DALE!');
+  await shot(`${stage}-c-listo`);
+  // Las piezas de los pies se guardan y vuelven a cargar igual.
+  const kept = await page.evaluate(() => { const P = window.__chizito.persistence, t = P.toJSON(); P.loadText(t); return JSON.parse(t).pieces.filter((p) => p.attach.mode === 'tail').length + ' ' + JSON.parse(P.toJSON()).pieces.filter((p) => p.attach.mode === 'tail').length; });
+  check(`guardar y cargar conserva lo de los pies (${kept})`, kept === '2 2');
+  await frames(4);
+  c = await wait((c) => c.label === '¡DALE!');
+  await page.mouse.click(c.rings[0][0], c.rings[0][1]);
+  await frames(6);
+  check(`sale: ¡${title}!`, await page.evaluate((m) => m.includes(window.__adv.climb()?.debug().mode), mode));
+  await shot(`${stage}-d-pista`);
 }
-c = await wait((c) => c.label === '¡DALE!');
-check('con los dos puestos señala ¡A ESQUIAR!', c.label === '¡DALE!');
-await shot('9-esquiar');
-if (process.env.DUMP) console.log(await page.evaluate(() => { let t = ''; const P = window.__chizito.persistence; t = P.toText ? P.toText() : ''; return t; }));
-await page.mouse.click(c.rings[0][0], c.rings[0][1]);
-await frames(6);
-check('sale esquiando', await page.evaluate(() => ['intro', 'run'].includes(window.__adv.climb()?.debug().mode)));
-await shot('10-pista');
 check('sin errores' + (errs.length ? ': ' + errs[0] : ''), !errs.length);
 console.log(`tutorial: ${ok} OK, ${bad} fallas`);
 await browser.close();
