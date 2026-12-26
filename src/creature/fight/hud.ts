@@ -88,9 +88,9 @@ const css = `
 #cfh .mute{position:absolute;right:22px;bottom:22px;font-size:12px;padding:8px 12px 7px}#cfh .mute .x{display:none}#cfh .mute.on{color:#fff;background:linear-gradient(#ff5b6e,#d3122c)}#cfh .mute.on .x{display:inline}#cfh .mute.on .w{display:none}
 #cfh.presenting .mute{opacity:1!important}#cfh.presenting .ctl{pointer-events:none}
 #cfh .keys.off{opacity:0;transform:translate(-50%,14px);pointer-events:none}#cfh .keys.off .ctl{pointer-events:none}#cfh .keys.mini:not(.off){opacity:.7;transform:translateX(-50%) scale(.85);transform-origin:50% 100%}
-#cfh .intro{position:absolute;left:6vw;bottom:13vh;max-width:70vw;opacity:0;transform:translateX(-60px);transition:opacity .3s,transform .5s cubic-bezier(.2,1.4,.4,1);pointer-events:none}
+#cfh .intro{position:absolute;left:6vw;bottom:24vh;max-width:70vw;opacity:0;transform:translateX(-60px);transition:opacity .3s,transform .5s cubic-bezier(.2,1.4,.4,1);pointer-events:none}
 #cfh .intro.r{left:auto;right:6vw;text-align:right;transform:translateX(60px)}
-#cfh .intro.on{opacity:1;transform:none}#cfh .intro.on h1{animation:cfh-slam .42s cubic-bezier(.2,1.6,.35,1) both}@keyframes cfh-slam{0%{transform:scale(2.6) rotate(-4deg);opacity:0}60%{opacity:1}100%{transform:none}}#cfh .intro.vs{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%) scale(.6);text-align:center}#cfh .intro.vs.on{transform:translate(-50%,-50%)}#cfh .intro.vs h1{font-size:clamp(70px,13vw,170px);color:#fff;text-shadow:0 8px 0 var(--ink),0 0 50px rgba(255,80,40,.8)}#cfh .bars{position:absolute;inset:0;pointer-events:none;z-index:2}#cfh .subs{position:absolute;left:50%;bottom:12.5vh;z-index:3;transform:translate(-50%,8px);max-width:min(760px,86vw);text-align:center;opacity:0;transition:opacity .45s,transform .6s cubic-bezier(.2,.8,.2,1);pointer-events:none}#cfh .subs.on{opacity:1;transform:translate(-50%,0)}#cfh .subs b{display:block;margin-bottom:6px;font:800 12px/1 var(--text);letter-spacing:.22em;color:#9df06a;text-shadow:0 1px 0 #000}#cfh .subs span{font:800 clamp(18px,2.2vw,28px)/1.3 var(--text);color:#fff;text-shadow:0 2px 0 #000,0 0 18px rgba(0,0,0,.9);letter-spacing:.02em}#cfh .intro,#cfh .skip{z-index:3}#cfh .bars:before,#cfh .bars:after{content:'';position:absolute;left:0;right:0;height:9vh;background:#05060c;transition:transform .5s cubic-bezier(.3,.7,.2,1);z-index:2}#cfh .bars:before{top:0;transform:translateY(-100%)}#cfh .bars:after{bottom:0;transform:translateY(100%)}#cfh.presenting .bars:before,#cfh.presenting .bars:after{transform:none}
+#cfh .intro.on{opacity:1;transform:none}#cfh .intro.on h1{animation:cfh-slam .42s cubic-bezier(.2,1.6,.35,1) both}@keyframes cfh-slam{0%{transform:scale(2.6) rotate(-4deg);opacity:0}60%{opacity:1}100%{transform:none}}#cfh .intro.vs{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%) scale(.6);text-align:center}#cfh .intro.vs.on{transform:translate(-50%,-50%)}#cfh .intro.vs h1{font-size:clamp(70px,13vw,170px);color:#fff;text-shadow:0 8px 0 var(--ink),0 0 50px rgba(255,80,40,.8)}#cfh .bars{position:absolute;inset:0;pointer-events:none;z-index:2}#cfh .subs{position:absolute;left:50%;bottom:12.5vh;z-index:3;transform:translate(-50%,8px);max-width:min(760px,86vw);text-align:center;opacity:0;transition:opacity .14s,transform .25s cubic-bezier(.2,.8,.2,1);pointer-events:none}#cfh .subs.on{opacity:1;transform:translate(-50%,0)}#cfh .subs b{display:block;margin-bottom:6px;font:800 12px/1 var(--text);letter-spacing:.22em;color:#9df06a;text-shadow:0 1px 0 #000}#cfh .subs span{font:800 clamp(18px,2.2vw,28px)/1.3 var(--text);color:#fff;text-shadow:0 2px 0 #000,0 0 18px rgba(0,0,0,.9);letter-spacing:.02em}#cfh .intro,#cfh .skip{z-index:3}#cfh .bars:before,#cfh .bars:after{content:'';position:absolute;left:0;right:0;height:9vh;background:#05060c;transition:transform .5s cubic-bezier(.3,.7,.2,1);z-index:2}#cfh .bars:before{top:0;transform:translateY(-100%)}#cfh .bars:after{bottom:0;transform:translateY(100%)}#cfh.presenting .bars:before,#cfh.presenting .bars:after{transform:none}
 #cfh .intro h1{margin:0;font:400 clamp(40px,7.4vw,96px)/.92 var(--display);color:#ffe14d;-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 var(--ink),0 0 34px rgba(255,159,28,.55)}
 #cfh .intro.r h1{color:#9df06a;text-shadow:0 7px 0 var(--ink),0 0 34px rgba(80,200,60,.5)}
 #cfh .intro p{margin:12px 0 0;font:800 clamp(14px,1.6vw,20px)/1.25 var(--text);color:#fff;letter-spacing:.06em;text-shadow:0 2px 0 var(--ink),0 0 10px rgba(13,16,36,.6)}
@@ -123,6 +123,13 @@ const css = `
 #cfh .card button:hover,#cfh .card button.sel{filter:brightness(1.12);transform:translateY(-2px)}
 #cfh .card .grid{display:grid;grid-template-columns:auto auto;gap:6px 14px;text-align:left;margin:16px auto 0;font:700 14px/1.3 var(--text);color:#e8eaff}
 #cfh .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#cfh .pow{position:absolute;width:0;height:0;z-index:1;pointer-events:none;animation:cfh-pow .24s linear both}#cfh .pow svg{position:absolute;left:-150px;top:-150px;width:300px;height:300px;overflow:visible}
+@keyframes cfh-pow{0%{transform:scale(.35);opacity:1}22%{transform:scale(1.18)}45%{transform:scale(1)}72%{transform:scale(1.04);opacity:1}100%{transform:scale(1.25);opacity:0}}
+#cfh .lines{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0}#cfh .lines.on{animation:cfh-lines .3s steps(4) both}@keyframes cfh-lines{0%{opacity:.85}60%{opacity:.6}100%{opacity:0}}
+#cfh .manga{position:absolute;inset:0;pointer-events:none;display:none}#cfh .manga.on{display:block;animation:cfh-manga .26s steps(1) both}@keyframes cfh-manga{0%{backdrop-filter:grayscale(1) contrast(5) invert(1)}45%{backdrop-filter:grayscale(1) contrast(5)}100%{backdrop-filter:none}}
+#cfh .bar.hit{animation:cfh-bar .28s linear}@keyframes cfh-bar{0%{translate:0 0;filter:brightness(2.2)}20%{translate:-9px 4px}40%{translate:8px -3px}60%{translate:-5px 2px}80%{translate:3px 0;filter:none}100%{translate:0 0}}
+#cfh .danger{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 22vh 2vh rgba(255,20,40,.75);transition:opacity .4s}#cfh.low .danger{opacity:1;animation:cfh-danger .75s ease-in-out infinite}@keyframes cfh-danger{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#cfh .manga,#cfh .lines{display:none!important}}
 `;
 
 export type MenuAction = 'resume' | 'again' | 'next' | 'exit';
@@ -135,6 +142,7 @@ export class FightHud {
   private readonly fill: HTMLElement[];
   private readonly ghost: HTMLElement[];
   private readonly bars: HTMLElement[];
+  private readonly linesEl: HTMLElement;
   private readonly pips: HTMLElement[];
   private readonly names: HTMLElement[];
   private readonly faces: HTMLElement[];
@@ -175,7 +183,7 @@ export class FightHud {
 <div class="pad"><div class="cap"><div class="ln" style="top:19%"></div><div class="ln" style="top:62.5%"></div><div class="vl"></div><div class="hd">cabeza</div>
 <div class="q" data-q="LA" style="left:0;top:19%;width:50%;height:43.5%"></div><div class="q" data-q="RA" style="left:50%;top:19%;width:50%;height:43.5%"></div>
 <div class="q" data-q="LL" style="left:0;top:62.5%;width:50%;height:37.5%"></div><div class="q" data-q="RL" style="left:50%;top:62.5%;width:50%;height:37.5%"></div></div></div>
-<div class="bars"></div><div class="subs"><b></b><span></span></div><div class="intro"><h1></h1><p></p></div><div class="skip">cualquier tecla para saltear la presentación</div>
+<div class="danger"></div><div class="lines"></div><div class="manga"></div><div class="bars"></div><div class="subs"><b></b><span></span></div><div class="intro"><h1></h1><p></p></div><div class="skip">cualquier tecla para saltear la presentación</div>
 <div class="menu"><div class="card"></div></div>`;
     host.appendChild(r);
     this.root = r;
@@ -196,6 +204,7 @@ export class FightHud {
     this.keys = q('.keys');
     this.quads = Object.fromEntries(qa('.pad .q').map((e) => [e.dataset.q!, e])) as Record<Quad, HTMLElement>;
     this.warn = q('.warn');
+    this.linesEl = q('.lines');
     this.menu = q('.menu');
     this.flashEl = q('.flash');
     q('.ctl').addEventListener('click', (e) => {
@@ -226,12 +235,17 @@ export class FightHud {
     this.faces.forEach((f) => f.classList.remove('on'));
     for (const p of this.pips) p.innerHTML = '<span></span>'.repeat(FIGHT.roundsToWin);
     this.warn.innerHTML = warnings.map((w) => `<b>${w}</b>`).join('');
-    this.warn.style.opacity = '1';
-    window.setTimeout(() => (this.warn.style.opacity = '0'), 5200);
+    this.warn.style.opacity = '0';
     this.keys.classList.remove('off', 'mini');
     this.hideMenu();
     this.ann.innerHTML = '';
     this.combos.forEach((c) => c.classList.remove('show'));
+  }
+
+  /** Los consejos de `show`, cuando ya se puede leer (después de la presentación). */
+  tips(): void {
+    this.warn.style.opacity = '1';
+    window.setTimeout(() => (this.warn.style.opacity = '0'), 5200);
   }
 
   hide(): void {
@@ -252,6 +266,61 @@ export class FightHud {
     void this.flashEl.offsetWidth;
     this.flashEl.style.transition = 'opacity .35s ease-out';
     this.flashEl.style.opacity = '0';
+  }
+
+  /**
+   * Estallido de historieta en el punto del golpe (píxeles): estrella entintada de puntas desparejas y rayas que siguen la
+   * dirección (`dir` 1 = hacia la derecha). `size` 1 = 300 px. Colores: borde, relleno, corazón.
+   */
+  impact(x: number, y: number, size: number, dir: number, [ink, fill, core]: readonly [string, string, string]): void {
+    const r = Math.random;
+    const star = (n: number, out: number, inn: number): string => Array.from({ length: n * 2 }, (_, k) => {
+      const a = (k / (n * 2)) * Math.PI * 2 + (r() - 0.5) * 0.16;
+      // Las puntas del lado hacia donde va el golpe salen más largas.
+      const d = k % 2 ? inn * (0.85 + r() * 0.3) : out * (0.7 + r() * 0.45) * (1 + 0.45 * Math.max(0, Math.cos(a) * dir));
+      return `${(150 + Math.cos(a) * d).toFixed(0)},${(150 + Math.sin(a) * d).toFixed(0)}`;
+    }).join(' ');
+    const rays = Array.from({ length: 7 }, () => {
+      const a = (r() - 0.5) * 2.2 + (dir > 0 ? 0 : Math.PI);
+      const d = 120 + r() * 40;
+      const l = 30 + r() * 50;
+      return `<path d="M${150 + Math.cos(a) * d} ${150 + Math.sin(a) * d}l${Math.cos(a) * l} ${Math.sin(a) * l}" stroke="${core}" stroke-width="${3 + r() * 5}" stroke-linecap="round"/>`;
+    }).join('');
+    const el = document.createElement('div');
+    el.className = 'pow';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.scale = String(size);
+    el.innerHTML = `<svg viewBox="0 0 300 300">${rays}<polygon points="${star(11, 104, 52)}" fill="${fill}" stroke="${ink}" stroke-width="9" stroke-linejoin="round"/><polygon points="${star(9, 58, 26)}" fill="${core}"/></svg>`;
+    this.root.insertBefore(el, this.root.firstChild);
+    el.addEventListener('animationend', () => el.remove());
+  }
+
+  /** Líneas de velocidad que apuntan al golpe (manga), para los fuertes. */
+  lines(x: number, y: number): void {
+    const el = this.linesEl;
+    const at = `${x.toFixed(0)}px ${y.toFixed(0)}px`;
+    let a = 0;
+    const stops: string[] = [];
+    while (a < 356) {
+      const gap = 2 + Math.random() * 7;
+      const w = 0.35 + Math.random() * 1.3;
+      stops.push(`transparent ${a.toFixed(1)}deg ${(a + gap).toFixed(1)}deg`, `#fff ${(a + gap + 0.15).toFixed(1)}deg ${(a + gap + w).toFixed(1)}deg`);
+      a += gap + w + 0.15;
+    }
+    el.style.background = `conic-gradient(from 0deg at ${at},${stops.join(',')},transparent ${a.toFixed(1)}deg)`;
+    el.style.maskImage = `radial-gradient(circle at ${at},transparent 26vmin,#000 80vmin)`;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+  }
+
+  /** Cuadro de manga del golpe que noquea: negativo y blanco y negro, un instante. */
+  manga(): void {
+    const el = this.root.querySelector<HTMLElement>('.manga')!;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
   }
 
   /**
@@ -393,6 +462,12 @@ export class FightHud {
     m.f.forEach((f, i) => {
       const gain = f.hp - this.lastHp[i];
       this.lastHp[i] = f.hp;
+      // Le pegaron: la barra se sacude (el sangrado, de a poquito, no).
+      if (gain < -2) {
+        this.bars[i].classList.remove('hit');
+        void this.bars[i].offsetWidth;
+        this.bars[i].classList.add('hit');
+      }
       if (gain > 0 && gain < 30 && m.phase === 'fight') {
         this.healAcc[i] += gain;
         this.healT[i] = 0.35;
@@ -407,6 +482,7 @@ export class FightHud {
       this.fill[i].style.transform = `scaleX(${k})`;
       this.ghost[i].style.transform = `scaleX(${k})`;
       this.bars[i].classList.toggle('low', k < 0.25);
+      if (i === this.me) this.root.classList.toggle('low', k < 0.25 && k > 0 && m.phase === 'fight');
       [...this.pips[i].children].forEach((p, n) => p.classList.toggle('on', n < m.wins[i]));
       // PODER: llena, titila (E lo suelta).
       (this.pows[i].firstElementChild as HTMLElement).style.transform = `scaleX(${f.meter / FIGHT.power.max})`;

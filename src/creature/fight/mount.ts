@@ -28,7 +28,7 @@ import { FightFx } from './fx';
 import { enterFightSet, GROUND, prewarmFight, type FightSet } from './stage';
 import { AI_LEVELS, FIGHT, POWERS } from './tuning';
 import { hashMatch, Lockstep, newRoom, openLink, packMatch, unpackMatch, type Link, type NetMsg } from './net';
-import { qFromTo, type Q } from './quat';
+import { makeCandle, Presentation, SONG_CUES } from './present';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Quad } from '../zones';
 
@@ -151,6 +151,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   /** Aberración cromática de impacto (0..1): golpe pesado y poder; se apaga en ~0,3 s. */
   let aber = 0;
   let whiffN = 0;
+  let lastCry = -99;
   let lastShout = -999;
   let shoutN = 0;
   let lastHint = -999;
@@ -162,7 +163,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   const camLook = new THREE.Vector3();
   let camInit = false;
   // ── Presentación de los luchadores (con los MISMOS modelos del juego), antes del round 1. Se saltea con cualquier tecla. ──
-  let present: { t: number; pending: FightEvent[]; fired: Set<string> } | null = null;
+  let present: Presentation | null = null;
   const wantsPresent = (): boolean => {
     const q = new URLSearchParams(location.search);
     return !q.has('capture') || q.has('presentacion');
@@ -640,14 +641,17 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
   };
 
-  // ── Estela de cada golpe: la punta de la extremidad deja un trazo mientras pega (y uno tenue mientras carga), así se lee
-  // qué extremidad golpea, desde dónde y hacia dónde. Dorado el chizito, verde el brócoli. ──
-  // Estela sobria (de juego de pelea serio): fina, corta, sólo mientras pega y tenue; no mientras carga.
-  const TRAIL_N = 9;
-  const trailMats = [0xfff2d6, 0xe6ffe0].map((c) => new THREE.MeshBasicMaterial({ color: c, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-  const trails = new Map<string, { pts: THREE.Vector3[]; mesh: THREE.Mesh; heat: number }>();
+  // ── Estela de cada golpe: una cinta por donde pasó la punta de la extremidad, siempre de frente a la cámara (el gancho es
+  // horizontal: la media luna barrida quedaba de canto y no se veía), ancha y casi blanca en la punta y afinada hacia la cola.
+  // Dorada tu chizito, del color de cada rival. ──
+  const TRAIL_N = 12;
+  const Y_AXIS = new THREE.Vector3(0, 1, 0);
+  const Z_AXIS = new THREE.Vector3(0, 0, 1);
+  const trailMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const trails = new Map<string, { pts: THREE.Vector3[]; mesh: THREE.Mesh; color: THREE.Color }>();
   const trackTrails = (): void => {
-    if (!m) return;
+    // En el congelamiento del impacto la estela queda quieta: es la foto del golpe.
+    if (!m || m.hitstop > 0) return;
     m.f.forEach((f, i) => f.model.limbs.forEach((l, k) => {
       const s = f.limbs[k];
       const key = `${i}:${k}`;
@@ -661,22 +665,28 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const idx: number[] = [];
         for (let n = 0; n < TRAIL_N - 1; n++) idx.push(2 * n, 2 * n + 1, 2 * n + 2, 2 * n + 1, 2 * n + 3, 2 * n + 2);
         geo.setIndex(idx);
-        const mesh = new THREE.Mesh(geo, trailMats[i]);
+        const mesh = new THREE.Mesh(geo, trailMat);
         mesh.frustumCulled = false;
         mesh.renderOrder = 5;
         game().stage.scene.add(mesh);
-        t = { pts: [], mesh, heat: 0 };
+        t = { pts: [], mesh, color: new THREE.Color(i === me() || vs ? 0xffb12e : rival().color) };
         trails.set(key, t);
       }
-      const j = l.points.length - 1;
-      const tip = P3(f.cur[k][2 * j], f.cur[k][2 * j + 1], 0.012);
-      t.heat = s.phase === 'strike' ? 1 : s.phase === 'windup' ? 0.35 : t.heat;
-      if (live) t.pts.unshift(tip);
-      else if (t.pts.length) t.pts.pop();
+      if (live) {
+        // En 3D, igual que el dibujo: un gancho viene hacia la cámara y en el plano de la pelea no barría nada.
+        const p = poseOf(f);
+        const q = new THREE.Quaternion(...p.qs[k]);
+        const psi = p.facing > 0 ? -p.yaw : -Math.PI + p.yaw;
+        t.pts.unshift(new THREE.Vector3(...l.dir).multiplyScalar(l.reach * 0.92 * (p.st?.[k] ?? 1)).applyQuaternion(q).add(new THREE.Vector3(...l.pivot))
+          .applyAxisAngle(Y_AXIS, psi).applyAxisAngle(Z_AXIS, -p.facing * (p.tilt + p.roll)).add(new THREE.Vector3(p.x, p.y + GROUND, z0)));
+      } else if (t.pts.length) t.pts.pop();
       if (t.pts.length > TRAIL_N) t.pts.length = TRAIL_N;
     }));
   };
   const drawTrails = (): void => {
+    const wide = new THREE.Vector3();
+    const look = new THREE.Vector3();
+    const eye = game().stage.camera.position;
     for (const [key, t] of trails) {
       const pos = t.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       const col = t.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
@@ -692,22 +702,38 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       }
       for (let q = 0; q < TRAIL_N; q++) {
         const j = Math.min(q, n - 1);
-        const a = t.pts[j];
-        const [p0, p1] = j + 1 < n ? [a, t.pts[j + 1]] : [t.pts[j - 1], a];
-        const dx = p0.x - p1.x;
-        const dy = p0.y - p1.y;
-        const l = Math.hypot(dx, dy) || 1;
+        const tip = t.pts[j];
         const k = q < n ? 1 - q / (n - 1) : 0;
-        const w = 0.0013 * k * (0.4 + 0.6 * t.heat);
-        pos.setXYZ(2 * q, a.x - (dy / l) * w, a.y + (dx / l) * w, a.z);
-        pos.setXYZ(2 * q + 1, a.x + (dy / l) * w, a.y - (dx / l) * w, a.z);
-        const c = 0.45 * k * k * t.heat;
-        col.setXYZ(2 * q, c, c, c);
-        col.setXYZ(2 * q + 1, c, c, c);
+        wide.copy(t.pts[Math.max(0, j - 1)]).sub(t.pts[Math.min(n - 1, j + 1)]).cross(look.copy(eye).sub(tip));
+        if (wide.lengthSq() < 1e-14) wide.set(0, 1, 0);
+        wide.setLength(0.0045 * k * (q === 0 ? 0.3 : q === 1 ? 0.75 : 1)); // punta redondeada
+        pos.setXYZ(2 * q, tip.x + wide.x, tip.y + wide.y, tip.z + wide.z);
+        pos.setXYZ(2 * q + 1, tip.x - wide.x, tip.y - wide.y, tip.z - wide.z);
+        // Punta casi blanca y recién salida; color puro hacia la cola.
+        const w = 1.2 * k * k;
+        for (const v of [2 * q, 2 * q + 1]) col.setXYZ(v, t.color.r * k * 2 + w, t.color.g * k * 2 + w, t.color.b * k * 2 + w * 0.6);
       }
       pos.needsUpdate = true;
       col.needsUpdate = true;
     }
+  };
+  /** Colores del estallido según el golpe: tinta, relleno, corazón. */
+  const POW = {
+    light: ['#7a1f00', '#ffb01f', '#fff7c4'],
+    heavy: ['#5a0014', '#ff4a24', '#ffe14d'],
+    cut: ['#4a0030', '#ff4f8f', '#ffffff'],
+    block: ['#0b2b5c', '#54c4ff', '#f0fbff'],
+    power: ['#2a0a5c', '#a24dff', '#ffe6ff'],
+  } as const;
+  /** Estallido de historieta pegado al golpe; los fuertes además llenan la pantalla de líneas de velocidad. */
+  const pow = (at: [number, number], kind: keyof typeof POW, size: number, dir: number, big = false): void => {
+    const p = project(at[0], at[1]);
+    if (!p) return;
+    // Del tamaño de la escena, no de la pantalla: 1 = 3 cm de mesa.
+    const q = project(at[0] + 0.03, at[1]);
+    const k = q ? Math.min(2, Math.hypot(q[0] - p[0], q[1] - p[1]) / 150) : 1;
+    hud.impact(p[0], p[1], size * k, dir, POW[kind]);
+    if (big) hud.lines(p[0], p[1]);
   };
   const fx = (dt: number): void => {
     if (pfx) pfx.update(dt, game().stage.camera, game().stage.renderer);
@@ -749,6 +775,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       if (f.pw.kind === 'queso') cloud(P3(f.x + f.facing * 0.01, f.y + 0.02), 1, 0xff9a2a, 0.003, 0.02, 0.02);
       if (f.pw.kind === 'arbolitos' || f.pw.kind === 'cascaras' || f.pw.kind === 'rodada' || f.pw.kind === 'raices') views![i].hurt(0, 0.0006);
     });
+    // Resbalar empujado, correr o frenar levanta polvo de la tabla.
+    if (m && !present) for (const f of m.f) if (f.grounded && Math.abs(f.vx) > 0.16 && Math.random() < dt * 30) cloud(P3(f.x - Math.sign(f.vx) * 0.008, 0.002), 1, 0xd9c7a8, 0.004, 0.008, 0.012, -Math.sign(f.vx) * 0.4);
     syncShots();
     syncGround();
     crumbs?.forEach((c) => c.update(dt));
@@ -797,6 +825,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const final = m.wins[0] === FIGHT.roundsToWin - 1 && m.wins[1] === FIGHT.roundsToWin - 1;
         hud.announce(final ? 'ROUND FINAL' : `ROUND ${e.round}`, '', false, 1.5);
         g.audio.play('round', 1);
+        g.audio.muffle(false);
         // Los escudos rotos quedan rotos toda la pelea (se rearman sólo en una pelea nueva).
         if (e.round === 1) views.forEach((v) => v.reattach());
         set?.candles(false);
@@ -815,14 +844,17 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const big = e.damage >= 12 || e.heavy;
         if (big && !e.blocked) aber = 1;
         burst(at, e.blocked ? 6 : big ? 22 : 12, big ? 1.5 : 1);
-        ring(at, big ? 0.016 : 0.01, e.blocked ? 0x9fe0ff : e.kind === 'cut' ? 0xff5a7a : 0xffe066);
+        const dir = m.f[e.by].facing;
+        pow(e.at, e.blocked ? 'block' : e.kind === 'cut' ? 'cut' : big ? 'heavy' : 'light', e.blocked ? 0.45 : big ? 0.85 : 0.4 + Math.min(0.3, e.damage * 0.035), dir, big && !e.blocked);
+        // La cámara acusa el golpe: empujón en su dirección, inclinación y acercamiento al punto de impacto.
+        punch(dir, e.blocked ? 0.25 : big ? 1 : 0.2 + e.damage * 0.04, e.at[0]);
         if (e.shieldPiece && !e.blocked) {
           // Cada golpe en el escudo lo astilla: se achica y suelta migas de papita/nacho.
           const f = m.f[victim];
           const total = f.model.shields[e.shieldPiece] || 1;
           const c = views[victim].chip(e.shieldPiece, Math.max(0, f.shields[e.shieldPiece] ?? 0) / total);
           if (c) chips?.emit(c, new THREE.Vector3(m.f[e.by].facing, 0.7, 0.3).normalize(), 7);
-        } else if (!e.blocked) crumbs?.[victim].emit(at, new THREE.Vector3(m.f[e.by].facing, 0.6, 0.3).normalize(), big ? 6 : 3);
+        } else if (!e.blocked) crumbs?.[victim].emit(at, new THREE.Vector3(m.f[e.by].facing, 0.6, 0.3).normalize(), big ? 14 : 5);
         views[victim].bump(Math.min(1, e.damage / 18) * (e.blocked ? 0.4 : 1));
         // Destello blanco y vibración del que lo recibe (el congelamiento lo pone el motor: `hitstop`).
         views[victim].hurt(e.blocked ? 0.35 : big ? 1 : 0.75, e.blocked ? 0.0008 : 0.0016 + e.damage * 0.00012);
@@ -851,7 +883,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         }
         if (e.chain) g.audio.play('combo', 1);
         if (!e.blocked && e.damage >= 10) {
-          camPunch = 0.25;
           set?.cheer(1);
         } else if (!e.blocked && e.damage >= 6) set?.cheer(0.4);
         if (!waved && !e.blocked && e.by === me() && e.damage >= 6) {
@@ -860,7 +891,16 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         }
         if (big && !e.blocked) hud.flash(0.28);
         g.audio.play(e.blocked ? 'bloqueo' : big ? 'golpe-pesado' : 'golpe', Math.min(1, 0.55 + e.damage / 20));
-        if (!e.blocked) g.audio.play('crunch', 0.8);
+        if (!e.blocked) {
+          g.audio.play('crunch', 0.8);
+          if (big) g.audio.play('retumbe', 1);
+          // Le duele, y la hinchada lo vive (con pausa: si no, es un loro).
+          if (e.damage >= 5 && m.frame - lastCry > 45) {
+            lastCry = m.frame;
+            g.audio.play(victim === me() ? 'quejido' : 'grunido', Math.min(1, 0.5 + e.damage / 20));
+            if (big) g.audio.play(victim === me() ? 'hinchada-uh' : 'hinchada-eh', 0.8);
+          }
+        }
         break;
       }
       case 'shieldBreak': {
@@ -912,12 +952,15 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       case 'parry': {
         const f = m.f[e.who];
         hud.popup(f.x, f.y + 0.05, '¡BLOQUEADO!', '', 'shout');
+        pow([f.x + f.facing * 0.014, f.y + 0.025], 'block', 0.8, f.facing);
         g.audio.play('atajada', 1);
         break;
       }
       case 'guardBreak': {
         const f = m.f[e.who];
         hud.popup(f.x, f.y + 0.05, '¡GUARDIA ROTA!', '', 'shout');
+        pow([f.x + f.facing * 0.012, f.y + 0.025], 'block', 1.1, -f.facing, true);
+        punch(-f.facing, 0.8, f.x);
         g.audio.play('guardia-rota', 1);
         break;
       }
@@ -925,12 +968,14 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         g.audio.play('barrida', 0.9);
         break;
       case 'dash':
+        cloud(P3(m.f[e.who].x, 0.002), 6, 0xd9c7a8, 0.005, 0.02, 0.012, -Math.sign(m.f[e.who].vx) || 0);
         g.audio.play('pasito', 0.4);
         break;
       case 'swing':
-        if (e.heavy) g.audio.play('zumbido', 0.8);
+        g.audio.play(e.heavy ? 'zumbido' : 'aire', 0.8);
         break;
       case 'land':
+        cloud(P3(m.f[e.who].x, 0.002), 8, 0xd9c7a8, 0.005, 0.03, 0.014);
         g.audio.play('drop', 0.35);
         break;
       case 'power': {
@@ -982,6 +1027,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         if (victim === 1 && !e.blocked && (e.kind === 'olor' || e.kind === 'nube' || e.kind === 'queso')) sickUntil = performance.now() + 3500;
         if (!small && !e.blocked) aber = 1;
         if (!small) burst(at, e.blocked ? 6 : 16, 1.2);
+        pow(e.at, e.blocked ? 'block' : 'power', small ? 0.3 : 1, m.f[e.by].facing, !small && !e.blocked);
         ring(at, small ? 0.006 : 0.016, e.blocked ? 0x9fe0ff : e.kind === 'queso' ? 0xff9424 : 0xffe066);
         views[victim].bump(e.blocked ? 0.15 : small ? 0.25 : 0.8);
         views[victim].hurt(e.blocked ? 0.3 : small ? 0.4 : 1, e.blocked ? 0.0006 : small ? 0.0008 : 0.0022);
@@ -998,7 +1044,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
           ring(at, 0.045, 0xff4d9d);
           fxOn().confetti(at, 30);
           fxOn().impact(at, 2, false);
-          camPunch = 0.25;
+          punch(m.f[e.by].facing, 0.8, e.at[0]);
           shake = Math.max(shake, 0.007);
           aber = 1;
           hud.flash(0.35);
@@ -1029,9 +1075,18 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         set?.candles(true);
         hud.announce('K.O.', '', true, 2.2);
         hud.flash(0.7);
-        shake = 0.006;
+        shake = 0.009;
+        aber = 1.6;
+        hud.manga();
+        punch(-m.f[e.who].facing, 1.6, m.f[e.who].x);
+        pow([m.f[e.who].x, m.f[e.who].y + 0.022], 'heavy', 1.15, -m.f[e.who].facing, true);
+        sparks(P3(m.f[e.who].x, m.f[e.who].y + 0.03), 60, 0xffd23f, 0.5, 0.12, 0.006);
         views[e.who].hurt(1, 0.003);
+        // La música se hunde mientras dura la cámara lenta.
+        g.audio.muffle(true);
+        g.audio.play('remate', 1);
         g.audio.play('ko', 1);
+        g.audio.play(e.who === me() ? 'hinchada-uh' : 'hinchada-eh', 1);
         break;
       case 'roundEnd': {
         const who = e.winner === 'draw' ? '' : e.winner === me() ? 'GANA TU CHIZITO' : `GANA ${vs ? 'TU AMIGO' : rival().name}`;
@@ -1106,7 +1161,13 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   // ── Cámara de pelea: lateral, sigue el medio de los dos y se aleja o acerca para que entren con aire ──
   // Cámara de espectáculo (G4): acercamiento breve en golpes fuertes, corte al que tira el súper (0,6 s, inclinado 2°) y giro
   // de 20° alrededor del que cae en el KO (en cámara lenta).
-  let camPunch = 0;
+  /** Golpe de cámara: `t` corre desde el impacto; `k` fuerza; `dir` hacia dónde empujó; `x` dónde fue. */
+  let hitCam = { t: 9, k: 0, dir: 1, x: 0 };
+  const punch = (dir: number, k: number, x: number): void => {
+    // Uno flojo no pisa a uno fuerte que todavía se está sintiendo.
+    if (hitCam.t < 0.2 && k < hitCam.k) return;
+    hitCam = { t: 0, k, dir, x };
+  };
   let camCut: { t: number; who: 0 | 1 } | null = null;
   /** Tecla V: 0 la lateral de siempre, 1 aérea, 2 primera persona (detrás de la cabeza de tu chizito, mirando al rival). */
   let camMode = 0;
@@ -1120,8 +1181,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   const fpDir = new THREE.Vector3();
   const camera = (dt: number): void => {
     if (!m) return;
-    if (present) return presentCamera(dt);
-    camPunch = Math.max(0, camPunch - dt);
+    if (present) return present.camera(dt);
+    hitCam.t += dt;
     const cam = game().stage.camera;
     cam.setFocalLength(42);
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
@@ -1141,8 +1202,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       D *= 0.82;
       lookY -= 0.006;
     }
-    D = Math.min(D, 0.5) * (1 - 0.07 * Math.sin(Math.min(1, camPunch / 0.25) * Math.PI));
-    let roll = 0;
+    // Golpe: entra de un tirón y vuelve frenando (0,35 s), hacia el punto de impacto, inclinada y sacudida en su dirección.
+    const hk = hitCam.k * Math.exp(-hitCam.t * 9) * Math.min(1, hitCam.t * 60 + 0.4);
+    D = Math.min(D, 0.5);
+    let roll = -0.035 * hk * hitCam.dir * Math.cos(hitCam.t * 30);
     if (camCut) {
       // Primer plano del que tira el súper: corte seco, nunca pierde al otro de cuadro por más de 0,6 s.
       camCut.t -= dt;
@@ -1232,9 +1295,16 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     shake *= Math.pow(0.002, dt);
     aber = aber < 0.02 ? 0 : aber * Math.pow(1e-6, dt);
     game().stage.aberration.offset.set(0.0045 * aber, 0.0015 * aber);
-    const j = new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0);
-    cam.position.copy(camPos).add(j);
-    cam.lookAt(camLook.clone().add(j.multiplyScalar(0.5)));
+    const j = new THREE.Vector3((Math.random() - 0.5) * shake + 0.006 * hk * hitCam.dir * Math.cos(hitCam.t * 34), (Math.random() - 0.5) * shake, 0);
+    // Respira: cámara en mano, casi nada (quieta del todo parecía una foto).
+    const now = performance.now() / 1000;
+    j.x += 0.0011 * Math.sin(now * 0.7) + 0.0005 * Math.sin(now * 1.9);
+    j.y += 0.0007 * Math.sin(now * 0.9 + 1);
+    // El tirón va después del suavizado de la cámara (si no, se lo comía).
+    const aim = camLook.clone();
+    aim.x += (hitCam.x - aim.x) * Math.min(0.4, 0.3 * hk);
+    cam.position.copy(camPos).lerp(aim, Math.min(0.22, 0.13 * hk)).add(j);
+    cam.lookAt(aim.add(j.multiplyScalar(0.5)));
     if (roll) cam.rotateZ(roll);
     cam.updateMatrixWorld();
     game().stage.focusTarget.copy(camLook);
@@ -1347,6 +1417,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       cam.lookAt(h);
       cam.updateMatrixWorld();
       st.dof.focusDistance = cam.position.distanceTo(h);
+      st.renderer.shadowMap.needsUpdate = true; // sin el mapa del foco recién prendido la foto sale quemada
       st.composer.render(0);
       const c = document.createElement('canvas');
       c.width = c.height = 128;
@@ -1370,335 +1441,28 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     if (!prev) prev = cur;
   };
 
-  // ── Presentación, como la de una pelea de verdad (con los MISMOS modelos del juego; cualquier tecla la saltea) ──
-  // Antes: el APAGÓN del constructor (las luces titilan y se cortan; ver `blackout`). Después, en la oscuridad:
-  // 0–7,2 s EL BROCOLOCO, de terror: se prende una vela y lo primero que se ve es su BOCA sonriendo, muy cerca, con paneos
-  //   lentos; habla (subtítulos); la cámara sube despacio hasta los ojos; y de golpe se encienden los focos, ruge y aparece su
-  //   nombre.
-  // 7,2–10,6 s TU CHIZITO responde: se despierta en contrapicado, le pega a la lente y queda en pose de héroe.
-  // 10,6–11,6 s: los dos frente a frente, VS. Después, ROUND 1.
-  const B_LIGHTS = 5.6;
-  // El cartel del rival queda 2,4 s (antes 0,65 s: no se llegaba a leer).
-  const P_CHIZ0 = 8.6;
-  const P_VS = 12;
-  const P_END = 13;
-  /** Cada rival: nombre, cartel y lo que dice en la presentación (con su sonido de voz, para grabar). */
-  const RIVALS: Record<number, { name: string; tag: string; lines: { at: number; until: number; text: string; sound: SoundId }[] }> = {
-    1: {
-      name: 'EL BROCOLOCO',
-      tag: 'el vegetal más malo de la mesa',
-      lines: [
-        { at: 1.1, until: 3.2, text: 'Mmm… huelo a chizito.', sound: 'brocoloco-frase1' },
-        { at: 3.5, until: 5.5, text: 'Te voy a dejar hecho polvito… de queso.', sound: 'brocoloco-frase2' },
-        { at: 5.75, until: 6.55, text: '¡A LA MESA, BOCADITO!', sound: 'brocoloco-frase3' },
-      ],
-    },
-    2: {
-      name: 'HUEVO RE DURO',
-      tag: 'diez minutos de hervor, cero piedad',
-      lines: [
-        { at: 1.1, until: 4.6, text: 'Diez minutos en agua hirviendo… y salí más duro que nunca.', sound: 'huevo-frase1' },
-        { at: 5.75, until: 6.55, text: '¡CUIDADO, QUE ESTE HUEVO RUEDA!', sound: 'huevo-frase3' },
-      ],
-    },
-    3: {
-      name: 'MONSTRUO DE QUINOA',
-      tag: 'diez mil granos · se reagrupa y te tira un tsunami',
-      lines: [
-        { at: 1.1, until: 3.2, text: '¿Un solo chizito? Nosotros somos diez mil.', sound: 'quinoa-frase1' },
-        { at: 3.5, until: 5.5, text: 'Pegame. Cada grano que se cae vuelve a su lugar.', sound: 'quinoa-frase2' },
-        { at: 5.75, until: 6.55, text: '¡A LLOVER QUINOA!', sound: 'quinoa-frase3' },
-      ],
-    },
-  };
-  const rival = (): (typeof RIVALS)[number] => RIVALS[Math.min(3, Math.max(1, level))];
-  // Una canción por villano: arranca apenas se entra a la pelea (`public/assets/sounds/musica-brocoloco.mp3`, etc.).
-  const SONGS: Record<number, SoundId> = { 1: 'musica-brocoloco', 2: 'musica-huevo', 3: 'musica-quinoa' };
+  // ── Presentación (present.ts): cantada, los planos van a tiempo con la canción de cada rival. Cualquier tecla la saltea. ──
+  const rival = (): (typeof SONG_CUES)[number] => SONG_CUES[Math.min(3, Math.max(1, level))];
+  // Una canción por villano (`public/assets/sounds/musica-brocoloco.mp3`, etc.); contra un amigo, `musica-pelea`.
+  const theSong = (): SoundId => (vs ? 'musica-pelea' : rival().song);
   let song: SoundId | null = null;
   const playSong = (): void => {
     game().audio.censor = censored;
-    const want = vs ? 'musica-pelea' : SONGS[Math.min(3, Math.max(1, level))];
-    if (want === song) return game().audio.musicOn(true, want);
-    game().audio.musicOn(false);
+    const want = theSong();
+    if (want !== song) game().audio.musicOn(false);
     game().audio.musicOn(true, want);
     song = want;
   };
-  let presShake = 0;
   let sickUntil = 0;
-  let candleProp: THREE.Group | null = null;
-  const once = (key: string, at: number, fn: () => void): void => {
-    if (!present || present.t < at || present.fired.has(key)) return;
-    present.fired.add(key);
-    fn();
-  };
-  const smooth = (x: number): number => {
-    const k = Math.max(0, Math.min(1, x));
-    return k * k * (3 - 2 * k);
-  };
-  const PUNCHES = [1.35, 1.75, 2.15];
-  /** Vela de cumpleaños sobre la tabla, delante del brócoli: la única luz al principio. */
-  const makeCandle = (): THREE.Group => {
-    const g = new THREE.Group();
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.024, 12), new THREE.MeshStandardMaterial({ color: '#f7b6c8', roughness: 0.5 }));
-    stick.position.y = 0.012;
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, 0.45), toneMapped: false }));
-    flame.name = 'llama';
-    flame.position.y = 0.0275;
-    flame.scale.set(0.0013, 0.0032, 0.0013);
-    g.add(stick, flame);
-    return g;
-  };
-  /** Punto del cuerpo principal (el chizito, o el tallo del brócoli: ahí está la cara), de abajo (0) a arriba (1). */
-  const along = (i: 0 | 1, k: number): THREE.Vector3 => {
-    const f = m!.f[i];
-    const b = f.model.body[0];
-    const lo = Math.min(b.a[1], b.b[1]) - b.r;
-    const hi = Math.max(b.a[1], b.b[1]) + b.r;
-    return new THREE.Vector3(f.x, f.y + GROUND + lo + (hi - lo) * k, z0);
-  };
-  const front = (i: 0 | 1): THREE.Vector3 => new THREE.Vector3(m!.f[i].facing * Math.cos(m!.f[i].yaw), 0, Math.sin(m!.f[i].yaw));
-  const presentStep = (dt: number): void => {
-    if (!present || !m || !views) return;
-    present.t += dt;
-    const t = present.t;
-    const g = game();
-    const f0 = m.f[0];
-    presShake *= Math.exp(-dt * 9);
-    // ── Luz: del negro total a la vela; a los 5,6 s se encienden los focos de golpe. ──
-    black.style.opacity = String(1 - smooth((t - 0.35) / 0.7));
-    if (!candleProp) {
-      candleProp = makeCandle();
-      const n = front(1);
-      // Delante de la cara, a 2,7 cm de su superficie (el radio del cuerpo cambia de rival a rival).
-      // Un poco al costado: centrada, la llama tapaba la boca en el primer plano.
-      candleProp.position.set(m.f[1].x, GROUND, z0).addScaledVector(n, 0.027 + m.f[1].model.body[0].r).addScaledVector(new THREE.Vector3(-n.z, 0, n.x), 0.014);
-      g.stage.scene.add(candleProp);
-    }
-    const lit = t >= B_LIGHTS;
-    const flick = 0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7.3 + 1);
-    const candleK = t < 0.4 ? 0 : t < B_LIGHTS ? 0.02 * smooth((t - 0.4) / 0.5) * flick : 0.02 * Math.max(0, 1 - (t - B_LIGHTS) * 2) * flick;
-    // La vela es del primer plano del brócoli: después no queda parada en la arena (se veía en el VS como un palito rosa).
-    candleProp.visible = t < B_LIGHTS + 0.6;
-    const flame = candleProp.getObjectByName('llama')!;
-    flame.visible = t > 0.4 && t < B_LIGHTS + 0.6;
-    flame.scale.set(0.0013, 0.0032 * flick, 0.0013);
-    set?.candle(flame.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.004, 0)), candleK);
-    set?.lights(lit ? Math.min(1, (t - B_LIGHTS) * 6) : 0);
-    // ── Carteles y subtítulos ──
-    if (t < P_CHIZ0) {
-      if (t > B_LIGHTS + 0.6) hud.present(1, rival().name, rival().tag);
-      else hud.present(1);
-    } else if (t < P_VS) {
-      if (t <= P_CHIZ0 + 0.35) hud.present(0);
-      else {
-        const parts = [`${f0.arms.length} brazo${f0.arms.length === 1 ? '' : 's'}`, `${f0.legs.length} pierna${f0.legs.length === 1 ? '' : 's'}`, `${(f0.model.mass * 1000).toFixed(1).replace('.', ',')} g`];
-        hud.present(0, 'TU CHIZITO', parts.join(' · '));
-      }
-    } else hud.present(2, 'VS', `TU CHIZITO · ${rival().name}`);
-    const line = rival().lines.find((l) => t >= l.at && t < l.until);
-    hud.sub(line ? rival().name : null, line?.text ?? '');
-    rival().lines.forEach((l, i) => once(`frase${i}`, l.at, () => g.audio.play(l.sound, 1)));
-    // ── Sonidos y golpes de la parte del brócoli ──
-    once('vela', 0.4, () => g.audio.play('vela', 0.8));
-    once('focos', B_LIGHTS, () => {
-      presShake = 0.004;
-      views![1].bump(1);
-      hud.flash(0.55);
-      g.audio.play('golpe-pesado', 1);
-      g.audio.play('rugido', 1);
-    });
-    // ── Tu chizito: se despierta, piñas a la cámara, pose de héroe ──
-    once('despierta', P_CHIZ0 + 0.3, () => {
-      views![0].bump(-1);
-      g.audio.play('zumbido', 0.6);
-    });
-    once('bronca', P_CHIZ0 + 0.95, () => views![0].hurt(0, 0.0012));
-    PUNCHES.forEach((at, i) =>
-      once(`pina${i}`, P_CHIZ0 + at + 0.1, () => {
-        presShake = Math.max(presShake, 0.0016);
-        g.audio.play(i === 2 ? 'golpe-pesado' : 'golpe', 0.8);
-      }),
-    );
-    once('heroe', P_CHIZ0 + 2.55, () => {
-      views![0].bump(-0.8);
-      g.audio.play('combo', 0.8);
-    });
-    once('vs', P_VS, () => {
-      g.audio.play('round', 1);
-      hud.flash(0.25);
-    });
-    // Gesto de la cara del brócoli: sonrisa torva y quieta (apenas se abre al hablar), cejas que bajan, y el rugido.
-    const talk = line && t < B_LIGHTS ? 0.12 + 0.12 * Math.abs(Math.sin(t * 13)) : 0;
-    if (t < B_LIGHTS) views[1].face?.(0.02 + talk, -0.2 - 0.6 * smooth((t - 3.4) / 1.5));
-    else if (t < B_LIGHTS + 1.2) views[1].face?.(1, -1);
-    else views[1].face?.(0.15, -0.7);
-    if (t >= P_END) endPresent();
-  };
-  /** Pose de la presentación: la del motor (quieto) con los brazos animados. */
-  const presentPose = (i: 0 | 1, base: RenderPose): RenderPose => {
-    if (!present || !m) return base;
-    const t = present.t;
-    const f = m.f[i];
-    const L = f.model.limbs;
-    const cam = game().stage.camera.position;
-    const psi = f.facing > 0 ? -f.yaw : -Math.PI + f.yaw;
-    const toLocal = (v: THREE.Vector3): [number, number, number] => {
-      const d = v.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), -psi);
-      return [d.x, d.y, d.z];
-    };
-    const qs = base.qs.map((q) => [...q] as Q);
-    const blend = (k: number, target: Q, a: number): void => {
-      const A = new THREE.Quaternion(...base.qs[k]);
-      const B = new THREE.Quaternion(...target);
-      const r = A.slerp(B, Math.max(0, Math.min(1, a)));
-      qs[k] = [r.x, r.y, r.z, r.w];
-    };
-    const raise = (k: number, a: number, wiggle: number): void => {
-      const d = L[k].dir;
-      const up: [number, number, number] = [d[0] * 0.35, 1, d[2] * 0.35];
-      const l = Math.hypot(...up);
-      blend(k, qFromTo(d, [up[0] / l, up[1] / l, up[2] / l]), a * (0.8 + 0.2 * Math.sin(t * 16 + k * 2) * wiggle));
-    };
-    const arms = f.arms.filter((k) => !L[k].rigid);
-    if (i === 0) {
-      const tc = t - P_CHIZ0;
-      if (tc < 0 || t > P_VS) return base;
-      // Piñas a la cámara: cada brazo (articulado) apunta a la lente y vuelve, uno por vez.
-      PUNCHES.forEach((at, n) => {
-        if (!arms.length) return;
-        const k = arms[n % arms.length];
-        const u = tc - at;
-        if (u < 0 || u > 0.45) return;
-        const a = u < 0.1 ? 1 - (1 - u / 0.1) ** 3 : u < 0.2 ? 1 : 1 - (u - 0.2) / 0.25;
-        const pivotW = new THREE.Vector3(f.x, f.y + GROUND, z0);
-        blend(k, qFromTo(L[k].dir, toLocal(cam.clone().sub(pivotW))), a);
-      });
-      // Pose de héroe: todos los brazos arriba.
-      if (tc > 2.5) arms.forEach((k) => raise(k, smooth((tc - 2.5) * 4), 0.4));
-      const shiver = tc > 0.9 && tc < 1.3 ? 0.05 * Math.sin(tc * 60) : 0;
-      return { ...base, qs, tilt: base.tilt + shiver + 0.05 * Math.sin(tc * 5) * (tc < 2.5 ? 1 : 0) };
-    }
-    // El brócoli en la oscuridad: respira hondo, se inclina apenas hacia la cámara (acecha). Con los focos, zanahorias arriba.
-    if (t > B_LIGHTS - 0.1) arms.forEach((k) => raise(k, smooth((t - B_LIGHTS + 0.1) * 5), 1));
-    const breathe = t < B_LIGHTS ? 0.025 * Math.sin(t * 1.6) + 0.05 * smooth((t - 2) / 3) : 0;
-    return { ...base, qs, tilt: base.tilt + breathe };
-  };
-  /** Cámara de la presentación (planos de cine: la boca a la luz de la vela, la subida a los ojos, la revelación, el héroe, VS). */
-  const presentCamera = (dt: number): void => {
-    if (!present || !m) return;
-    const cam = game().stage.camera;
-    const t = present.t;
-    let pos: THREE.Vector3;
-    let look: THREE.Vector3;
-    let rate = 7;
-    let focal = 50;
-    let roll = 0;
-    let shot: string;
-    if (t < P_CHIZ0) {
-      const n = front(1);
-      const side = new THREE.Vector3(-n.z, 0, n.x);
-      const fa = m.f[1].model.faceAt ?? { mouth: 0.44, eyes: 0.63 };
-      // Distancias desde la SUPERFICIE de la cara (no desde el eje): el huevo y la quinoa son mucho más gordos que el tallo.
-      // Además la cara es más grande cuanto más gordo es el cuerpo: la cámara se aleja en proporción (`far`), y apunta y enfoca la
-      // SUPERFICIE (con el foco en el eje, la cara del huevo quedaba 2 cm fuera de foco).
-      const skin = m.f[1].model.body[0].r;
-      const far = 0.035 + 2.2 * skin;
-      const mouth = along(1, fa.mouth).addScaledVector(n, skin);
-      const eyes = along(1, fa.eyes).addScaledVector(n, skin);
-      if (t < 3.4) {
-        // La BOCA, muy cerca, a la luz de la vela: un paneo lento de costado y apenas acercándose. Suspenso.
-        shot = 'boca';
-        const k = smooth(t / 3.4);
-        pos = mouth.clone().addScaledVector(n, far - 0.008 * k).addScaledVector(side, 0.012 - 0.02 * k).add(new THREE.Vector3(0, -0.004, 0));
-        look = mouth.clone().addScaledVector(side, 0.003 - 0.004 * k);
-        rate = 4;
-        focal = 58;
-        roll = 0.05 - 0.07 * k;
-      } else if (t < B_LIGHTS) {
-        // Sube despacio de la boca a los ojos.
-        shot = 'boca';
-        const k = smooth((t - 3.4) / (B_LIGHTS - 3.4));
-        pos = mouth.clone().lerp(eyes, k).addScaledVector(n, far * 0.9 + 0.01 * k).addScaledVector(side, -0.008);
-        look = mouth.clone().lerp(eyes, k);
-        rate = 3;
-        focal = 58;
-        roll = -0.02;
-      } else {
-        // ¡Se encienden los focos! La cámara salta atrás: plano entero en contrapicado, torcido.
-        shot = 'revela';
-        const k = smooth((t - B_LIGHTS) / 0.35);
-        pos = along(1, 0.5).addScaledVector(n, 0.126 + skin * 2).addScaledVector(side, 0.03).add(new THREE.Vector3(0, -0.015, 0));
-        look = along(1, 0.55);
-        rate = 12;
-        focal = 40;
-        roll = 0.08 * k;
-      }
-    } else if (t < P_VS) {
-      const tc = t - P_CHIZ0;
-      const n = front(0);
-      const side = new THREE.Vector3(-n.z, 0, n.x);
-      const face = along(0, 0.62);
-      shot = 'chizito';
-      if (tc < 1.3) {
-        const k = smooth(tc / 1.3);
-        pos = face.clone().addScaledVector(n, 0.1 - 0.025 * k).addScaledVector(side, 0.025 * (1 - k)).add(new THREE.Vector3(0, -0.028 + 0.01 * k, 0));
-        look = face.clone().add(new THREE.Vector3(0, 0.004, 0));
-        rate = 5;
-        focal = 42;
-      } else if (tc < 2.5) {
-        pos = face.clone().addScaledVector(n, 0.085).add(new THREE.Vector3(0, -0.01, 0));
-        look = face;
-        rate = 9;
-        focal = 40;
-      } else {
-        const k = smooth((tc - 2.5) / 0.6);
-        pos = face.clone().addScaledVector(n, 0.085 + 0.08 * k).addScaledVector(side, -0.03 * k).add(new THREE.Vector3(0, -0.01 - 0.012 * k, 0));
-        look = along(0, 0.55);
-        rate = 12;
-        focal = 40;
-        roll = -0.08 * k;
-      }
-    } else {
-      // Los dos frente a frente: plano general bajo, de frente.
-      shot = 'vs';
-      const mid = along(0, 0.4).lerp(along(1, 0.4), 0.5);
-      const gap = Math.abs(m.f[1].x - m.f[0].x);
-      pos = mid.clone().add(new THREE.Vector3(0, 0.005, 0.12 + gap * 0.9));
-      look = mid;
-      rate = 6;
-      focal = 40;
-    }
-    // Corte seco al empezar cada plano (como en el cine); adentro de cada uno, la cámara se mueve suave.
-    const cut = !present.fired.has(`toma-${shot}`);
-    present.fired.add(`toma-${shot}`);
-    const kk = cut ? 1 : 1 - Math.exp(-dt * rate);
-    camPos.lerp(pos, kk);
-    camLook.lerp(look, kk);
-    camInit = true;
-    cam.setFocalLength(cut ? focal : cam.getFocalLength() + (focal - cam.getFocalLength()) * Math.min(1, kk * 1.5));
-    cam.position.copy(camPos);
-    if (presShake > 1e-5) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * presShake, (Math.random() - 0.5) * presShake, 0));
-    cam.lookAt(camLook);
-    if (roll) cam.rotateZ(roll);
-    cam.updateMatrixWorld();
-    game().stage.focusTarget.copy(camLook);
-  };
   const endPresent = (): void => {
     if (!present) return;
-    const pending = present.pending;
+    const { pending } = present;
+    present.dispose();
     present = null;
-    hud.present(null);
-    hud.sub(null);
-    black.style.opacity = '0';
-    set?.lights(1);
-    set?.candle(null, 0);
-    candleProp?.removeFromParent();
-    candleProp = null;
-    views?.[1].face?.(0, 0);
+    hud.tips();
     for (const e of pending) onEvent(e);
     // De la última toma a la de pelea, en movimiento (no de golpe).
-    const cam = game().stage.camera;
-    camPos.copy(cam.position);
+    camPos.copy(game().stage.camera.position);
     camInit = true;
   };
 
@@ -1706,7 +1470,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     if (!m || !views) return;
     const raw = dt;
     if (present && !paused) {
-      presentStep(raw);
+      if (present.step(raw)) endPresent();
     } else if (!paused) {
       const scale = m.phase === 'ko' ? 0.3 : 1;
       acc += dt * scale;
@@ -1725,12 +1489,13 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const t = m.hitstop > 0 ? 1 : Math.min(1, acc / FIGHT.dt);
     fpK += ((camMode === 2 && !present && m.phase !== 'ko' ? 1 : 0) - fpK) * Math.min(1, raw * 6);
     if (prev && cur) views.forEach((v, i) => {
-      const p = present ? presentPose(i as 0 | 1, cur![i]) : blendPose(prev![i], cur![i], t);
+      const p = present ? present.pose(i as 0 | 1, cur![i]) : blendPose(prev![i], cur![i], t);
       // En primera persona se le saca el 3/4 de la cámara lateral: queda de frente a quien pelea (sólo el dibujo).
       const yaw = p.yaw - fpK * (m!.f[i].model.yaw ?? FIGHT.stanceYaw);
       v.apply({ ...p, yaw, y: p.y + GROUND }, z0, raw);
     });
     set?.update(raw);
+    if (!present) set?.pulse(game().audio.beat());
     // El foco de cara apunta a la altura de la cara (un tercio del centro a la coronilla), no a la punta de la cabeza.
     if (set) views.forEach((v, i) => set!.track(i as 0 | 1, v.head().lerp(new THREE.Vector3(m!.f[i].x, m!.f[i].y + GROUND, z0), 0.65), m!.f[i].facing));
     // Con los luchadores ya posados en este cuadro (si no, la foto sale del lugar donde estaban antes).
@@ -1811,10 +1576,16 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     acc = 0;
     prev = cur = null;
     views.forEach((v) => v.reattach());
-    playSong();
     waved = false;
-    if (withPresent && !vs) present = { t: 0, pending: [...m.events], fired: new Set() };
-    else for (const e of m.events) onEvent(e);
+    if (withPresent && !vs && set) {
+      game().audio.censor = censored;
+      song = theSong();
+      present = new Presentation({ stage: game().stage, hud, audio: game().audio, set, views, m, z0, fx: fxOn(), black }, level, [...m.events]);
+    } else {
+      playSong();
+      hud.tips();
+      for (const e of m.events) onEvent(e);
+    }
     cur = [poseOf(m.f[0]), poseOf(m.f[1])];
     prev = cur;
     camInit = false;
@@ -2153,6 +1924,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       // El frente de la pelea es la CARA que marca la F en el constructor (+Z del chizito), con arriba = su eje largo (+X):
       // de enfrentarse, se ven de perfil y la cara mira al rival.
       const mine = vs?.mine?.model ?? myModel();
+      void g.audio.prepare(theSong()); // la canción se baja mientras se apagan las luces
       // Con presentación, primero se apagan las luces de la fiesta (todo lo que sigue se arma a oscuras).
       if (wantsPresent() && !vs) await blackout();
       // Si el ensayo no terminó (se apretó PELEAR enseguida), termina ya, sin esperar ratos libres.
@@ -2214,8 +1986,9 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       keys.clear();
       hud.hide();
       black.style.opacity = '0';
-      candleProp?.removeFromParent();
-      candleProp = null;
+      present?.dispose();
+      present = null;
+      game().audio.muffle(false);
       const g = game();
       g.audio.musicOn(false);
       song = null;

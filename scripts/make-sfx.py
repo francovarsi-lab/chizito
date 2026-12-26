@@ -93,7 +93,19 @@ def babble(n, base, size, step=.11, wah=False, seed=0):
     v = [(i * step / 2, ('u' if wah else 'm') if i % 2 == 0 else r.choice(list('aeoa'))) for i in range(2 * n + 3)]
     return voice(d, f0, v, size, wah=wah) * syl(d, [(i * step, step * .95, .7 + .3 * r.random()) for i in range(n)])
 
+def crowd(d, f0, vows, n=16, size=1.7, spread=.07, k=0):
+    """Muchos chizitos a la vez: cada uno con su tono, su demora y su cabeza."""
+    r = np.random.default_rng(300 + k)
+    return room(mix(*[(voice(d, [(a, f * 2 ** (r.uniform(-6, 6) / 12)) for a, f in f0], vows, size * r.uniform(.85, 1.2), (r.uniform(4, 7), .02), .1, .003) * syl(d, [(0, d * r.uniform(.75, 1), 1)], .05, d * .45), r.uniform(0, spread), r.uniform(.4, 1)) for _ in range(n)]), .5, .4)
+
 S = {
+    'hinchada-uh': lambda: crowd(.95, [(0, 520), (.2, 610), (.95, 330)], [(0, 'o'), (.3, 'u'), (.95, 'u')]),
+    'hinchada-eh': lambda: crowd(1.25, [(0, 480), (.25, 720), (.8, 760), (1.25, 600)], [(0, 'e'), (.8, 'e'), (1.25, 'a')], 20, k=1),
+    'quejido': lambda: voice(.26, [(0, 760), (.05, 940), (.26, 520)], [(0, 'a'), (.12, 'a'), (.26, 'i')], 1.9, (9, .02), .12, .008) * syl(.26, [(0, .25, 1)], .008, .12),
+    'grunido': lambda: mix((voice(.3, [(0, 190), (.06, 165), (.3, 95)], [(0, 'o'), (.3, 'u')], .85, (12, .03), .2, .03) * syl(.3, [(0, .29, 1)], .008, .16), 0, 1), (band(noise(.12), 300, 1600) * env(.12, .004, 30), 0, .12)),
+    'aire': lambda: whoosh(0.15, 600, 2600, 1200, 1, .55),
+    'retumbe': lambda: room(mix((thump(1.1, 110, 30, 3.6, 3), 0, 1), (low(noise(.9), 140) * env(.9, .004, 5), 0, .9)), .5, .25),
+    'remate': lambda: room(mix((snap(.07, 600, 9000, 60), 0, 1.1), (thump(1.2, 210, 30, 3.2, 3.4), 0, 1.5), (crunch(.4, 420, 700, 7500, 2.6), 0, .8), (knock(150, 12, .6), .004, .7), (modes(1.2, 420, BELL, 3), 0, .3)), .7, .45),
     # ── Voces de la historia (los grandes hablan como trombón con sordina: no se les entiende, para eso están los subtítulos) ──
     'chizito-voz': lambda: babble(5, 560, 1.9, .095),
     'madre-voz': lambda: babble(6, 265, 1.05, .15, True, 1),

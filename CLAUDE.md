@@ -358,7 +358,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   fibras y escamitas en espiral, yema = torno esculpido en escamas en ladrillo con borde en V (`shingle`); pata con el corte claro. Los dos nuevos están hechos POR PARTES en
   `rivals3d.ts` (cuerpo, cara con piezas limpias apoyadas con `onShell`, extremidades clavadas), según los bocetos elegidos
   (`docs/arte/bocetos/huevo-b.png`, `quinoa-a.png`); NO se pasó una foto a 3D (eso le desarmó la cara al brócoli).
-  Cada rival tiene nombre, cartel y frases propias (`RIVALS` en mount.ts; sonidos `huevo-frase1/2/3`, `quinoa-frase1/2/3`).
+  Nombre, cartel, canción y guion de cada rival: `SONG_CUES` en `present.ts`; una voz por rival (`<rival>-frase1`).
   Laboratorio: `lab/brocoli.html?rival=huevo|quinoa`.
 - PERFIL Y FRENTE: el frente de la pelea es la CARA que marca la F en el constructor (`BUILDER_FACE`, +Z del chizito; arriba =
   eje largo +X). Se enfrentan con la cara hacia el rival, girados `stanceYaw` (0,5 rad ≈ 29°) hacia la cámara (2026-11-22: con 0,7 el usuario los vio "DEMASIADO mirando a cámara, no
@@ -479,14 +479,19 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   sobre la tabla, `FightSet.cheer`) salta; confeti al ganador; barra de poder partida en dos. Capturas de la pelea:
   `node scripts/fight-shot.mjs <png> [nivel] [cuadros]` (con `npm run dev`; ~4 min por captura con el WebGL por software).
 - TEXTOS: sin "NIVEL N" junto al nombre del rival, sin "¡MAREADO!", sin etiquetas en los golpes (sólo el número de daño); las
-  palabras de historieta sólo en combinaciones o golpes de 10+, como mucho una cada 3 s. Estelas SOBRIAS (finas, cortas, tenues,
-  sólo mientras pega). Presentación: el cartel del rival queda 2,4 s (tiempos `P_CHIZ0` 8,6, `P_VS` 12, `P_END` 13).
+  palabras de historieta sólo en combinaciones o golpes de 10+, como mucho una cada 3 s. 
+- GOLPES QUE SE SIENTEN (2026-12-26, "mucha más dinámica visual, efectos, golpes, sonidos"): estallido de historieta pegado al golpe
+  (`pow` → `hud.impact`, un color por tipo: liviano, pesado, corte, bloqueo, poder), líneas de velocidad en los fuertes, cinta de
+  estela que mira a la cámara (`trackTrails`/`drawTrails`; se congela con el golpe), patadón de cámara (`punch`), polvo al caminar, caer y
+  dar pasitos, barra de vida que se sacude y viñeta roja con menos de 25 %. KO: viñeta de manga, música apagada bajo el agua
+  (`audio.muffle`) y sonido `remate`. Las luces laten con la música (`audio.beat` → `set.pulse`). Capturas: `node scripts/fight-look.mjs
+  <dir> [nivel] [tecla|KO] [cuadros]` (SWING=4 para el golpe en el aire).
 - SONIDOS: ids listos para que el usuario grabe los suyos (`public/assets/sounds/<id>.ogg|mp3|wav`; si no hay archivo, suena
   un sintetizado de verdad: golpe con cuerpo + crujido, campana, bronces, voces con formantes, vapor; con compresor): `golpe`, `golpe-pesado`, `bloqueo`, `zumbido` (golpe pesado que arranca), `pifio`, `escudo` (se rompe),
   `ko`, `round`, `pelea`, `combo` (sale una combinación), `japish` (el grito ¡JAPISH!, en golpes fuertes y combinaciones),
   `poder-carga`, `poder-queso`, `poder-vapor`, `poder-rodada`, `poder-metralla`, `poder-rearme`,
   `risa` (presentación del brócoli), `pimba` (¡PIMBA!, patada que entra), `soplamoco` (¡SOPLAMOCO!, piña a la cara: el 38 % de
-  arriba del cuerpo del que recibe), más los del constructor (`pick`, `drop`, `crack`, `crunch`, `out`). Los yerros alternan
+  arriba del cuerpo del que recibe), `hinchada-uh`/`hinchada-eh`, `quejido`, `grunido`, `aire` (golpe liviano que sale), `retumbe` (el cuerpo cae), `remate` (KO), más los del constructor (`pick`, `drop`, `crack`, `crunch`, `out`). Los yerros alternan
   ¡PIFIÓ! y ¡PIF!. PALABRAS DE HISTORIETA: quietas 1,4 s, dentro de la pantalla y debajo de las barras (no se van volando), como
   mucho una cada 75 cuadros. MÚSICA: `musica-pelea` en loop si está el archivo; si no, una base sintetizada (`AudioManager.musicOn`).
 - CLARIDAD: cada golpe deja una ESTELA (la punta de la extremidad, dorada el chizito, verde el brócoli; tenue mientras carga). Si
@@ -499,14 +504,12 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   ← → moverse, ↑ saltar (un brazo en el aire = en picada), ↓ agacharse. Esc pausa. Atajos: Z/X/C (o J/K/L) = cualquier brazo,
   cualquier pierna, guardia. El HUD muestra el chizito dividido con la tecla y cuántas extremidades hay en cada cuadrante.
   Mira siempre al rival.
-- APAGÓN + PRESENTACIÓN (se saltea con cualquier tecla; en `?capture` sólo con `&presentacion`; capturas:
-  `node scripts/present-shots.mjs <dir>`). Al apretar PELEAR las luces de la fiesta titilan y se cortan (capa `#cf-black`,
-  sonido `apagon`) y la arena se arma a oscuras. Después (11,6 s, barras de cine, cortes secos, movimiento suave adentro):
-  0–5,6 s EL BROCOLOCO a la luz de una VELA (`FightSet.candle`, una PointLight que va siempre en la arena para no recompilar;
-  las luces del show en 0 con `FightSet.lights`): primero su BOCA sonriendo muy cerca, paneo lento; habla con SUBTÍTULOS
-  (`hud.sub`; frases en `LINES` de mount.ts con sonidos `brocoloco-frase1/2/3`); sube despacio a los ojos. 5,6 s: se encienden
-  los focos de golpe, ruge (`rugido`, `¡A LA MESA, BOCADITO!`) y después su nombre. 7,2–10,6 s TU CHIZITO responde (se
-  despierta en contrapicado, piñas a la lente, pose de héroe). 10,6–11,6 s VS. La música entra con los focos.
+- APAGÓN + PRESENTACIÓN = LA CANCIÓN (2026-12-26, "que no se descubra el brocoloco hasta que dice: yo soy brocoloco"): `fight/present.ts`.
+  Cada rival tiene su guion en `SONG_CUES` (planos y subtítulos en SEGUNDOS DE LA CANCIÓN; letras y tiempos en
+  `docs/audio/letras-tiempos.md`). El reloj es el de la música (`audio.songTime()`): si la canción tarda, espera a oscuras.
+  A la luz de una vela: tu chizito "¿Quién anda ahí?" → los PIES del rival → la SILUETA con los ojos que brillan → prenden los focos justo
+  cuando canta su nombre (4,38 s brocoloco, 3,14 huevo, 4,68 quinoa) → canta → se burla de las piernas de tu chizito → piñas → VS. Se saltea con cualquier
+  tecla; los consejos (`hud.tips()`) salen recién después. Capturas: `NIVEL=1 node scripts/present-shots.mjs <dir> criatura t1,t2`.
 - PELEAR pide una CARA: sin ningún trazo de ketchup avisa "¡Usá el ketchup para dibujarle un rostro!" y NO entra nunca (obligatorio;
   el diseño es libre).
 - KO: el que cae se desploma (medio segundo) y rueda hasta su reposo físico (`restTilt`: el primer pozo de altura del centro

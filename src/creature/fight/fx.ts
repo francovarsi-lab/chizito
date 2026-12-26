@@ -131,7 +131,7 @@ void main() {
   float c = cos(vRot), s = sin(vRot);
   uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y) + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
-  vec2 cell = vec2(mod(vCell, 2.0), floor(vCell / 2.0));
+  vec2 cell = vec2(mod(vCell, 2.0), 1.0 - floor(vCell / 2.0)); // la textura se sube dada vuelta: la fila 0 queda arriba
   vec4 t = texture2D(uMap, (cell + vec2(uv.x, 1.0 - uv.y)) * 0.5);
   gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha * soft);
   if (gl_FragColor.a < 0.004) discard;

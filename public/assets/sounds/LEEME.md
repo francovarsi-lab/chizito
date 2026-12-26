@@ -15,6 +15,6 @@ Los que más se notan, por parte del juego:
 - Correr: `paso`, `salto`, `logro`, `nene-hmm`, `nene-asco`, `nene-tira`, `caida`, `rompe`.
 - Torta: `mano`, `escalada-resbala`, `latido`, `miedo`, `agarrate`, `arandano`, `vela-levanta`, `globo-fuego`, `derrite`, `esqui`, `apaga`, `caja`.
 - Volar: `papel`, `avion`, `aro`.
-- Pelea: `golpe`, `golpe-pesado`, `bloqueo`, `pifio`, `escudo`, `ko`, `round`, `japish`, `tuki`, `pimba`, `soplamoco`, `risa`, `rugido` y las frases `<rival>-frase1/2/3`.
+- Pelea: `golpe`, `golpe-pesado`, `bloqueo`, `pifio`, `escudo`, `ko`, `round`, `japish`, `tuki`, `pimba`, `soplamoco`, `risa`, `rugido`, `remate`, `retumbe`, `aire`, `quejido`, `grunido`, `hinchada-uh`, `hinchada-eh` y la frase `<rival>-frase1`.
 
 Que el golpe del sonido esté al principio del archivo (sin silencio adelante) y a buen volumen.

@@ -227,12 +227,12 @@ async function main() {
     // Modo captura (Playwright con WebGL por software): se renderiza bajo demanda.
     if (wantsIntro) startIntro();
     Object.assign((window as unknown as { __chizito: object }).__chizito, {
-      renderFrames: (n: number, dt = 1 / 60) => {
+      renderFrames: (n: number, dt = 1 / 60, draw = true) => {
         for (let i = 0; i < n; i++) {
-          stage.dry = i < n - 1;
+          stage.dry = !draw || i < n - 1;
           frame(dt);
         }
-        return canvas.toDataURL('image/png');
+        return draw ? canvas.toDataURL('image/png') : '';
       },
       startGame,
     });

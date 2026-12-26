@@ -15,16 +15,18 @@ import levels from './levels.json';
  *  golpe, golpe-pesado, bloqueo, zumbido (algo pesado que corta el aire), pifio, escudo (se rompe),
  *  ko, round (cartel ROUND), pelea (¡A PELEAR!), combo (sale una combinación: UNO-DOS, RÁFAGA…), japish (el grito ¡JAPISH!), pimba (¡PIMBA!, patada que entra), soplamoco (¡SOPLAMOCO!, piña a la cara), risa (EL BROCOLOCO se ríe en su presentación),
  *  musica-pelea (música de la pelea, en loop; si no está, suena una base sintetizada), apagon (se cortan las luces), vela
- *  (se enciende la vela), rugido (EL BROCOLOCO ruge), brocoloco-frase1/2/3, huevo-frase1/2/3,
- *  quinoa-frase1/2/3 (la voz de cada rival en su presentación: ver los subtítulos en `RIVALS` de mount.ts),
+ *  (se enciende la vela), rugido (EL BROCOLOCO ruge), brocoloco-frase1, huevo-frase1,
+ *  quinoa-frase1 (lo que dice cada rival a oscuras, antes de mostrarse: `dark` en fight/present.ts),
  *  poder-carga (carga un poder), poder-queso, poder-rodada, poder-metralla
  *  Aventura: paso, salto, mano (se clava en la torta), aro, papel, avion, caja, logro, apaga (la vela), latido…
+ *  hinchada-uh / hinchada-eh (los chizitos del bowl se asustan / festejan), quejido (le duele a tu chizito), grunido (le duele al
+ *  rival), aire (cualquier golpe que sale), retumbe (el grave de los golpes de verdad), remate (el golpe que noquea)
  *
  * Aventura: caida (suena justo cuando el chizito se cae de la mesa, en cámara súper lenta; si el archivo existe, la cámara lenta
  *  dura lo mismo que el audio, entre 3 y 14 s); nene-hmm (el nene levanta la cabeza o sospecha), nene-asco (¡IUUU! te vio), nene-tira
  *  (te revolea al piso).
  */
-export const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga', 'chizito-voz', 'madre-voz', 'padre-voz', 'tio-voz', 'madre-grito', 'nene-grito', 'nene-llora', 'tabla', 'pisada', 'roce', 'boing', 'cuchillo', 'tueste', 'cajita'] as const;
+export const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'huevo-frase1', 'quinoa-frase1', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga', 'chizito-voz', 'madre-voz', 'padre-voz', 'tio-voz', 'madre-grito', 'nene-grito', 'nene-llora', 'tabla', 'pisada', 'roce', 'boing', 'cuchillo', 'tueste', 'cajita', 'hinchada-uh', 'hinchada-eh', 'quejido', 'grunido', 'aire', 'retumbe', 'remate'] as const;
 export type SoundId = (typeof IDS)[number];
 
 const EXTENSIONS: [string, number[]][] = [
@@ -37,16 +39,21 @@ const EXTENSIONS: [string, number[]][] = [
 const MUSIC = 0.42;
 const SFX_GAIN = 1.5;
 /** Los que corren la música al sonar. */
-const LOUD = /^(golpe|bloqueo|escudo|guardia|barrida|ko|round|pelea|combo|japish|tuki|pimba|soplamoco|risa|rugido|poder|.*frase|nene|caida|globo|derrite|rompe|logro|madre|padre|tio|tabla)/;
+const LOUD = /^(golpe|bloqueo|escudo|guardia|barrida|ko|round|pelea|combo|remate|retumbe|hinchada|japish|tuki|pimba|soplamoco|risa|rugido|poder|.*frase|nene|caida|globo|derrite|rompe|logro|madre|padre|tio|tabla)/;
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private musicBus: GainNode | null = null;
+  /** Filtro de la música (KO: suena como debajo del agua) y oído para seguirle el bajo. */
+  private muffler: BiquadFilterNode | null = null;
+  private ear: AnalyserNode | null = null;
+  private readonly bins = new Uint8Array(512);
+  private bassAvg = 0.4;
   private files = new Map<SoundId, AudioBuffer>();
   private noise: AudioBuffer | null = null;
   private lastCrunch = 0;
-  private music: { stop: () => void; out: GainNode } | null = null;
+  private music: { stop: () => void; out: GainNode; t0?: number } | null = null;
   /** Censura: la música queda en silencio (sigue corriendo, así vuelve donde iba). */
   private musicHush = false;
   volume = 1;
@@ -103,7 +110,14 @@ export class AudioManager {
     wet.gain.value = 0.28;
     this.master.connect(room).connect(wet).connect(limiter);
     this.musicBus = ctx.createGain();
-    this.musicBus.connect(limiter);
+    this.muffler = ctx.createBiquadFilter();
+    this.muffler.type = 'lowpass';
+    this.muffler.frequency.value = 20000;
+    this.musicBus.connect(this.muffler).connect(limiter);
+    this.ear = ctx.createAnalyser();
+    this.ear.fftSize = 1024;
+    this.ear.smoothingTimeConstant = 0.5;
+    this.musicBus.connect(this.ear);
   }
 
   /** La música se corre un instante para que el golpe se escuche. */
@@ -296,19 +310,12 @@ export class AudioManager {
         this.burst({ freq: 500, q: 0.7, dur: 1.1, gain: 0.5 * intensity, type: 'lowpass', attack: 0.1 });
         break;
       case 'brocoloco-frase1':
-      case 'brocoloco-frase2':
-      case 'brocoloco-frase3':
       case 'huevo-frase1':
-      case 'huevo-frase2':
-      case 'huevo-frase3':
-      case 'quinoa-frase1':
-      case 'quinoa-frase2':
-      case 'quinoa-frase3': {
+      case 'quinoa-frase1': {
         // Voz de dibujito (formantes) hasta que esté la grabación: el huevo más agudo, la quinoa más grave.
         const pitch = id.startsWith('huevo') ? 1.45 : id.startsWith('quinoa') ? 0.62 : 0.95;
-        const n = id.endsWith('3') ? 4 : 7;
         const syl = ['ma', 'mo', 'te', 'vo', 'la', 'chi', 'ja', 'po', 'ro'];
-        this.voice(Array.from({ length: n }, (_, k) => syl[(k * 5 + id.length) % syl.length]), pitch, 0, id.endsWith('3') ? 0.16 : 0.13, id.endsWith('3'));
+        this.voice(Array.from({ length: 7 }, (_, k) => syl[(k * 5 + id.length) % syl.length]), pitch, 0, 0.13, false);
         break;
       }
       case 'combo':
@@ -577,9 +584,10 @@ export class AudioManager {
 
   /**
    * Música de la pelea: `assets/sounds/musica-pelea.(ogg|mp3|wav)` en loop si está; si no, una base sintetizada (bombo, caja,
-   * platillo y un bajo en menor a 132 BPM) hasta que esté la de verdad. Entra y sale con fundido.
+   * platillo y un bajo en menor a 132 BPM) hasta que esté la de verdad. Entra y sale con fundido. `from` = desde qué segundo
+   * (se pregunta al arrancar, que puede tardar lo que tarde la bajada); con `from` entra de una, sin fundido.
    */
-  musicOn(on: boolean, song: SoundId = 'musica-pelea'): void {
+  musicOn(on: boolean, song: SoundId = 'musica-pelea', from?: () => number): void {
     const ctx = this.ctx;
     const req = ++this.musicReq;
     if (!on || !ctx || ctx.state !== 'running') {
@@ -590,15 +598,39 @@ export class AudioManager {
     if (this.music) return;
     // La canción se baja recién ahora (unos cientos de ms); si mientras tanto se apagó o se pidió otra, no arranca.
     void this.loadSong(song).then(() => {
-      if (req === this.musicReq && !this.music) this.startMusic(song);
+      if (req === this.musicReq && !this.music) this.startMusic(song, from);
     });
   }
+  /** Baja la canción de antemano (así arranca en el momento). */
+  prepare(song: SoundId): Promise<void> {
+    return this.ctx ? this.loadSong(song) : Promise.resolve();
+  }
+  /** La música se tapa (KO en cámara lenta) o vuelve a sonar abierta. */
+  muffle(on: boolean): void {
+    if (this.ctx) this.muffler?.frequency.setTargetAtTime(on ? 320 : 20000, this.ctx.currentTime, on ? 0.05 : 0.35);
+  }
+  /** Golpe del bajo de la canción que suena, 0..1 (cuánto se despega de su propio promedio): las luces laten con esto. */
+  beat(): number {
+    if (!this.ear || !this.music) return 0;
+    this.ear.getByteFrequencyData(this.bins);
+    const bass = (this.bins[1] + this.bins[2] + this.bins[3]) / 765; // 43–150 Hz
+    this.bassAvg += (bass - this.bassAvg) * 0.02;
+    return Math.max(0, Math.min(1, (bass - this.bassAvg) * 5));
+  }
+  /** ¿Suena? (los navegadores no dejan hasta el primer gesto). */
+  get running(): boolean {
+    return this.ctx?.state === 'running';
+  }
+  /** Por qué segundo va la canción (lo que se ESCUCHA: descuenta la demora de la salida), o null si no suena ninguna. */
+  songTime(): number | null {
+    return this.music?.t0 === undefined ? null : this.ctx!.currentTime - this.music.t0 - (this.ctx!.outputLatency || 0);
+  }
 
-  private startMusic(song: SoundId): void {
+  private startMusic(song: SoundId, from?: () => number): void {
     const ctx = this.ctx!;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0, ctx.currentTime);
-    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : MUSIC, ctx.currentTime + 2.2);
+    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : MUSIC, ctx.currentTime + (from ? 0.15 : 2.2));
     const trim = ctx.createGain(); // las canciones no vienen todas igual de fuertes
     trim.gain.value = 10 ** (((levels as Record<string, number>)[song] ?? 0) / 20);
     out.connect(trim).connect(this.musicBus!);
@@ -615,8 +647,9 @@ export class AudioManager {
       src.buffer = file;
       src.loop = true;
       src.connect(out);
-      src.start();
-      this.music = { stop: () => src.stop(fadeOut()), out };
+      const at = from?.() ?? 0;
+      src.start(0, at);
+      this.music = { stop: () => src.stop(fadeOut()), out, t0: ctx.currentTime - at };
       return;
     }
     const eighth = 60 / 132 / 2;
