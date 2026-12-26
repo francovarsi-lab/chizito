@@ -91,7 +91,7 @@ await shot('9-esquiar');
 if (process.env.DUMP) console.log(await page.evaluate(() => { let t = ''; const P = window.__chizito.persistence; t = P.toText ? P.toText() : ''; return t; }));
 await page.mouse.click(c.rings[0][0], c.rings[0][1]);
 await frames(6);
-check('sale esquiando', await page.evaluate(() => window.__adv.climb()?.debug().mode === 'slope'));
+check('sale esquiando', await page.evaluate(() => ['intro', 'run'].includes(window.__adv.climb()?.debug().mode)));
 await shot('10-pista');
 check('sin errores' + (errs.length ? ': ' + errs[0] : ''), !errs.length);
 console.log(`tutorial: ${ok} OK, ${bad} fallas`);

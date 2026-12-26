@@ -71,7 +71,41 @@ def arp(notes, step, d, k=7):
     """Campanitas de marimba (madera + octava)."""
     return mix(*[(modes(d, f, [1, 3.93, 9.2], k, [1, 0.35, 0.12]), i * step, 1) for i, f in enumerate(notes)])
 
+VOW = {'a': (800, 1250, 2700), 'e': (480, 1950, 2600), 'i': (300, 2350, 3000), 'o': (480, 880, 2500), 'u': (330, 720, 2400), 'm': (240, 900, 2100)}
+def voice(d, f0, vows, size=1.0, vib=(5.5, .015), breath=.04, rough=0.0, wah=False):
+    """Voz por suma de armónicos: `f0` = [(s, Hz)…], `vows` = [(s, vocal)…], `size` agranda (<1) o achica (>1) la cabeza."""
+    x = t(d); f = np.interp(x, *zip(*f0)) * (1 + vib[1] * np.sin(2 * np.pi * vib[0] * x) + rough * low(noise(d), 60) * 8)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    F = [np.interp(x, [a for a, _ in vows], [VOW[v][k] * size for _, v in vows]) for k in range(3)]
+    y = np.zeros(len(x))
+    for h in range(1, 60):
+        fh = f * h
+        if fh.min() > 9000: break
+        g = sum(A / (1 + ((fh - Fk) / (B * size)) ** 2) for Fk, A, B in zip(F, (1, .7 if not wah else .15, .28 if not wah else 0), (90, 120, 180)))
+        y += g / h ** .55 * np.sin(h * ph + h) * (fh < 9000)
+    return norm(norm(y) + breath * norm(band(noise(d), 1500, 7000)))
+def syl(d, beats, a=.025, r=.05):
+    """Envolvente por sílabas: [(inicio, largo, fuerza)…]."""
+    x = t(d); return sum(g * np.clip((x - i) / a, 0, 1) * np.clip((i + L - x) / r, 0, 1) for i, L, g in beats)
+def babble(n, base, size, step=.11, wah=False, seed=0):
+    r = np.random.default_rng(100 + seed); d = n * step + .12
+    f0 = [(i * step / 2, base * (1 + .16 * r.uniform(-1, 1) + .1 * np.sin(i * 1.3))) for i in range(2 * n + 3)]
+    v = [(i * step / 2, ('u' if wah else 'm') if i % 2 == 0 else r.choice(list('aeoa'))) for i in range(2 * n + 3)]
+    return voice(d, f0, v, size, wah=wah) * syl(d, [(i * step, step * .95, .7 + .3 * r.random()) for i in range(n)])
+
 S = {
+    # ── Voces de la historia (los grandes hablan como trombón con sordina: no se les entiende, para eso están los subtítulos) ──
+    'chizito-voz': lambda: babble(5, 560, 1.9, .095),
+    'madre-voz': lambda: babble(6, 265, 1.05, .15, True, 1),
+    'padre-voz': lambda: babble(6, 118, .82, .17, True, 2),
+    'tio-voz': lambda: babble(6, 150, .86, .15, True, 5),
+    'madre-grito': lambda: room(voice(1.15, [(0, 330), (.18, 520), (.5, 560), (.7, 430), (1.15, 300)], [(0, 'i'), (.5, 'i'), (.66, 'o'), (1.15, 'o')], 1.08, (6, .02), .06, .004) * syl(1.15, [(0, .58, 1), (.62, .5, .9)], .02, .12), .4, .3),
+    'nene-grito': lambda: room(voice(1.35, [(0, 420), (.12, 820), (.9, 980), (1.35, 640)], [(0, 'a'), (1.35, 'a')], 1.3, (8, .03), .12, .012) * syl(1.35, [(0, 1.32, 1)], .015, .25), .4, .3),
+    'nene-llora': lambda: room(mix(*[(voice(.62, [(0, 640 - 40 * i), (.1, 760 - 50 * i), (.62, 430)], [(0, 'u'), (.08, 'a'), (.62, 'a')], 1.28, (7, .035), .08, .008) * syl(.62, [(0, .6, 1)], .03, .2) * (1 + .35 * np.sin(2 * np.pi * 8 * t(.62))), i * .66, 1 - .12 * i) for i in range(3)]), .35, .25),
+    'tabla': lambda: room(mix((snap(0.05, 700, 6000, 80), 0, .9), (thump(0.6, 150, 40, 7, 2.6), 0, 1.4), (knock(170, 14, .5), 0, 1), (knock(255, 20, .4), 0.006, .6), (knock(210, 24, .3), .13, .4), (knock(230, 30, .3), .21, .22)), .5, .4),
+    'pisada': lambda: mix((thump(.3, 90, 38, 14, 2), 0, 1), (band(noise(.12), 200, 1200) * env(.12, .002, 40), 0, .25)),
+    'roce': lambda: crunch(0.14, 26, 500, 2600, 1, (.003, .01)),
+    'boing': lambda: boing(.4, 190),
     # ── Pelea: siempre capas (aire → chasquido → cuerpo → crujido del chizito → sala) ──
     'golpe': lambda: room(mix((snap(0.03, 1800, 9000, 180), 0, .8), (thump(0.2, 230, 78, 22), 0, 1), (knock(420, 60), 0, .35), (crunch(0.09, 60), 0.004, .55))),
     'golpe-pesado': lambda: room(mix((snap(0.05, 900, 7000, 90), 0, .9), (thump(0.42, 190, 46, 9, 2.6), 0, 1.25), (knock(210, 26, .35), 0.002, .5), (crunch(0.2, 170), 0.006, .75), (thump(0.3, 90, 38, 11), 0.05, .6)), .32, .3),

@@ -7,7 +7,7 @@ import type { Stage } from '../../render/Stage';
 /** m: alto de la tabla de picar donde se pelea (el piso de la pelea queda a esta altura sobre el mantel). */
 export const GROUND = 0.012;
 /** Tabla de la arena (m): ancho, profundidad y corrimiento hacia atrás desde la línea de la pelea. */
-const BOARD = { w: 0.5, d: 0.32, dz: -0.06 };
+export const BOARD = { w: 0.5, d: 0.32, dz: -0.06 };
 
 /**
  * Escenario de la pelea, armado sobre la MISMA mesa de cumpleaños pero de noche: el cuarto se apaga y la arena (una tabla de
@@ -44,6 +44,19 @@ interface Hide {
 }
 
 let boardTex: THREE.Texture | null = null;
+/** LA TABLA donde se pelea (la misma que trae la madre en la emboscada): 50 × 32 cm, centro en el origen. */
+export function makeBoard(): THREE.Mesh {
+  // Gris neutro: oscurece la haya sin correrle el tono (bajo el foco cálido se iba a naranja y el chizito amarillo se perdía).
+  const wood = new THREE.MeshPhysicalMaterial({ color: '#a89a8c', map: boardTex, bumpMap: boardTex, bumpScale: 0.6, roughness: 0.62, specularIntensity: 0.3, envMapIntensity: 0.35 });
+  // La foto de la tabla es rojiza: se le baja la saturación hacia un marrón de madera aceitada (G1: la tabla se veía roja).
+  wood.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.92, 0.72), 0.7);');
+  };
+  if (!boardTex) wood.color.set('#7a5a40');
+  // Tabla grande (50 × 32 cm), corrida hacia atrás: el foco cae entero sobre la madera, no sobre el mantel.
+  const board = new THREE.Mesh(new RoundedBoxGeometry(BOARD.w, GROUND, BOARD.d, 4, 0.004), wood);
+  return board;
+}
 /** La foto de la tabla se carga antes de entrar: si no, los primeros cuadros la muestran negra. */
 export async function preloadFightSet(): Promise<void> {
   if (boardTex) return;
@@ -196,15 +209,7 @@ function getArena(z0: number): Arena {
 
   // ── Arena: tabla de picar de haya (foto generada de una tabla usada: vetas, tablillas pegadas, marcas de cuchillo y
   //    manchas), aceitada y mate para que no espeje el cuarto; el relieve sale de la misma foto. ──
-  // Gris neutro: oscurece la haya sin correrle el tono (bajo el foco cálido se iba a naranja y el chizito amarillo se perdía).
-  const wood = new THREE.MeshPhysicalMaterial({ color: '#a89a8c', map: boardTex, bumpMap: boardTex, bumpScale: 0.6, roughness: 0.62, specularIntensity: 0.3, envMapIntensity: 0.35 });
-  // La foto de la tabla es rojiza: se le baja la saturación hacia un marrón de madera aceitada (G1: la tabla se veía roja).
-  wood.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.92, 0.72), 0.7);');
-  };
-  if (!boardTex) wood.color.set('#7a5a40');
-  // Tabla grande (50 × 32 cm), corrida hacia atrás: el foco cae entero sobre la madera, no sobre el mantel.
-  const board = new THREE.Mesh(new RoundedBoxGeometry(BOARD.w, GROUND, BOARD.d, 4, 0.004), wood);
+  const board = makeBoard();
   board.position.set(0, GROUND / 2, z0 + BOARD.dz);
   board.receiveShadow = true;
   board.castShadow = true;

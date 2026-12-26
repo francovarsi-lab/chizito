@@ -23,7 +23,7 @@ export const CONFIG = {
     minDistance: 0.22,
     maxDistance: 0.6,
     near: 0.01,
-    far: 6,
+    far: 12, // la habitación mide 7,6 × 6 m: con 6 se cortaban las paredes de enfrente
   },
   light: {
     /**

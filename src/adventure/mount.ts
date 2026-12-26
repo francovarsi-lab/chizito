@@ -35,6 +35,7 @@ import { tailFrame } from '../interaction/attach';
 import { keyHints } from '../ui/keyHints';
 import { buildKid, loadKid, type KidMood, type KidView } from './kid';
 import { startClimb, type ClimbCtx, type ClimbMode } from './climbMode';
+import { startSki } from './skiMode';
 import type { PaperId } from './fly';
 import { startFly, type FlyMode } from './flyMode';
 
@@ -104,7 +105,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .card h2{margin:0 0 6px;font:400 45px/1 var(--display);color:#ffd23f}#adv .card p{margin:0 0 16px;color:#cfd3f5}
 #adv .card button{text-transform:uppercase;margin:0 6px;border:0;border-radius:12px;padding:11px 18px 10px;cursor:pointer;font:800 15px/1 var(--text);background:#ffd23f;color:#0d1024}#adv .card button.alt{background:#fff}
 #adv .drama{position:absolute;left:0;right:0;bottom:15%;display:flex;justify-content:center;gap:.02em;font:400 clamp(64px,9.5vw,150px)/1 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #e2231a,0 .09em .3em #0009;transform:rotate(-3deg);opacity:0;transition:opacity .18s}
-#adv .drama.on{opacity:1}#adv .drama i{font-style:normal;display:inline-block;white-space:pre;animation:adv-slam .34s cubic-bezier(.2,1.5,.4,1) both}
+#adv.cine .drama{bottom:27%}#adv .drama.on{opacity:1}#adv .drama i{font-style:normal;display:inline-block;white-space:pre;animation:adv-slam .34s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
@@ -870,11 +871,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** Deja todo como estaba: piezas juntas y lo empujado en su lugar. */
   /** LA ESCALADA (y la cima y el esquí): mientras dura, la aventura no avanza (`climbMode.ts`). */
   let climbM: ClimbMode | null = null;
-  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, blocks: mi!.plats.filter((p) => !p.gone), arrived: () => next(WAR), summitDone: () => next(SKI), keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo) });
+  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, arrived: () => next(WAR), summitDone: () => next(SKI), keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo), kidHead: () => kid!.head(new THREE.Vector3()) });
   const openClimb = (stage: 'climb' | 'ski' = 'climb'): void => {
     arrive = null;
     ui.classList.remove('cine');
-    climbM = startClimb(modeCtx(), stage);
+    climbM = stage === 'ski' ? startSki(modeCtx()) : startClimb(modeCtx());
   };
   /** Terminó una etapa: vuelve al constructor a REARMARSE para la que sigue. */
   const next = (l: number): void => {
@@ -892,12 +893,17 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** EL VUELO (etapa 5): del borde de la mesa a la caja del kiosco. Fin de la historia: la próxima vez arranca de nuevo. */
   let flight: FlyMode | null = null;
   const openFly = (): void => {
-    flight = startFly({ ...modeCtx(), paper, side: com[1], arrived: () => end('¡DE VUELTA AL KIOSCO!', 'Todos los chizitos, sanos, salvos y tostaditos. Mañana los compra alguien que los quiera.', true) });
+    flight = startFly({ ...modeCtx(), paper, blocks: mi!.plats.filter((p) => !p.gone), side: com[1], arrived: () => end('¡DE VUELTA AL KIOSCO!', 'Todos los chizitos, sanos, salvos y tostaditos. Mañana los compra alguien que los quiera.', true) });
     climbM = flight;
   };
   const restoreScene = (): void => {
     climbM?.dispose();
     climbM = flight = null;
+    if (kid) {
+      kid.root.visible = true;
+      kid.root.position.set(KID_AT.x, ROOM.floorY, KID_AT.z);
+      kid.root.rotation.y = -Math.PI / 2;
+    }
     unshatter();
     for (const o of objs) {
       o.o.position.copy(o.pos);
@@ -957,11 +963,20 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     if (!s || !mi || !view || !kid) return;
     const g = game();
     if (climbM) {
-      // Trepando: el nene sigue comiendo (no mira para arriba).
+      // Trepando: el nene sigue comiendo (no mira para arriba), salvo que la escena diga otra cosa (el fuego: grita, llora y se va).
       eatT += dt;
+      const act = climbM.kid?.() ?? { mood: 'eat' as const };
       // Volando lo sigue con la mirada: ¿un chizito en un avión?
       if (flight) kid.update(dt, { look: flight.at(), mood: 'sus', reach: null, curl: 0, eat: -1, lean: 0.3, reachRate: 9 });
-      else kid.update(dt, { look: new THREE.Vector3(KID_PLATE.x, 0, KID_PLATE.z), mood: 'eat', reach: null, curl: 0, eat: (eatT % 2.6) / 2.6, lean: 0.6, reachRate: 9 });
+      else {
+        const away = act.away ?? 0;
+        const eats = act.mood === 'eat';
+        kid.root.visible = away < 4;
+        kid.root.position.set(KID_AT.x, ROOM.floorY, KID_AT.z + Math.min(4, away));
+        // Se da vuelta y sale corriendo por el costado de la mesa.
+        kid.root.rotation.y = -Math.PI / 2 + (Math.PI / 2) * THREE.MathUtils.smoothstep(away, 0, 0.35);
+        kid.update(dt, { look: act.look ?? new THREE.Vector3(KID_PLATE.x, 0, KID_PLATE.z), mood: act.mood, reach: null, curl: 0, eat: eats ? (eatT % 2.6) / 2.6 : -1, lean: eats ? 0.6 : 0.1, reachRate: 9, run: away > 0 });
+      }
       climbM.update(dt);
       if (!open) return; // la emboscada terminó: ya se cerró y está entrando la pelea
       goalRing!.visible = false;
@@ -1085,7 +1100,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         break;
       }
     }
-    kid.update(dt, { look: lookAt, mood, reach, curl, eat, lean, reachRate: k.phase === 'grab' || k.phase === 'toss' ? 60 : 9 });
+    kid.update(dt, { look: lookAt, mood, reach, curl, eat, lean, reachRate: k.phase === 'grab' || k.phase === 'toss' ? 60 : 9, hang: k.phase === 'grab' || (k.phase === 'toss' && !thrown) ? 1 : 0 });
     if (k.phase !== 'eat') eatT = 0;
 
     // ── Caída de la mesa: CÁMARA SÚPER LENTA (~6,5 s hasta el piso), boca arriba y pataleando; contra el piso se rompe. ──

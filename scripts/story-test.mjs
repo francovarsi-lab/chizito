@@ -42,8 +42,8 @@ const first = async () => {
   await page.waitForTimeout(400);
   check('con esquíes el botón se prende', await ev(() => window.__adv.btn.classList.contains('ready')));
   await press();
-  check('sale esquiando', await until(() => window.__adv.climb()?.debug().mode === 'slope', 2));
-  await cheat('ambush');
+  check('sale esquiando', await until(() => ['intro', 'run'].includes(window.__adv.climb()?.debug().mode), 2));
+  await cheat('end');
   check('de la emboscada vuelve al constructor a armarse', await builder());
   await page.waitForTimeout(400);
   check('etapa 4: ¡A PELEAR!', (await btn()) === '¡A PELEAR!');

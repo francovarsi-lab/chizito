@@ -17,6 +17,8 @@ import { limbRig } from './rig';
 
 export interface FlyCtx extends ClimbCtx {
   paper: PaperId;
+  /** Lo alto que hay en la mesa (se choca). */
+  blocks: { x: number; z: number; r: number; top: number }[];
   /** Cuánto se corre el centro de masa a la derecha (m). */
   side: number;
 }

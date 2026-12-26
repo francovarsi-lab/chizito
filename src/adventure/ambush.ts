@@ -1,6 +1,7 @@
 /**
- * LA EMBOSCADA: la vianda de comida sana cae entre el chizito y el bowl, se le vuela la tapa y salen los tres matones (los MISMOS
- * de la pelea: EL BROCOLOCO, HUEVO RE DURO y MONSTRUO DE QUINOA). Esto arma y mueve la utilería; la escena la filma `climbMode.ts`.
+ * LA EMBOSCADA: justo cuando llega al bowl con el fuego, aparece LA MADRE (sin rostro) a los gritos con LA TABLA y el TUPPER, los suelta
+ * entre él y los suyos y se va corriendo a ver al nene. Se corta la luz, vuela la tapa y baja ALGO: sólo se ven pies y sombras (los
+ * tres rivales de verdad, sin mostrarlos: la cara recién en la pelea). La tabla queda donde se pelea. Lo filma `skiMode.ts`.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -8,21 +9,22 @@ import { loadBroccoliParts } from '../creature/fight/brocoli';
 import { createMatch, IDLE, stepMatch } from '../creature/fight/engine';
 import { rivalFighter, type FighterModel } from '../creature/fight/fighter';
 import { rivalView, type FighterView } from '../creature/fight/render';
-import { GROUND } from '../creature/fight/stage';
-import { buildBlob } from './blob';
+import { BOARD, GROUND, makeBoard, preloadFightSet } from '../creature/fight/stage';
+import { createAdult, type HandPose } from './adult';
 
-/** Segundos: cae la vianda · tiembla la tapa · vuela la tapa · hablan · se plantan · guerra · fin. */
-export const AMB = { shadow: 1.7, slam: 3.0, rattle: 4.1, pop: 5.1, talk: 5.9, stand: 8.9, war: 10.4, end: 11.8 };
+/** Segundos: llega · lo ven · entra la madre · baja la tabla · golpe · la madre se va · tiembla · se corta la luz · vuela la tapa · bajan. */
+export const AMB = { crowd: 1.7, mom: 3.1, over: 5.0, slam: 5.6, leave: 6.3, rattle: 7.0, dark: 7.9, pop: 8.7, feet: 9.2, who: 11.0, out: 12.6, war: 12.8, end: 14.2 };
+/** Cuándo pisa la tabla cada uno (brócoli, huevo, quinoa). */
+export const STOMP = [9.75, 10.2, 10.65];
 const W = 0.2;
 const D = 0.115;
 const H = 0.062;
 
 export interface Ambush {
-  group: THREE.Group;
-  /** `t` segundos de escena; `talk` 0…1 abre la boca del brócoli. */
-  update(t: number, dt: number, talk: number): void;
-  /** Punto del mundo: 0 brócoli, 1 huevo, 2 quinoa (la cabeza). */
-  head(i: number): THREE.Vector3;
+  /** Centro de la tabla (en la mesa) y del tupper. */
+  at: THREE.Vector3;
+  box: THREE.Vector3;
+  update(t: number, dt: number): void;
   dispose(): void;
 }
 
@@ -49,14 +51,20 @@ function label(): THREE.CanvasTexture {
   return t;
 }
 
-/** Arma todo escondido. `at` = dónde cae; `dir` = hacia dónde miran (hacia el chizito). */
-export async function createAmbush(scene: THREE.Scene, mine: FighterModel, at: THREE.Vector3, dir: THREE.Vector3): Promise<Ambush> {
+/** Arma todo escondido. `z0` = el z de la pelea; el chizito llega por la derecha (+x). */
+export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: number, floorY: number): Promise<Ambush> {
+  await preloadFightSet();
   const parts = await loadBroccoliParts();
+  const at = new THREE.Vector3(0, 0, z0 + BOARD.dz);
   const group = new THREE.Group();
-  group.position.copy(at);
-  // +Z del grupo = hacia el chizito.
-  group.rotation.y = Math.atan2(dir.x, dir.z);
   scene.add(group);
+  const board = makeBoard();
+  board.castShadow = board.receiveShadow = true;
+  scene.add(board);
+  const mom = createAdult('madre');
+  await mom.ready;
+  mom.root.traverse((o) => (o.frustumCulled = false));
+  scene.add(mom.root);
   const bin: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => (bin.push(x), x);
 
@@ -98,7 +106,7 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, at: T
   box.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
 
   // ── Los tres, con la guardia de la pelea (medio segundo de motor para que se acomoden) ──
-  const spots: [number, number, number][] = [[0, 0.115, 0], [-0.095, 0.075, 0.35], [0.1, 0.072, -0.35]];
+  const spots: [number, number, number][] = [[0, 0.15, 0], [-0.075, 0.115, 0.3], [0.08, 0.11, -0.3]];
   const gang: { g: THREE.Group; v: FighterView; pose: Parameters<FighterView['apply']>[0] }[] = [];
   for (const lv of [1, 2, 3]) {
     const model = rivalFighter(lv);
@@ -112,9 +120,6 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, at: T
     gang.push({ g, v, pose: { x: 0, y: f.y, tilt: 0, facing: -1, yaw: Math.PI / 2, roll: 0, qs: f.limbs.map((s) => [...s.q] as (typeof f.limbs)[number]['q']), broken: [], st: [...f.st], power: null, hp: f.hp } });
     v.root.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
   }
-  const shadow = buildBlob();
-  shadow.position.y = 0.003;
-  group.add(shadow);
   // Vapor al volar la tapa.
   const puffM = keep(new THREE.MeshStandardMaterial({ color: '#f3fff2', roughness: 1, transparent: true, opacity: 0, depthWrite: false }));
   const puffG = keep(new THREE.IcosahedronGeometry(0.03, 2));
@@ -125,26 +130,56 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, at: T
     return p;
   });
 
-  const back = (x: number): number => 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2;
-  const update = (t: number, dt: number, talk: number): void => {
-    group.visible = t >= AMB.shadow;
-    // Cae girando apenas, se aplasta y rebota.
-    const f = THREE.MathUtils.clamp((t - AMB.slam + 0.42) / 0.42, 0, 1);
+  const boxOff = new THREE.Vector3(-0.07, GROUND, 0);
+  const carry = new THREE.Vector3();
+  const update = (t: number, dt: number): void => {
+    const sm = THREE.MathUtils.smoothstep;
     const after = t - AMB.slam;
-    const hop = after > 0 ? Math.abs(Math.sin(after * 9)) * 0.022 * Math.exp(-after * 6) : 0;
-    const rattle = t > AMB.rattle && t < AMB.pop ? (t - AMB.rattle) / (AMB.pop - AMB.rattle) : 0;
-    box.visible = t > AMB.slam - 0.42;
-    box.position.y = (1 - f * f) * 0.95 + hop;
-    box.rotation.set(0, (1 - f) * 0.5, after > 0 ? Math.sin(after * 17) * 0.05 * Math.exp(-after * 5) + Math.sin(t * 61) * 0.02 * rattle : 0.12 * (1 - f));
-    box.scale.y = after > 0 ? 1 - 0.22 * Math.exp(-after * 9) * Math.cos(after * 30) : 1.06;
-    shadow.scale.setScalar(0.02 + 0.17 * THREE.MathUtils.smoothstep(t, AMB.shadow, AMB.slam));
-    (shadow.material as THREE.MeshBasicMaterial).opacity = after < 0 ? 0.5 * THREE.MathUtils.smoothstep(t, AMB.shadow, AMB.slam) : 0;
+    // ── La madre: entra caminando con la tabla como bandeja, se agacha sobre la mesa, la SUELTA y sale corriendo. ──
+    const inn = sm(t, AMB.mom, AMB.over);
+    const gone = Math.max(0, t - AMB.leave);
+    const mx = -1.15 * (1 - inn) + gone * gone * 1.6;
+    mom.root.visible = t > AMB.mom - 0.05 && gone < 1.3;
+    mom.root.position.set(mx, floorY, 0.66);
+    mom.root.rotation.y = Math.PI - 0.7 * sm(gone, 0, 0.4) + 0.35 * (1 - inn);
+    const over = sm(t, AMB.over, AMB.slam - 0.14);
+    const drop = Math.max(0, t - (AMB.slam - 0.14)) / 0.14;
+    carry.set(mx, 0.36 + 0.012 * Math.abs(Math.sin(t * 7)) * (1 - over), 0.33);
+    board.position.copy(carry).lerp(new THREE.Vector3(0, 0.13, at.z), over);
+    board.rotation.set(0.05 * (1 - over) * Math.sin(t * 7), 0, 0.06 * (1 - over) * Math.sin(t * 6));
+    if (drop > 0) board.position.y = Math.max(0, 0.13 * (1 - drop * drop));
+    if (after > 0) {
+      // Rebota apenas y queda.
+      board.position.set(0, Math.abs(Math.sin(after * 15)) * 0.006 * Math.exp(-after * 9), at.z);
+      board.rotation.set(0, 0, 0.012 * Math.sin(after * 30) * Math.exp(-after * 8));
+    }
+    const boardTop = board.position.clone();
+    board.position.y += GROUND / 2;
+    board.visible = t > AMB.mom - 0.05;
+    const hands = sm(after, -0.12, 0.1);
+    mom.root.updateMatrixWorld(true);
+    const grab = (sd: number): HandPose => {
+      // `sd` del mundo (+x) → mano contraria en su marco (nos mira de frente).
+      const w = board.position.clone().add(new THREE.Vector3(sd * (BOARD.w / 2 - 0.03), -0.012, 0.09)).lerp(new THREE.Vector3(mx + sd * 0.3, 0.36, 0.2), hands);
+      return { at: mom.root.worldToLocal(w), shape: hands > 0.3 ? 'flat' : 'tray', aim: hands > 0.3 ? undefined : { fingers: new THREE.Vector3(0, 0, 1), palm: new THREE.Vector3(0, 1, 0) } };
+    };
+    mom.update(dt, gone > 0.25 ? { lean: 0.15, walk: 1, rate: 8 } : { right: grab(1), left: grab(-1), lean: 0.1 + 0.36 * over * (1 - sm(after, 0.15, 0.7)), walk: inn < 0.98 ? 1 : 0, rate: 40 });
+
+    // ── El tupper viaja arriba de la tabla; con el golpe salta, y queda temblando. ──
+    group.position.copy(boardTop).add(boxOff);
+    group.rotation.y = Math.PI / 2;
+    group.visible = board.visible;
+    const hop = after > 0 ? Math.abs(Math.sin(after * 8)) * 0.045 * Math.exp(-after * 4.2) : 0;
+    const rattle = t > AMB.rattle && t < AMB.pop ? 0.35 + (0.65 * (t - AMB.rattle)) / (AMB.pop - AMB.rattle) : 0;
+    box.position.y = hop;
+    box.rotation.set(0, 0, after > 0 ? Math.sin(after * 17) * 0.09 * Math.exp(-after * 4) + Math.sin(t * 61) * 0.02 * rattle : 0);
+    box.scale.y = after > 0 ? 1 - 0.2 * Math.exp(-after * 9) * Math.cos(after * 30) : 1;
     // La tapa sale volando para arriba y para atrás.
     const l = t - AMB.pop;
-    lid.position.set(l > 0 ? l * 0.1 : 0, H + 0.001 + (l > 0 ? l * 0.95 - l * l * 1.1 : Math.abs(Math.sin(t * 43)) * 0.005 * rattle), l > 0 ? -l * 0.34 : 0);
-    lid.rotation.set(l > 0 ? -l * 7 : 0, 0, l > 0 ? l * 2 : Math.sin(t * 37) * 0.05 * rattle);
+    lid.position.set(l > 0 ? l * 0.1 : 0, H + 0.001 + (l > 0 ? l * 0.95 - l * l * 1.1 : Math.abs(Math.sin(t * 43)) * 0.006 * rattle), l > 0 ? -l * 0.34 : 0);
+    lid.rotation.set(l > 0 ? -l * 7 : 0, 0, l > 0 ? l * 2 : Math.sin(t * 37) * 0.06 * rattle);
     lid.visible = l < 1.1;
-    puffM.opacity = l > 0 ? 0.7 * Math.max(0, 1 - l / 0.8) : 0;
+    puffM.opacity = l > 0 ? 0.5 * Math.max(0, 1 - l / 0.8) : 0;
     puffs.forEach((p) => {
       const d = p.userData.d as THREE.Vector3;
       const k = 1 - Math.exp(-Math.max(0, l) * 3.4);
@@ -152,29 +187,31 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, at: T
       p.position.set(d.x * k * 1.3, H + d.y * k * 1.7, d.z * k * 1.3);
       p.scale.setScalar(0.25 + 0.75 * k);
     });
+    // ── Bajan de a uno: un salto alto y PUM en la tabla; después avanzan pesados. ──
     gang.forEach(({ g, v, pose }, i) => {
-      // Asoman adentro de la caja y saltan afuera, de a uno.
-      const up = THREE.MathUtils.clamp((l - 0.08 - i * 0.12) / 0.35, 0, 1);
-      const out = THREE.MathUtils.clamp((t - AMB.talk - 0.15 - i * 0.22) / 0.42, 0, 1);
-      g.visible = up > 0;
+      const land = STOMP[i];
+      const out = THREE.MathUtils.clamp((t - land + 0.45) / 0.45, 0, 1);
+      g.visible = t > land - 0.45;
+      if (!g.visible) return;
       const [sx, sz, turn] = spots[i];
-      g.position.set(THREE.MathUtils.lerp((i === 0 ? 0 : i === 1 ? -1 : 1) * 0.058, sx, out), -GROUND + (up < 1 ? -0.06 + 0.06 * back(up) : 0) + Math.sin(out * Math.PI) * 0.075, THREE.MathUtils.lerp(0, sz, out));
+      const walk = Math.max(0, t - land - 0.5) * 0.012;
+      g.position.set(THREE.MathUtils.lerp((i === 0 ? 0 : i === 1 ? -1 : 1) * 0.05, sx, out), -GROUND + Math.sin(out * Math.PI * 0.94 + 0.19) * 0.09 * (out < 1 ? 1 : 0), THREE.MathUtils.lerp(0, sz, out) + walk);
       g.rotation.y = turn * out;
-      const breathe = Math.sin(t * (3 + i * 0.6) + i) * 0.0009;
-      v.apply({ ...pose, y: pose.y + breathe, tilt: Math.sin(t * 2 + i * 2) * 0.03 }, 0, dt);
-      v.face?.(i === 0 ? 0.1 + 0.8 * talk : 0.25 + 0.2 * Math.abs(Math.sin(t * 5 + i)), -1);
+      const squash = Math.max(0, 1 - Math.max(0, t - land) * 5) * (out >= 1 ? 1 : 0);
+      v.apply({ ...pose, y: pose.y - 0.004 * squash + Math.sin(t * (3 + i * 0.6) + i) * 0.0009, tilt: Math.sin(t * 2 + i * 2) * 0.03 }, 0, dt);
     });
   };
-  update(0, 0, 0);
   return {
-    group,
+    at,
+    box: at.clone().add(boxOff),
     update,
-    head: (i) => gang[i].v.head(),
     dispose() {
       gang.forEach((x) => x.v.dispose());
+      mom.dispose();
       group.removeFromParent();
-      shadow.geometry.dispose();
-      (shadow.material as THREE.Material).dispose();
+      board.removeFromParent();
+      board.geometry.dispose();
+      (board.material as THREE.Material).dispose();
       bin.forEach((b) => b.dispose());
     },
   };

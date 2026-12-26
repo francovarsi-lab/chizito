@@ -24,7 +24,7 @@ import levels from './levels.json';
  *  dura lo mismo que el audio, entre 3 y 14 s); nene-hmm (el nene levanta la cabeza o sospecha), nene-asco (¡IUUU! te vio), nene-tira
  *  (te revolea al piso).
  */
-export const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga'] as const;
+export const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'brocoloco-frase2', 'brocoloco-frase3', 'huevo-frase1', 'huevo-frase2', 'huevo-frase3', 'quinoa-frase1', 'quinoa-frase2', 'quinoa-frase3', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga', 'chizito-voz', 'madre-voz', 'padre-voz', 'tio-voz', 'madre-grito', 'nene-grito', 'nene-llora', 'tabla', 'pisada', 'roce', 'boing'] as const;
 export type SoundId = (typeof IDS)[number];
 
 const EXTENSIONS: [string, number[]][] = [
@@ -37,7 +37,7 @@ const EXTENSIONS: [string, number[]][] = [
 const MUSIC = 0.42;
 const SFX_GAIN = 1.5;
 /** Los que corren la música al sonar. */
-const LOUD = /^(golpe|bloqueo|escudo|guardia|barrida|ko|round|pelea|combo|japish|tuki|pimba|soplamoco|risa|rugido|poder|.*frase|nene|caida|globo|derrite|rompe|logro)/;
+const LOUD = /^(golpe|bloqueo|escudo|guardia|barrida|ko|round|pelea|combo|japish|tuki|pimba|soplamoco|risa|rugido|poder|.*frase|nene|caida|globo|derrite|rompe|logro|madre|padre|tio|tabla)/;
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
@@ -198,7 +198,7 @@ export class AudioManager {
     if (file) {
       const src = this.ctx.createBufferSource();
       src.buffer = file;
-      if (!/frase|^caida/.test(id)) src.playbackRate.value = 0.94 + Math.random() * 0.12; // el mismo golpe dos veces nunca suena igual
+      if (!/frase|^caida/.test(id)) src.playbackRate.value = id === 'chizito-voz' ? 0.8 + Math.random() * 0.5 : 0.94 + Math.random() * 0.12; // el mismo golpe dos veces nunca suena igual
       const g = this.ctx.createGain();
       g.gain.value = 0.4 + 0.6 * intensity;
       src.connect(g).connect(this.level(id));

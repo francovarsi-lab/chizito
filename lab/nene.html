@@ -1,27 +1,31 @@
-<!doctype html><html><body style="margin:0;background:#222"><canvas id="c" width="900" height="900"></canvas>
+<!doctype html><html><body style="margin:0;background:#222"><canvas id="c" width="1500" height="1000"></canvas>
 <script type="module">
-// Laboratorio del NENE de la aventura (src/adventure/kid.ts). ?cam=x,y,z,lx,ly,lz &mood=eat|look|sus|disgust &eat=0..1 &look=x,y,z
+// Laboratorio del NENE (src/adventure/kid.ts): seis poses de una. ?cam=x,y,z,lx,ly,lz
 import * as THREE from 'three';
 import { buildKid } from '/src/adventure/kid.ts';
 const q = new URLSearchParams(location.search);
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
-r.toneMapping = THREE.NeutralToneMapping;
-r.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#2a2a30');
+r.toneMapping = THREE.NeutralToneMapping; r.setScissorTest(true);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#2a2a30');
 scene.add(new THREE.HemisphereLight('#ffffff', '#554433', 1.6));
 const d = new THREE.DirectionalLight('#fff4e0', 2.6); d.position.set(2, 4, 5); scene.add(d);
-const k = buildKid();
-scene.add(k.root); await k.ready;
-k.plate.position.set(0.0, 0.75, 0.38);
-scene.add(k.plate);
+const k = buildKid(); scene.add(k.root); await k.ready;
+k.plate.position.set(0, 0.75, 0.38); scene.add(k.plate);
 const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: '#2f9fd4' }));
 table.position.set(0, 0.74, 0.62); scene.add(table);
-const look = new THREE.Vector3(...(q.get('look') ?? '0,0.75,1.4').split(',').map(Number));
-for (let i = 0; i < 90; i++) k.update(1 / 30, { look, mood: q.get('mood') ?? 'look', reach: q.get('reach') ? new THREE.Vector3(...q.get('reach').split(',').map(Number)) : null, curl: Number(q.get('curl') ?? 0), eat: Number(q.get('eat') ?? -1), lean: Number(q.get('lean') ?? 0) });
+const ball = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.028, 6, 16), new THREE.MeshStandardMaterial({ color: '#f6cb43' })); scene.add(ball);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const P = [
+  { mood: 'eat', eat: 0.46, lean: 0.6 }, { mood: 'eat', eat: 0.68, lean: 0.6 }, { mood: 'look', reach: V(-0.1, 0.9, 0.75), curl: 1, hang: 1, cam: [0.75, 1.15, 1.25, -0.08, 0.88, 0.6] },
+  { mood: 'scared' }, { mood: 'cry' }, { mood: 'cry', run: true },
+];
 const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 100);
-const [cx, cy, cz, lx, ly, lz] = (q.get('cam') ?? '1.6,1.2,3.2,0,0.7,0').split(',').map(Number);
-cam.position.set(cx, cy, cz); cam.lookAt(lx, ly, lz);
-r.render(scene, cam);
+P.forEach((p, i) => {
+  for (let n = 0; n < 60; n++) k.update(1 / 30, { look: V(0, 0.75, 1.4), reach: null, curl: 0, eat: -1, lean: 0, ...p });
+  ball.visible = !!p.reach; k.palm(ball.position).y -= 0.016;
+  const [cx, cy, cz, lx, ly, lz] = p.cam ?? (q.get('cam') ?? '0.55,1.25,2.2,0,1.0,0.1').split(',').map(Number);
+  cam.position.set(cx, cy, cz); cam.lookAt(lx, ly, lz);
+  const v = [(i % 3) * 500, i < 3 ? 500 : 0, 500, 500]; r.setViewport(...v); r.setScissor(...v); r.render(scene, cam);
+});
 document.body.dataset.ready = '1';
 </script></body></html>

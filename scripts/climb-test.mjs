@@ -1,186 +1,172 @@
-// Escalada (motor puro, sin navegador): trepa alternando manos con ritmo y descansa en los bordes, sin agarre cuelga y alternar lo
-// salva, si no se cae y se ataja en un borde o se rompe contra la mesa, las gotas de yogur gastan más, el resbalón pasa una vez y
-// lo deja dos pisos más abajo con el agarre lleno, lo que cae pega si no te corrés, llega a la cima. La bajada: slope-test.mjs.
-// Uso: node scripts/climb-test.mjs
+// Escalada (motor puro, sin navegador): el camino siempre se puede hacer, de presa en presa y saltando; los arándanos se sueltan, la
+// banana rebota, la oblea se raja, lo que cae pega si no te corrés, el resbalón pasa una vez, la cima empieza cuando la MANO toca el
+// borde (el cuerpo nunca pasa la torta) y se puede perder. La bajada: slope-test.mjs.   Uso: node scripts/climb-test.mjs [-v]
 import { createServer } from 'vite';
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
 let pass = 0, fail = 0;
-const ok = (c, m) => { c ? pass++ : (fail++, console.log('  FALLA:', m)); };
+const log = [];
+const ok = (c, m) => { log.push(`  ${c ? 'ok' : 'MAL'} ${m}`); c ? pass++ : (fail++, console.log('  FALLA:', m)); };
 try {
   const C = await server.ssrLoadModule('/src/adventure/climb.ts');
+  const K = C.CLIMB;
   const tiers = Array.from({ length: 15 }, (_, k) => ({ x: 0, z: 0, r: 0.244 - k * 0.0098, y0: 0.006 + k * 0.094, top: 0.006 + (k + 1) * 0.094 }));
-  const world = (o = {}) => ({ tiers, drips: [], seed: 3, ...o });
-  const top = tiers[14].top;
-  const run = (w, s, bot, max) => {
-    const ev = [];
-    for (let i = 0; i < max; i++) {
-      C.stepClimb(s, w, bot(s, i));
-      for (const e of s.events) ev.push(e.type);
-      if (s.phase === 'summit' || s.phase === 'broken') break;
-    }
-    return ev;
-  };
-  const calm = (s) => { s.nextDrop = 1e9; };
-  // Bot que trepa con ritmo (alterna Q W cada tirón) y descansa en los bordes.
-  const climber = (gap = 2) => {
-    let hand = 1, wait = 0, rest = 0;
+  const topY = tiers[14].top;
+  const mk = (seed = 3) => { const w = C.createWorld(tiers, seed, 0.4); return [w, C.createClimb(w, 0.4)]; };
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  /** Sigue el camino bueno como una persona: `late` cuadros de más por movida, `dodge` = mira arriba y espera/corre. */
+  const climber = (w, { late = 0, dodge = true, err = 0, seed = 1 } = {}) => {
+    let wait = 0, r = seed * 99991;
+    const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
     return (s) => {
-      if (s.phase === 'hang') return { lr: 0, hand: (hand = -hand) };
-      if (s.ledge && s.grip < 0.95 && rest++ < 200) return { lr: 0 };
-      if (!s.ledge) rest = 0;
-      if (s.reach > 0) return { lr: 0 };
-      if (wait++ < gap) return { lr: 0 };
-      wait = 0;
-      return { lr: 0, hand: (hand = -hand) };
+      if (s.phase === 'hang') return { lr: 0, jump: s.frame % 8 === 0 };
+      if (s.phase === 'fall') return { lr: 0, jump: s.grabAt >= 0 && rnd() < 0.5 };
+      const hy = s.h + K.hand, rr = tiers[C.tierAt(w, hy)].r;
+      const next = w.main.map((i) => ({ i, k: w.holds[i] })).find(({ i, k }) => k.h > hy + 0.004 && !s.gone[i]);
+      if (!next) return { lr: 0, up: true };
+      const x = wrap(C.holdA(next.k, s.a) - s.a) * rr, y = next.k.h - hy;
+      if (s.phase === 'jump') return { lr: Math.abs(x) < 0.006 ? 0 : Math.sign(x) };
+      if (s.mv || s.wait > 0) { wait = 0; return { lr: 0 }; }
+      if (s.ledge && s.grip < 0.95) return { lr: 0 };
+      // Viene algo derecho a la cabeza: esperar en la oblea o correrse al costado.
+      const danger = dodge && s.drops.some((d) => !d.done && d.warn < 40 && Math.abs(wrap(d.a - s.a)) * rr < K.kinds[d.kind].r + 0.004 && d.h > s.h);
+      if (danger && s.ledge) return { lr: s.a - (s.shelf < 0 ? w.holds[w.main[0]].a : w.shelves[s.shelf].a) > 0 ? -1 : 1 };
+      if (wait++ < late) return { lr: 0 };
+      if (rnd() < err) return { lr: rnd() < 0.5 ? 1 : -1, jump: rnd() < 0.3 };
+      const far = Math.hypot(x, y) > K.reach;
+      if (far && s.ledge && Math.abs(x) > 0.012) return { lr: Math.sign(x) };
+      if (far) return { lr: 0, jump: true };
+      return { lr: Math.abs(x) < Math.abs(y) * 0.4 ? 0 : Math.sign(x), up: y > Math.abs(x) * 0.4, down: false };
     };
   };
-  // Alternando con ritmo y descansando llega a la cima, pasa el resbalón y no se queda sin agarre.
+  const run = (w, s, bot, max = 60 * 240) => {
+    const ev = [];
+    let high = 0;
+    for (let i = 0; i < max && s.phase !== 'summit' && s.phase !== 'broken'; i++) { C.stepClimb(s, w, bot(s, i)); ev.push(...s.events); high = Math.max(high, s.h); }
+    return { ev, high, t: s.frame / 60, n: (k) => ev.filter((e) => e.type === k).length };
+  };
+  const calm = (s) => { s.nextDrop = 1e9; return s; };
+  // ── El mapa ──
+  const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
   {
-    const w = world();
-    const s = C.createClimb(w, 0);
-    calm(s);
-    const ev = run(w, s, climber(), 60 * 200);
-    ok(s.phase === 'summit', `llega a la cima (fase ${s.phase}, h ${s.h.toFixed(3)})`);
-    ok(ev.filter((e) => e === 'slip').length === 1 && ev.includes('resolve'), 'resbala una sola vez y se levanta');
-    ok(!ev.includes('hang'), 'con ritmo y descansos no se queda sin agarre');
-    ok(ev.includes('rhythm') && ev.includes('ledge'), 'marca ritmo y descansa en los bordes');
+    let bad = 0, need = 0;
+    for (const q of seeds) {
+      const [w] = mk(q);
+      let hy = K.hand, a = 0.4;
+      w.main.forEach((i, n) => {
+        const k = w.holds[i], prev = n ? w.holds[w.main[n - 1]] : null;
+        const d = Math.hypot(wrap(C.holdA(k, a) - a) * tiers[C.tierAt(w, hy)].r, k.h - hy);
+        const max = prev?.kind === 'banana' ? 0.142 : 0.082;
+        if (d > max) bad++;
+        if (d > K.reach) need++;
+        a = C.holdA(k, a);
+        hy = k.kind === 'oblea' ? k.h + K.hand : k.h;
+      });
+    }
+    ok(bad === 0, `cada presa del camino queda a mano o a un salto (${bad} imposibles)`);
+    ok(need / seeds.length > 4, `y hay que saltar de verdad (${(need / seeds.length).toFixed(1)} por torta)`);
+    const [w] = mk();
+    ok(['almendra', 'arandano', 'banana', 'palito', 'oblea', 'cima'].every((k) => w.holds.some((h) => h.kind === k)), `presas de todos los tipos (${w.holds.length})`);
   }
-  // ↑ mantenida trepa sola; la misma mano dos veces también sube.
+  // ── Jugarla ──
+  const many = (opt) => { let won = 0, falls = 0, t = 0, slip = 0; for (const q of seeds) { const [w, s] = mk(q); const r = run(w, s, climber(w, { ...opt, seed: q })); won += s.phase === 'summit'; if (s.phase !== 'summit') log.push(`     semilla ${q}: ${s.phase} h ${s.h.toFixed(3)} on ${s.on} ${w.holds[s.on]?.kind} ${s.falls} caídas`); falls += s.falls; t += r.t; slip += r.n('slip') === 1; } return { won: won / seeds.length, falls: falls / seeds.length, t: t / seeds.length, slip }; };
+  const good = many({ late: 6 });
+  ok(good.won === 1, `el que juega bien llega (${(good.won * 100).toFixed(0)} %, ${good.falls.toFixed(1)} caídas, ${good.t.toFixed(0)} s)`);
+  ok(good.t > 20 && good.t < 90, 'y no es un trámite, ni jugando perfecto');
+  ok(good.slip === seeds.length, 'resbala una sola vez');
+  const mid = many({ late: 34, err: 0.05 });
+  ok(mid.falls > good.falls + 0.5, `el que recién aprende se cae (${(mid.won * 100).toFixed(0)} % llega, ${mid.falls.toFixed(1)} caídas, ${mid.t.toFixed(0)} s)`);
   {
-    const w = world();
-    const s = C.createClimb(w, 0);
-    calm(s);
-    s.h = tiers[3].top;
-    let ev = run(w, s, () => ({ lr: 0, hand: 0 }), 120);
-    ok(s.h === tiers[3].top, 'sin manos no sube');
-    const h1 = s.h;
-    ev = run(w, s, (s, i) => ({ lr: 0, hand: i % 20 === 0 ? 1 : 0 }), 120);
-    ok(!ev.includes('fumble') && s.h > h1 + C.CLIMB.pull * 3, 'la misma mano también sube (sin castigo)');
-    const s4 = C.createClimb(w, 0);
-    calm(s4);
-    run(w, s4, () => ({ lr: 0, up: true }), 60 * 6);
-    ok(s4.h > tiers[2].top && s4.phase !== 'hang', `con ↑ mantenida trepa sola (h ${s4.h.toFixed(3)} en 6 s)`);
+    const [w, s] = mk();
+    const r = run(w, calm(s), () => ({ lr: 0, up: true }), 60 * 60);
+    ok(s.phase !== 'summit', `con ↑ apretada y nada más NO se llega (${(r.high * 100).toFixed(0)} cm)`);
   }
-  // Con ritmo gasta menos agarre por tirón que sin ritmo.
+  // ── La cima: la mano toca el borde y el cuerpo queda abajo. ──
   {
-    const w = world();
-    const a = C.createClimb(w, 0), b = C.createClimb(w, 0);
-    for (const s of [a, b]) { calm(s); s.h = tiers[2].top + 0.001; s.ledge = false; }
-    run(w, a, climber(2), 60 * 3);
-    run(w, b, climber(40), 60 * 3);
-    const perA = (1 - a.grip) / (a.h - tiers[2].top), perB = (1 - b.grip) / (b.h - tiers[2].top);
-    ok(perA < perB, `con ritmo gasta menos por metro (${perA.toFixed(2)} vs ${perB.toFixed(2)})`);
+    const [w, s] = mk();
+    const r = run(w, calm(s), climber(w));
+    ok(s.phase === 'summit' && Math.abs(s.h + K.hand - topY) < 1e-6 && r.high < topY - 0.05, `la cima empieza con la mano en el borde (pies a ${((topY - s.h) * 100).toFixed(1)} cm de arriba)`);
   }
-  // Sin agarre: cuelga de una mano; alternar rápido lo salva.
+  const on = (w, s, i) => Object.assign(s, { on: i, shelf: -1, ledge: false, slipped: true, a: w.holds[i].a, h: w.holds[i].h - K.hand, grip: 1, wait: 0 });
+  // ── Las presas ──
   {
-    const w = world();
-    const s = C.createClimb(w, 0);
-    calm(s);
-    s.h = tiers[6].top - 0.03;
-    s.ledge = false;
+    const [w, s] = mk();
+    const i = w.holds.findIndex((k) => k.kind === 'arandano');
+    const j = w.main[w.main.indexOf(i) - 1];
+    on(w, calm(s), i);
+    s.loose[i] = 0;
+    const r = run(w, s, () => ({ lr: 0 }), 100);
+    ok(r.n('gone') === 1 && r.n('fall') === 1, 'el arándano se suelta y te caés');
+    ok(j === undefined || r.n('smash') === 0, 'pero no te rompés');
+    const [w2, s2] = mk();
+    const b = w2.main.find((k) => w2.holds[k].kind === 'banana');
+    on(w2, calm(s2), w2.main[w2.main.indexOf(b) - 1]);
+    const h0 = w2.holds[b].h - K.hand;
+    const r2 = run(w2, s2, climber(w2), 130);
+    ok(r2.n('bounce') === 1 && r2.high > h0 + 0.1, `la banana te tira para arriba (${((r2.high - h0) * 100).toFixed(0)} cm)`);
+    const [w3, s3] = mk();
+    on(w3, calm(s3), w3.holds.findIndex((k) => k.kind === 'palito'));
+    s3.grip = 0.4;
+    run(w3, s3, () => ({ lr: 0 }), 60);
+    ok(s3.grip > 0.55, 'del palito se cuelga y descansa');
+  }
+  // ── Sin agarre ──
+  {
+    const [w, s] = mk();
+    on(w, calm(s), w.main[9]);
     s.grip = 0.001;
-    let k = 1;
-    const ev = run(w, s, (s, i) => ({ lr: 0, hand: s.phase === 'hang' && i % 6 === 0 ? (k = -k) : 0 }), 120);
-    ok(ev.includes('hang') && ev.includes('saved') && s.phase === 'climb', 'colgando, Q W alternadas lo salvan');
-  }
-  // Si no reacciona se cae; Q o W al pasar un borde lo ataja; sin tocar nada llega a la mesa y se rompe.
-  {
-    const w = world();
-    const s = C.createClimb(w, 0);
-    calm(s);
-    s.h = tiers[6].top - 0.03;
-    s.ledge = false;
-    s.grip = 0.001;
-    let grab = false;
-    const ev = run(w, s, (s) => {
-      if (s.events.some((e) => e.type === 'grabNow')) grab = true;
-      const g = grab && s.phase === 'fall';
-      grab = false;
-      return { lr: 0, hand: g ? 1 : 0 };
-    }, 60 * 10);
-    ok(ev.includes('fall') && ev.includes('catch') && Math.abs(s.h - tiers[5].top) < 1e-9, `se cae y se ataja en el borde de abajo (h ${s.h.toFixed(3)})`);
-    const s2 = C.createClimb(w, 0);
-    calm(s2);
-    s2.h = tiers[0].top - 0.01;
-    s2.ledge = false;
+    const r = run(w, s, (q) => ({ lr: 0, jump: q.phase === 'hang' && q.frame % 6 === 0 }), 60);
+    ok(r.n('hang') === 1 && r.n('saved') === 1, 'sin agarre cuelga; ESPACIO ESPACIO ESPACIO lo salva');
+    const [w2, s2] = mk();
+    on(w2, calm(s2), w2.main[9]);
     s2.grip = 0.001;
-    const ev2 = run(w, s2, () => ({ lr: 0 }), 60 * 10);
-    ok(ev2.includes('smash') && s2.phase === 'broken', 'cayendo del primer piso se rompe contra la mesa');
-    C.respawnClimb(s2);
-    ok(s2.phase === 'climb' && s2.h === 0 && s2.grip === 1, 'vuelve a empezar desde abajo');
-    // Manotear todo el tiempo no sirve (a destiempo bloquea).
-    const s3 = C.createClimb(w, 0);
-    calm(s3);
-    s3.h = tiers[6].top - 0.03; s3.ledge = false; s3.grip = 0.001;
-    run(w, s3, () => ({ lr: 0 }), 60 * 10);
-    ok(Math.abs(s3.h - tiers[5].top) < 1e-9 && s3.phase === 'climb', `sin apretar nada se agarra solo en el borde de abajo (h ${s3.h.toFixed(3)})`);
+    const r2 = run(w2, s2, () => ({ lr: 0 }), 60 * 6);
+    ok(r2.n('fall') === 1 && r2.n('crack') === 1 && s2.ledge, 'si no reacciona cae en la oblea, que se raja');
   }
-  // En el borde recarga el agarre.
+  // ── La oblea se parte a la tercera, y contra la mesa se rompe. ──
   {
-    const w = world();
-    const s = C.createClimb(w, 0);
+    const [w, s] = mk();
+    s.cracks[0] = 2;
+    on(w, calm(s), w.main[9]);
+    s.grip = 0.001;
+    const r = run(w, s, () => ({ lr: 0 }), 60 * 8);
+    ok(r.n('break') === 1 && s.phase === 'broken', 'a la tercera la oblea se parte y se rompe contra la mesa');
+    C.respawnClimb(s, w);
+    ok(s.phase === 'climb' && s.h === 0 && s.grip === 1 && s.cracks[0] === 0, 'vuelve a empezar desde abajo');
+  }
+  // ── El resbalón ──
+  {
+    const [w, s] = mk();
     calm(s);
-    s.h = tiers[3].top;
-    s.grip = 0.2;
-    run(w, s, () => ({ lr: 0 }), 120);
-    ok(s.grip > 0.9, `en el borde recarga (${s.grip.toFixed(2)})`);
-  }
-  // Gotas de yogur: colgado quieto sobre una gota gasta el doble.
-  {
-    const w0 = world();
-    const w1 = world({ drips: [{ tier: 5, a: 0 }] });
-    const a = C.createClimb(w0, 0), b = C.createClimb(w1, 0);
-    for (const s of [a, b]) { calm(s); s.h = tiers[5].top - 0.02; s.ledge = false; }
-    run(w0, a, () => ({ lr: 0 }), 60);
-    run(w1, b, () => ({ lr: 0 }), 60);
-    ok(1 - b.grip > 1.8 * (1 - a.grip), `la gota resbala (${(1 - a.grip).toFixed(3)} vs ${(1 - b.grip).toFixed(3)})`);
-  }
-  // El resbalón: cae sin saltos de altura, queda dos pisos más abajo con el agarre lleno; ESPACIO lo saltea.
-  {
-    const w = world();
-    const s = C.createClimb(w, 0);
-    calm(s);
-    s.h = 0.75 * top - 0.001;
-    s.ledge = false;
-    let n = 0, jump = 0, h = s.h;
-    while (s.phase !== 'slip' && n++ < 200) C.stepClimb(s, w, { lr: 0, up: true });
+    const i = w.main.find((k) => w.holds[k].h > 0.75 * topY && w.holds[k].kind !== 'oblea');
+    on(w, s, i);
+    s.slipped = false;
+    C.stepClimb(s, w, { lr: 0 });
+    ok(s.phase === 'slip', 'al 75 % patina');
     const from = s.h;
-    h = s.h;
-    n = 0;
+    let n = 0, jump = 0, h = s.h;
     while (s.phase === 'slip' && n++ < 1000) { C.stepClimb(s, w, { lr: 0 }); jump = Math.max(jump, Math.abs(s.h - h)); h = s.h; }
-    ok(n === C.SLIP_END && jump < 0.012, `la escena dura ${n} cuadros y la altura no salta (${jump.toFixed(4)})`);
-    ok(tiers.some((t) => t.top === s.h) && from - s.h > 0.15 && s.grip === 1 && s.ledge, `queda en un borde más abajo (${from.toFixed(2)} → ${s.h.toFixed(2)})`);
-    const s2 = C.createClimb(w, 0);
-    calm(s2);
-    s2.h = 0.75 * top;
-    C.stepClimb(s2, w, { lr: 0 });
-    C.stepClimb(s2, w, { lr: 0, skip: true });
-    ok(s2.phase === 'climb' && s2.h === s.h, 'se puede saltear');
+    ok(n === C.SLIP_END && jump < 0.013, `la escena dura ${n} cuadros y la altura no salta (${jump.toFixed(4)})`);
+    ok(s.ledge && w.shelves[s.shelf].h === s.h && from - s.h > 0.1 && s.grip === 1, `queda parado en la oblea de abajo (${from.toFixed(2)} → ${s.h.toFixed(2)})`);
   }
-  // Lo que cae: quieto debajo, pega; corriéndose, no.
+  // ── Lo que cae ──
   {
-    const w = world();
-    const mk = () => { const s = C.createClimb(w, 0); s.h = tiers[2].top; s.nextDrop = 1; s.rng = 5; return s; };
-    const still = mk(), dodge = mk();
-    let hit = 0, hit2 = 0;
-    for (let i = 0; i < 400; i++) { C.stepClimb(still, w, { lr: 0 }); if (still.events.some((e) => e.type === 'dropHit')) hit++; if (i === 2) still.nextDrop = 1e9; }
-    for (let i = 0; i < 400; i++) { C.stepClimb(dodge, w, { lr: i > 3 && i < 50 ? 1 : 0 }); if (dodge.events.some((e) => e.type === 'dropHit')) hit2++; if (i === 2) dodge.nextDrop = 1e9; }
-    ok(hit2 === 0, `corriéndose no pega (${hit2})`);
-    ok(still.drops.length === 1, 'cayó algo');
-    ok(hit === (Math.abs(still.drops[0].a - still.a) < 0.05 ? 1 : 0), `quieto pega si cae encima (${hit})`);
+    const [w] = mk();
+    const at = () => { const s = C.createClimb(w, 0.4); s.slipped = true; Object.assign(s, { shelf: 1, h: w.shelves[1].h, a: w.shelves[1].a, nextDrop: 1e9 }); s.drops.push({ kind: 'almond', a: s.a, h: s.h + 0.25, warn: 40, vy: 0, done: false }); return s; };
+    const a = at(), b = at();
+    const r1 = run(w, a, () => ({ lr: 0 }), 200), r2 = run(w, b, () => ({ lr: 1 }), 200);
+    ok(r1.n('dropHit') === 1 && r2.n('dropHit') === 0, 'quieto pega; corriéndose, no');
   }
-  // Determinista.
   {
-    const w = world();
-    const a = C.createClimb(w, 0.3), b = C.createClimb(w, 0.3);
-    run(w, a, climber(), 3000);
-    run(w, b, climber(), 3000);
+    const [w, a] = mk(), [, b] = mk();
+    run(w, a, climber(w), 3000);
+    run(w, b, climber(w), 3000);
     ok(a.h === b.h && a.a === b.a && a.grip === b.grip, 'determinista');
   }
 } catch (e) {
   fail++;
   console.log(e);
 }
+if (process.argv.includes('-v')) console.log(log.join('\n'));
 console.log(`escalada: ${pass} OK, ${fail} fallas`);
 await server.close();
 process.exit(fail ? 1 : 0);

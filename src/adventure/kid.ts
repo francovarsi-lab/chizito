@@ -2,15 +2,18 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { broccoliGeometry, broccoliMaterial } from '../assets/procedural/broccoli';
 import { prepareGlb } from '../assets/AssetRegistry';
+import { createArm } from './arm';
+import type { HandShape } from './hand';
 
 /**
  * EL NENE: el hijo gordito de los padres jipis, parado al lado de la mesa (pies en el piso, la panza contra el borde). La CABEZA
  * (pelo, vincha de crochet con margarita, trencitas) y el CUERPO (remera batik, chaleco de crochet, corderoy) son modelos 3D del
  * personaje aprobado (`docs/arte/nene-concepto.jpg`): `nene-cabeza.glb` y `nene-cuerpo.glb`, sin cara ni brazos. Lo que ACTÚA es
- * código: ojos con párpados y cejas, boca que mastica, cintura que se dobla (dos huesos), brazos de goma y manos que se cierran.
+ * código: ojos con párpados y cejas, boca que mastica, cintura que se dobla (dos huesos), brazos de goma (`arm.ts`) y manos de una sola piel (`hand.ts`).
  * Marco local: origen en el piso entre los pies, mirando a +Z, y arriba +Y (1,45 m de alto).
  */
-export type KidMood = 'eat' | 'look' | 'sus' | 'disgust';
+/** `scared`: la bola de fuego (manos en los cachetes, grito). `cry`: llora a chorros; corriendo (`run`), con los brazos en alto. */
+export type KidMood = 'eat' | 'look' | 'sus' | 'disgust' | 'scared' | 'cry';
 
 export interface KidPose {
   /** Punto (mundo) que mira. */
@@ -20,8 +23,12 @@ export interface KidPose {
   reach: THREE.Vector3 | null;
   /** Qué tan rápido va la mano hacia `reach` (1/s; por defecto 9). Alto = la mano va exacta (el que la mueve ya la suaviza). */
   reachRate?: number;
-  /** Puño de la derecha (0 abierta … 1 cerrada). */
+  /** Dedos de la derecha: 0 abiertos … 1 agarrando con dos dedos (como quien levanta un bicho). */
   curl: number;
+  /** La derecha agarra desde arriba: los dedos apuntan para abajo (0…1). */
+  hang?: number;
+  /** Corre (se va): rebota y revolea los brazos. */
+  run?: boolean;
   /** Ciclo de comer (0…1): mano al plato, agarra, a la boca, mastica. −1 = no come. */
   eat: number;
   /** Cuánto se inclina sobre la mesa (0…1). */
@@ -35,7 +42,7 @@ export interface KidView {
   /** El plato de brócolis (va en la mesa, en coordenadas de mundo). */
   plate: THREE.Group;
   update(dt: number, p: KidPose): void;
-  /** Palma derecha (mundo): de ahí sale lo que tira. */
+  /** Entre las yemas de la derecha (mundo): ahí queda lo que agarra y de ahí sale lo que tira. */
   palm(out: THREE.Vector3): THREE.Vector3;
   /** Muñeca (mundo): el punto que sigue `reach`. */
   wrist(out: THREE.Vector3): THREE.Vector3;
@@ -45,7 +52,6 @@ export interface KidView {
 }
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
-const UPV = V(0, 1, 0);
 /** Tamaño (m) del cuerpo y la cabeza: los GLB miden 1. */
 const BODY = 1.1;
 const HEAD = 0.58;
@@ -101,7 +107,8 @@ export function buildKid(): KidView {
   const texs: THREE.Texture[] = [];
   const G = <T extends THREE.BufferGeometry>(g: T): T => (geos.push(g), g);
   const M = <T extends THREE.Material>(m: T): T => (mats.push(m), m);
-  const skin = M(new THREE.MeshPhysicalMaterial({ color: '#e6c6b2', roughness: 0.7, sheen: 0.3, sheenColor: new THREE.Color('#ffd8c6') }));
+  const skinLook = { color: '#e6c6b2', roughness: 0.7, sheen: 0.3, sheenColor: new THREE.Color('#ffd8c6') };
+  const skin = M(new THREE.MeshPhysicalMaterial(skinLook));
   const dye = tieDye();
   texs.push(dye);
   const shirt = M(new THREE.MeshStandardMaterial({ map: dye, roughness: 0.9 }));
@@ -179,146 +186,24 @@ export function buildKid(): KidView {
   const lips = mesh(sphere, mouthM, mouth, V(0, 0, 0), V(0.032, 0.008, 0.012));
   const teeth = mesh(lowS, white, mouth, V(0, 0.017, 0.004), V(0.024, 0.006, 0.01));
   const tongue = mesh(sphere, tongueM, mouth, V(0, -0.012, 0.01), V(0.019, 0.026, 0.009));
-  // ── Brazos: UNA piel continua por brazo (hombro redondo, bíceps regordete, codo, antebrazo que se afina en la muñeca) que se
-  //    dobla con dos huesos (`SkinnedMesh`: en el codo la piel se reparte entre los dos, no hay "píldoras" sueltas). La manga corta
-  //    teñida es otra piel sobre los mismos huesos. Mano de verdad: palma redondeada, cuatro dedos de tres falanges con uñas y un
-  //    pulgar opuesto sobre su colchoncito; los dedos se cierran de a falange. ──
-  const L1 = 0.215;
-  const L2 = 0.2;
-  interface Arm { side: number; upB: THREE.Bone; foreB: THREE.Bone; hand: THREE.Group; joints: THREE.Group[][]; shoulder: THREE.Vector3 }
-  // Radio de la piel según la distancia al hombro (s), en el brazo de un nene gordito.
-  const ARM_R: [number, number][] = [[0, 0.07], [0.03, 0.073], [0.09, 0.067], [0.15, 0.06], [0.195, 0.051], [L1, 0.046], [0.245, 0.044], [0.29, 0.045], [0.35, 0.038], [0.395, 0.032], [L1 + L2, 0.03]];
-  const armR = (s: number): number => {
-    if (s <= 0) return ARM_R[0][1];
-    for (let i = 1; i < ARM_R.length; i++) {
-      const [s1, r1] = ARM_R[i];
-      const [s0, r0] = ARM_R[i - 1];
-      if (s <= s1) return r0 + (r1 - r0) * THREE.MathUtils.smoothstep(s, s0, s1);
-    }
-    return ARM_R[ARM_R.length - 1][1];
-  };
-  /** Tubo pesado a dos huesos (0 = brazo, 1 = antebrazo), armado en la pose de unión: brazo recto hacia +Y desde el hombro. */
-  const skinTube = (S0: THREE.Vector3, s0: number, s1: number, rad: (s: number) => number, rings: number, capTop: boolean, capBot: boolean): THREE.BufferGeometry => {
-    const seg = 24;
-    const pos: number[] = [];
-    const idx: number[] = [];
-    const si: number[] = [];
-    const sw: number[] = [];
-    const uv: number[] = [];
-    const ringS: number[] = [];
-    // Tapa de arriba: domo (el hombro redondo).
-    const cap = 0.05;
-    if (capTop) for (let i = 0; i < 6; i++) ringS.push(s0 - cap * Math.cos((i / 6) * Math.PI / 2));
-    for (let i = 0; i <= rings; i++) ringS.push(s0 + (s1 - s0) * (i / rings));
-    if (capBot) for (let i = 1; i <= 4; i++) ringS.push(s1 + 0.012 * Math.sin((i / 4) * Math.PI / 2));
-    const fore = (s: number): number => THREE.MathUtils.smoothstep(s, L1 - 0.035, L1 + 0.035);
-    for (const s of ringS) {
-      let r = rad(Math.min(Math.max(s, s0), s1));
-      if (s < s0) r *= Math.sqrt(Math.max(0, 1 - ((s0 - s) / cap) ** 2));
-      if (s > s1) r *= Math.cos(((s - s1) / 0.012) * Math.PI / 2) * 0.9 + 0.1;
-      // Antebrazo apenas más chato (de canto) que el brazo.
-      const flat = 1 - 0.1 * fore(s);
-      for (let j = 0; j < seg; j++) {
-        const a = (j / seg) * Math.PI * 2;
-        pos.push(S0.x + Math.cos(a) * r, S0.y + s, S0.z + Math.sin(a) * r * flat);
-        uv.push(j / seg, 0.3 + s * 0.8);
-        const w = fore(s);
-        si.push(0, 1, 0, 0);
-        sw.push(1 - w, w, 0, 0);
-      }
-    }
-    const n = ringS.length;
-    for (let i = 0; i < n - 1; i++)
-      for (let j = 0; j < seg; j++) {
-        const a = i * seg + j;
-        const b = i * seg + ((j + 1) % seg);
-        const c = a + seg;
-        const d = b + seg;
-        idx.push(a, c, b, b, c, d);
-      }
-    const g = G(new THREE.BufferGeometry());
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    return g;
-  };
-  // Palma: caja de bordes redondeados (más ancha arriba, en los nudillos), la palma apenas ahuecada.
-  const palmG = G(new THREE.BoxGeometry(1, 1, 1, 8, 8, 4));
-  {
-    const pa = palmG.attributes.position as THREE.BufferAttribute;
-    const v = new THREE.Vector3();
-    const inner = new THREE.Vector3(0.3, 0.3, 0.12);
-    for (let i = 0; i < pa.count; i++) {
-      v.fromBufferAttribute(pa, i);
-      const c = v.clone().clamp(inner.clone().negate(), inner);
-      const d = v.clone().sub(c);
-      v.copy(c).add(d.setLength(d.length() > 0 ? 0.2 * Math.min(1, d.length() / 0.2) + 0.0 : 0));
-      const y = v.y + 0.5;
-      v.x *= 0.058 * (0.86 + 0.18 * y);
-      v.y = y * 0.066;
-      v.z = v.z * 0.03 - (v.z > 0 ? 0.004 * Math.sin(Math.PI * y) : 0);
-      pa.setXYZ(i, v.x, v.y, v.z);
-    }
-    palmG.computeVertexNormals();
-  }
-  const nailM = M(new THREE.MeshPhysicalMaterial({ color: '#f6c9bd', roughness: 0.3, clearcoat: 0.6 }));
-  const nailG = G(new THREE.SphereGeometry(1, 10, 6));
+  // ── Brazos y manos (`arm.ts`, `hand.ts`): el brazo de un nene gordito, con la manga corta teñida. ──
+  const armSkin = M(new THREE.MeshPhysicalMaterial({ ...skinLook, vertexColors: true }));
   const shirtDS = M((shirt as THREE.MeshStandardMaterial).clone());
   shirtDS.side = THREE.DoubleSide;
-  const arms: Arm[] = [-1, 1].map((side) => {
-    const S0 = V(side * 0.2, 0.845, 0);
-    const upB = new THREE.Bone();
-    upB.position.copy(S0);
-    const foreB = new THREE.Bone();
-    foreB.position.copy(S0).add(V(0, L1, 0));
-    root.add(upB, foreB);
-    root.updateMatrixWorld(true);
-    const skel = new THREE.Skeleton([upB, foreB]);
-    const skinMesh = new THREE.SkinnedMesh(skinTube(S0, 0, L1 + L2, armR, 40, true, true), skin);
-    const sleeve = new THREE.SkinnedMesh(skinTube(S0, -0.02, 0.1, (s) => armR(s) + 0.012 + 0.012 * THREE.MathUtils.smoothstep(s, 0.03, 0.1), 8, true, false), shirtDS);
-    for (const m of [skinMesh, sleeve]) {
-      m.castShadow = m.receiveShadow = true;
-      m.frustumCulled = false;
-      root.add(m);
-      m.bind(skel);
-    }
-    const hand = new THREE.Group();
-    root.add(hand);
-    mesh(palmG, skin, hand, V(0, 0, 0));
-    // Colchoncito del pulgar (la palma, del lado del pulgar).
-    mesh(sphere, skin, hand, V(-side * 0.019, 0.02, 0.006), V(0.017, 0.024, 0.012));
-    const joints: THREE.Group[][] = [];
-    const FING: [number, number[]][] = [[0.0085, [0.022, 0.014, 0.012]], [0.0088, [0.024, 0.015, 0.013]], [0.0083, [0.022, 0.014, 0.012]], [0.0075, [0.017, 0.011, 0.01]]];
-    const finger = (parent: THREE.Object3D, base: THREE.Vector3, r: number, lens: number[]): THREE.Group[] => {
-      const out: THREE.Group[] = [];
-      let par = parent;
-      let at = base;
-      lens.forEach((len, k) => {
-        const jg = new THREE.Group();
-        jg.position.copy(at);
-        par.add(jg);
-        const rr = r * (1 - k * 0.08);
-        const ph = mesh(sphere, skin, jg, V(0, len / 2, 0), V(rr, len / 2 + rr * 0.9, rr * 0.92));
-        ph.castShadow = true;
-        if (k === lens.length - 1) mesh(nailG, nailM, jg, V(0, len * 0.6, -rr * 0.72), V(rr * 0.75, len * 0.42, rr * 0.25));
-        out.push(jg);
-        par = jg;
-        at = V(0, len, 0);
-      });
-      return out;
-    };
-    // Dedos: índice del lado del pulgar.
-    FING.forEach(([r, lens], i) => joints.push(finger(hand, V((-side * (1.5 - i)) * 0.0152, 0.062 - Math.abs(i - 1.3) * 0.002, 0.001), r, lens)));
-    const th = new THREE.Group();
-    th.position.set(-side * 0.027, 0.016, 0.012);
-    th.rotation.set(0.5, 0, side * 0.85);
-    hand.add(th);
-    joints.push(finger(th, V(0, 0, 0), 0.0098, [0.02, 0.017]));
-    return { side, upB, foreB, hand, joints, shoulder: S0.clone().sub(V(0, 0.5, 0)) };
-  });
+  const arms = [-1, 1].map((side) => ({
+    side,
+    shoulder: V(side * 0.2, 0.345, 0),
+    rig: createArm(root, {
+      side,
+      shoulder: V(side * 0.2, 0.345, 0),
+      l1: 0.215,
+      l2: 0.2,
+      profile: [[0, 0.07], [0.03, 0.073], [0.09, 0.067], [0.15, 0.06], [0.195, 0.051], [0.215, 0.046], [0.245, 0.044], [0.29, 0.045], [0.35, 0.036], [0.395, 0.027], [0.42, 0.024]],
+      skin: armSkin,
+      sleeve: { mat: shirtDS, to: 0.1, wide: [0.012, 0.024] },
+      hand: { scale: 1.12, slim: 1 },
+    }),
+  }));
   // Hombros de la remera (la manga se une al torso sin hueco aunque el brazo suba).
   for (const a of arms) mesh(sphere, shirt, torso, a.shoulder.clone().add(V(-a.side * 0.012, -0.006, 0)), V(0.086, 0.084, 0.096));
 
@@ -333,8 +218,14 @@ export function buildKid(): KidView {
     mesh(bro, veg, plate, V(x, 0.012, z), 1 + 0.15 * Math.sin(i * 7)).rotation.y = 0.8 * Math.sin(i * 2.3);
   });
   // El que se lleva a la boca, agarrado del tallo.
-  const bite = mesh(bro, veg, arms[0].hand, V(0.012, 0.062, 0.026), 1.45);
-  bite.rotation.set(0.5, 0, -0.35);
+  const bite = mesh(bro, veg, root, V(0, 0, 0), 1.45);
+  // Lágrimas: saltan de los dos ojos en arco.
+  const tearM = M(new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 }));
+  const TEARS = 26;
+  const tears = new THREE.InstancedMesh(lowS, tearM, TEARS);
+  tears.frustumCulled = false;
+  tears.visible = false;
+  head.add(tears);
 
   // ── Animación ──
   let t = 0;
@@ -350,48 +241,10 @@ export function buildKid(): KidView {
   const handPos = arms.map((a) => a.shoulder.clone().add(V(0, 0.1, 0.05)));
   const tmp = V(0, 0, 0);
   const inv = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
   const toLocal = (w: THREE.Vector3): THREE.Vector3 => w.clone().applyMatrix4(inv);
-  /**
-   * Dos huesos: codo hacia afuera y abajo (la articulación se dobla hacia adentro). Si el punto queda más lejos que el brazo, el
-   * brazo SE ESTIRA como de goma (más largo y más finito, con el codo apenas doblado hacia arriba: hace un arco sobre la mesa).
-   */
-  const solve = (a: Arm, target: THREE.Vector3): void => {
-    // El hombro va con el torso (se inclina y gira con él).
-    const S = a.shoulder.clone().applyMatrix4(torso.matrix);
-    const d = target.clone().sub(S);
-    const k = Math.max(1, d.length() / ((L1 + L2) * 0.96));
-    const l1 = L1 * k;
-    const l2 = L2 * k;
-    const dist = THREE.MathUtils.clamp(d.length(), 0.08, l1 + l2 - 0.002);
-    d.setLength(dist);
-    const T = S.clone().add(d);
-    const cosA = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist);
-    const A = Math.acos(THREE.MathUtils.clamp(cosA, -1, 1));
-    const dir = d.clone().normalize();
-    const pole = V(a.side * 0.8, -1, -0.4).normalize().lerp(UPV, THREE.MathUtils.clamp((k - 1) * 3, 0, 1)).normalize();
-    const side = pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
-    const E = S.clone().add(dir.clone().multiplyScalar(Math.cos(A) * l1)).add(side.multiplyScalar(Math.sin(A) * l1));
-    const th = Math.max(0.8, Math.pow(k, -0.25));
-    const ud = E.clone().sub(S).normalize();
-    const fd = T.clone().sub(E).normalize();
-    a.upB.position.copy(S);
-    a.upB.quaternion.setFromUnitVectors(UPV, ud);
-    a.upB.scale.set(th, k, th);
-    a.foreB.position.copy(E);
-    // El antebrazo no gira sobre su eje distinto que el brazo (si no, la piel del codo se retuerce): mismo giro, más el doblez.
-    a.foreB.quaternion.setFromUnitVectors(ud, fd).multiply(a.upB.quaternion);
-    a.foreB.scale.set(th, k, th);
-    a.hand.position.copy(T);
-    // La mano sigue al antebrazo, con la palma hacia abajo (girada hacia adentro).
-    a.hand.quaternion.setFromUnitVectors(UPV, fd);
-    q.setFromAxisAngle(fd, a.side < 0 ? Math.PI - 0.6 : 0.3); // la izquierda, apoyada en la mesa
-    a.hand.quaternion.premultiply(q);
-    a.hand.scale.setScalar(Math.max(0.85, th));
-  };
-  const curlHand = (a: Arm, c: number): void => {
-    a.joints.forEach((js, i) => js.forEach((j, k) => (j.rotation.x = c * (i === 4 ? [0.5, 0.9][k] : [1.05, 1.3, 0.9][k]) + 0.12)));
-  };
+  let hang = 0;
+  let panic = 0;
+  const M4 = new THREE.Matrix4();
 
   return {
     ready,
@@ -404,6 +257,9 @@ export function buildKid(): KidView {
       const disg = p.mood === 'disgust' ? 1 : 0;
       disgust += (disg - disgust) * Math.min(1, dt * 10);
       sus += ((p.mood === 'sus' ? 1 : 0) - sus) * Math.min(1, dt * 6);
+      const scared = p.mood === 'scared';
+      const cry = p.mood === 'cry';
+      panic += ((scared || cry ? 1 : 0) - panic) * Math.min(1, dt * 14);
       leanS += (p.lean - leanS) * Math.min(1, dt * 4);
       // Torso: respira y se inclina sobre la mesa; con asco se echa para atrás.
       torso.scale.set(1 + Math.sin(t * 2.2) * 0.012, 1, 1 + Math.sin(t * 2.2) * 0.016);
@@ -414,7 +270,8 @@ export function buildKid(): KidView {
       const wantTwist = reaching ? THREE.MathUtils.clamp(Math.atan2(hl.x + 0.1, Math.max(0.05, hl.z) + (hl.z < 0 ? -0.3 : 0)) * 0.45, -0.65, 0.65) : 0;
       twist += (wantTwist - twist) * Math.min(1, dt * 6);
       bend += ((reaching ? Math.max(leanS, far * 0.8) : leanS) - bend) * Math.min(1, dt * 5);
-      torso.rotation.set(bend * 0.6 - disgust * 0.12, yaw * 0.25 + twist, -twist * 0.12, 'YXZ');
+      torso.rotation.set(bend * 0.6 - disgust * 0.12 - (scared ? 0.14 * panic : 0) + (p.run ? 0.16 : 0), yaw * 0.25 + twist, -twist * 0.12 + (p.run ? Math.sin(t * 13) * 0.1 : 0) + (scared ? Math.sin(t * 47) * 0.012 : 0), 'YXZ');
+      torso.position.y = 0.5 + (p.run ? Math.abs(Math.sin(t * 13)) * 0.045 : cry ? Math.abs(Math.sin(t * 8)) * 0.008 : 0);
       torso.updateMatrix();
       neck.position.set(0, 0.54, 0.015).applyMatrix4(torso.matrix);
       // Cabeza: gira (tope 75°) y cabecea hacia lo que mira; los ojos completan el resto.
@@ -427,7 +284,7 @@ export function buildKid(): KidView {
       const hy = THREE.MathUtils.clamp(wantYaw, -1.3, 1.3);
       yaw += (hy - yaw) * Math.min(1, dt * 7);
       pitch += (THREE.MathUtils.clamp(wantPitch, -0.85, 0.5) * 0.85 - pitch) * Math.min(1, dt * 7);
-      head.rotation.set(-pitch - disgust * 0.15, yaw, sus * 0.18 - disgust * 0.05, 'YXZ');
+      head.rotation.set(-pitch - disgust * 0.15 - (cry ? 0.3 * panic : 0), yaw, sus * 0.18 - disgust * 0.05, 'YXZ');
       head.position.set(0, 0.108, 0.01).addScaledVector(V(Math.sin(yaw), 0, Math.cos(yaw)), Math.max(0, -pitch) * 0.09); // la papada pasa por delante del pecho
       // Ojos: las pupilas apuntan hacia lo que mira (más allá de lo que gira la cabeza).
       const ey = THREE.MathUtils.clamp(wantYaw - yaw, -0.5, 0.5);
@@ -440,57 +297,99 @@ export function buildKid(): KidView {
         e.pupil.position.copy(e.home).add(off);
         e.glint.position.copy(e.home).add(off).add(V(0.006, 0.008, 0.006));
         // Párpado de arriba: comiendo, medio cerrado; sospechando, entrecerrado; con asco, apretado.
-        const top = Math.max(closed, p.mood === 'eat' ? 0.4 : 0.05, sus * 0.55, disgust * 0.55);
+        const top = cry ? 0.05 + 0.95 * panic : scared ? 0 : Math.max(closed, p.mood === 'eat' ? 0.4 : 0.05, sus * 0.55, disgust * 0.55);
+        // El susto le agranda los ojos y le achica las pupilas.
+        const big = scared ? 1 + 0.22 * panic : 1;
+        e.ball.scale.set(0.033 * big, 0.035 * big, 0.03);
+        e.pupil.scale.set(0.016 / big ** 2, 0.018 / big ** 2, 0.007);
         // Media esfera: girada hacia atrás queda adentro de la cabeza (abierto); hacia adelante tapa el ojo.
-        e.lid.rotation.x = -1.5 + top * 3;
-        e.low.rotation.x = 1.5 - disgust * 0.75;
+        e.lid.rotation.x = (scared ? -1.9 : -1.5) + top * 3;
+        e.low.rotation.x = (scared ? 1.9 : 1.5) - disgust * 0.75 - (cry ? 0.5 * panic : 0);
         e.pupil.visible = top < 0.92;
         e.glint.visible = top < 0.45;
         // Cejas: asco = juntas y abajo; sospecha = una arriba.
-        const browY = 0.042 - disgust * 0.01 + (sus > 0.3 && e.side > 0 ? 0.008 * sus : 0);
+        const browY = 0.042 - disgust * 0.01 + (sus > 0.3 && e.side > 0 ? 0.008 * sus : 0) + panic * (scared ? 0.016 : 0.004);
         e.brow.position.copy(e.home).add(V(-e.side * disgust * 0.008, browY, 0.02));
-        e.brow.rotation.z = Math.PI / 2 + e.side * (disgust * 0.5 - (sus > 0.3 && e.side > 0 ? 0.2 : 0));
+        e.brow.rotation.z = Math.PI / 2 + e.side * (disgust * 0.5 - (sus > 0.3 && e.side > 0 ? 0.2 : 0) - panic * 0.5);
       }
       // Boca: mastica comiendo; con asco, abierta en mueca y la lengua afuera ("¡puaj!").
       const chewing = p.eat > 0.72 ? Math.abs(Math.sin(t * 11)) : 0;
-      lips.scale.set(0.032 + disgust * 0.012, 0.008 + chewing * 0.012 + disgust * 0.02, 0.012);
-      teeth.visible = disgust > 0.3;
-      tongue.visible = disgust > 0.4;
+      const wail = panic * (0.85 + 0.15 * Math.sin(t * 17));
+      lips.scale.set(0.032 + disgust * 0.012 + wail * (cry ? 0.012 : -0.002), 0.008 + chewing * 0.012 + disgust * 0.02 + wail * 0.03, 0.012);
+      lips.position.y = -wail * 0.012;
+      teeth.visible = disgust > 0.3 || panic > 0.4;
+      tongue.visible = disgust > 0.4 || (cry && panic > 0.4);
       tongue.position.y = -0.012 - disgust * 0.01;
       tongue.position.z = 0.01 + disgust * 0.012;
       mouth.rotation.z = Math.sin(t * 1.5) * 0.02;
+      tears.visible = cry;
+      if (cry) {
+        for (let i = 0; i < TEARS; i++) {
+          const u = (t * 1.3 + i / TEARS) % 1;
+          const sd = i % 2 ? 1 : -1;
+          const k = 0.0065 * (1 - u * 0.4) * (0.7 + 0.6 * ((i * 0.618) % 1));
+          tears.setMatrixAt(i, M4.makeScale(k, k * 1.5, k).setPosition(sd * (0.066 + 0.13 * u + 0.02 * Math.sin(i * 3)), 0.05 + 0.24 * u - 0.62 * u * u, 0.14 + 0.09 * u));
+        }
+        tears.instanceMatrix.needsUpdate = true;
+      }
       // Mano derecha (la de comer): al plato, agarra, a la boca, mastica. O adonde se le pida.
       const plateW = plate.getWorldPosition(tmp.set(0, 0, 0)).add(V(0, 0.03, 0));
       const plateL = toLocal(plateW);
-      const mouthL = V(-0.075, 0.955 - leanS * 0.02, 0.27 + leanS * 0.07);
+      const mouthL = V(-0.125, 0.96 - leanS * 0.02, 0.3 + leanS * 0.07);
+      plateL.add(V(-0.02, 0.07, -0.05));
+      let feed: number | null = null;
       let target: THREE.Vector3;
-      let curl = p.curl;
+      let shape: HandShape = p.curl > 0.5 ? 'pinch' : 'relax';
       reaching = !!p.reach;
+      const cheek = (sd: number): THREE.Vector3 => {
+        head.updateMatrix();
+        neck.updateMatrix();
+        return V(sd * 0.165, -0.13, 0.115).applyMatrix4(head.matrix).applyMatrix4(neck.matrix);
+      };
+      const flap = (sd: number): THREE.Vector3 => V(sd * (0.36 + 0.05 * Math.sin(t * 19 + sd)), 1.2 + 0.09 * Math.sin(t * 17 + sd * 1.3), 0.12);
       if (p.reach) target = toLocal(p.reach);
+      else if (panic > 0.3) target = p.run ? flap(-1) : cheek(-1);
       else if (p.eat >= 0) {
         const e = p.eat;
         if (e < 0.35) target = mouthL.clone().lerp(plateL, THREE.MathUtils.smoothstep(e, 0, 0.35));
         else if (e < 0.5) target = plateL.clone().add(V(0, -0.01 * Math.sin(((e - 0.35) / 0.15) * Math.PI), 0));
         else if (e < 0.72) target = plateL.clone().lerp(mouthL, THREE.MathUtils.smoothstep(e, 0.5, 0.72));
         else target = V(-0.2, 0.84, 0.3); // mastica con la mano abajo (se le ve la cara)
-        curl = e > 0.42 && e < 0.72 ? 0.7 : 0.15;
+        shape = e > 0.38 && e < 0.72 ? 'pinch' : 'relax';
+        feed = e < 0.72 ? THREE.MathUtils.smoothstep(e, 0.5, 0.66) : null;
         bite.visible = e > 0.42 && e < 0.72;
       } else target = V(-0.27, 0.62, 0.2);
-      if (!(p.eat >= 0)) bite.visible = false;
-      handPos[0].lerp(target, Math.min(1, dt * (p.reach ? p.reachRate ?? 9 : 7)));
-      solve(arms[0], handPos[0]);
-      curlHand(arms[0], curl);
+      if (!(p.eat >= 0) || panic > 0.3) bite.visible = false;
+      if (panic > 0.3 && !p.reach) shape = 'flat';
+      handPos[0].lerp(target, Math.min(1, dt * (p.reach ? p.reachRate ?? 9 : panic > 0.3 ? 12 : 7)));
+      hang += ((p.hang ?? 0) - hang) * Math.min(1, dt * 9);
+      const [R, L2] = arms;
+      if (hang > 0.02) {
+        // Agarra desde arriba: la muñeca se quiebra, los dedos cuelgan y la palma mira para su lado.
+        const out = handPos[0].clone().sub(R.shoulder).setY(0).normalize();
+        R.rig.solve(handPos[0], torso.matrix, { fingers: out.clone().multiplyScalar(1 - hang * 0.75).add(V(0, -hang, 0)), palm: out.clone().multiplyScalar(-1).add(V(0.35, 0, 0)) });
+      } else if (panic > 0.3) R.rig.solve(handPos[0], torso.matrix, p.run ? { palm: V(0, 0, 1) } : { fingers: V(0.12, 1, -0.05), palm: V(1, 0, -0.35), elbow: V(-1, -0.6, 0.2) });
+      else if (feed !== null) {
+        // Del plato (dedos para abajo) a la boca (dedos hacia la boca, la palma para él).
+        R.rig.solve(handPos[0], torso.matrix, { fingers: V(0.12, -0.8, 0.55).lerp(V(0.8, 0.5, -0.3), feed), palm: V(0.1, -0.4, -1).lerp(V(0.35, -0.3, -0.9), feed) });
+      } else R.rig.solve(handPos[0], torso.matrix);
+      R.rig.hand.shape(shape, dt, 11);
+      if (bite.visible) {
+        // El brócoli, del tallo, entre las yemas.
+        bite.position.copy(toLocal(R.rig.hand.pinch(tmp))).add(V(0, -0.012, 0));
+        bite.rotation.set(0.3, 0, -0.25);
+      }
       // Mano izquierda: apoyada en el borde de la mesa.
-      const left = V(0.22, 0.775, 0.36 + leanS * 0.05);
-      handPos[1].lerp(left, Math.min(1, dt * 6));
-      solve(arms[1], handPos[1]);
-      curlHand(arms[1], 0.2);
+      const left = panic > 0.3 ? (p.run ? flap(1) : cheek(1)) : V(0.22, 0.775, 0.36 + leanS * 0.05);
+      handPos[1].lerp(left, Math.min(1, dt * (panic > 0.3 ? 12 : 6)));
+      L2.rig.solve(handPos[1], torso.matrix, panic > 0.3 ? (p.run ? { palm: V(0, 0, 1) } : { fingers: V(-0.12, 1, -0.05), palm: V(-1, 0, -0.35), elbow: V(1, -0.6, 0.2) }) : { palm: V(-0.25, -1, 0.1), fingers: V(-0.35, 0.05, 1) });
+      L2.rig.hand.shape(panic > 0.3 ? 'flat' : 'relax', dt, 11);
     },
     palm(out) {
-      return arms[0].hand.localToWorld(out.set(0, 0.05, 0.012));
+      return arms[0].rig.hand.pinch(out);
     },
     wrist(out) {
-      return arms[0].hand.getWorldPosition(out);
+      return arms[0].rig.hand.root.getWorldPosition(out);
     },
     head(out) {
       return head.getWorldPosition(out);
@@ -499,6 +398,8 @@ export function buildKid(): KidView {
       alive = false;
       root.removeFromParent();
       plate.removeFromParent();
+      tears.dispose();
+      arms.forEach((a) => a.rig.dispose());
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
       texs.forEach((x) => x.dispose());
