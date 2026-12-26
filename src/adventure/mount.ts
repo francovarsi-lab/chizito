@@ -29,6 +29,9 @@ import { CONFIG } from '../config';
 import { ADV, coverSpot, createAdventure, gaitOf, groundAt, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
 import { worriedFace, type WorriedFace } from './face';
 import { buildBlob } from './blob';
+import { Coach, type CoachStep, type Hole } from './coach';
+import { KETCHUP_BOWL } from '../interaction/InteractionController';
+import { tailFrame } from '../interaction/attach';
 import { keyHints } from '../ui/keyHints';
 import { buildKid, loadKid, type KidMood, type KidView } from './kid';
 import { startClimb, type ClimbCtx, type ClimbMode } from './climbMode';
@@ -39,30 +42,28 @@ import { startFly, type FlyMode } from './flyMode';
  * LA HISTORIA (de Franco): los chizitos nacieron para que se los coman, pero los trajeron por error al cumpleañito del hijo de
  * unos padres jipis. Su última chance: TOSTARSE en la vela de la torta (tostados, como el café, nadie se les resiste).
  */
-const STORY: Record<string, { lines: string[]; goal?: string; back?: boolean }> = {
-  intro: {
-    lines: [
-      'Los chizitos nacieron para que se los coman. Pero los trajeron POR ERROR al cumpleañito del hijo de unos padres JIPIS: acá nadie come chatarra.',
-      'Su última chance: TOSTARSE en la llama de la vela, arriba de la torta. Tostaditos, como el café, nadie se les resiste.',
-      'Eligieron a tu chizito. Llegá a la TORTA sin que te vea el NENE: si te ve, le da asco… y te tira al piso.',
-    ],
-    goal: 'Llegá a la TORTA sin que te vea el nene',
-  },
-  torta: { back: true, lines: ['¡Llegaste a la TORTA! Es altísima: TORTA DE AVENA PROTEICA.', 'Para treparla vas a necesitar BRAZOS. Volvé a la ZONA DE ARMADO, donde empezaste, a ponértelos.', 'No te olvides: con SHIFT corrés. Apurate, que no falta mucho para que vengan a soplar la vela.'], goal: 'Volvé a la ZONA DE ARMADO (donde empezaste)' },
-  armado: { back: true, lines: ['¡Zona de armado! Ponele DOS BRAZOS a tu chizito y volvé a la torta.'] },
-  torta2: { back: true, lines: ['¡Llegaste a la torta con BRAZOS! Arriba está la VELA: tu última chance de tostarte.', 'Mantené ↑ para trepar (Q y W alternadas con ritmo: más rápido). Cada BORDE te da aire. Desde arriba cae comida sana: ¡ojo!'] },
-};
-/** Misiones del cartel del constructor ("armar y rearmar" antes de cada etapa). */
-const MISSIONS = [
-  { n: 1, title: '¡A CORRER!', text: 'Llegá a la TORTA, del otro lado de la mesa, sin que te vea el nene. Para correr vas a necesitar piernas.', need: 'Ponele DOS PIERNAS (palitos en la parte de abajo)', role: 'leg' as const },
-  { n: 2, title: '¡A TREPAR!', text: 'La torta es altísima. Para treparla vas a necesitar BRAZOS (palitos en el medio). Después, volvé a la torta.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
-  { n: 3, title: '¡GUERRA!', text: 'La VIANDA SANA no te deja llegar al bowl: EL BROCOLOCO, HUEVO RE DURO y el MONSTRUO DE QUINOA. Rearmate para pelear: brazos que peguen y escudos de papita o nacho.', need: 'Ponele DOS BRAZOS', role: 'arm' as const },
-  { n: 4, title: '¡A VOLAR!', text: 'Ganaste la guerra: ¡a casa! La caja del KIOSCO está en el piso. Elegí el papel del avión: pesado va rápido pero cae más; torcido, tira para un lado.', need: 'Ponele DOS BRAZOS (para hacer equilibrio)', role: 'arm' as const },
+/**
+ * Las ETAPAS: antes de cada una se REARMA al chizito (el corazón del juego). `need` = qué le falta en el cuerpo; `go` = el botón.
+ */
+type Part = 'leg' | 'arm' | 'ski';
+interface Stage {
+  go: string;
+  need: Part;
+  /** Cartel del tutorial (`coach.ts`): las menos palabras posibles. */
+  card: string;
+  icon: string;
+}
+const STAGES: Stage[] = [
+  { go: '¡A CORRER!', need: 'leg', card: 'PONELE PIERNAS', icon: '🦵' },
+  { go: '¡A TREPAR!', need: 'arm', card: 'PARA TREPAR: BRAZOS', icon: '💪' },
+  { go: '¡A ESQUIAR!', need: 'ski', card: 'PARA BAJAR: ESQUÍES', icon: '🎿' },
+  { go: '¡A PELEAR!', need: 'arm', card: '¡ARMATE PARA LA GUERRA!', icon: '🥊' },
+  { go: '¡A VOLAR!', need: 'arm', card: 'ELEGÍ TU AVIÓN', icon: '✈️' },
 ];
-const GO = ['¡A CORRER!', '¡A LA TORTA!', '¡A PELEAR!', '¡A VOLAR!'];
-const PAPER_TEXT: Record<PaperId, [string, string]> = { selva: ['PALITO DE LA SELVA', 'chico: rápido y ágil'], servilleta: ['SERVILLETA', 'grande: lenta, flota más'] };
+const [RUN, CLIMB, SKI, WAR, FLY] = [1, 2, 3, 4, 5];
+const PAPER_TEXT: Record<PaperId, [string, string]> = { selva: ['PALITO DE LA SELVA', 'rápido'], servilleta: ['SERVILLETA', 'flota'] };
 /** Zona de armado: la esquina opuesta a la torta, entre los recipientes de ingredientes (donde flota el chizito en el constructor). */
-const ARMADO = { x: 0, z: -0.012, r: 0.05 };
+const ARMADO = { x: 0, z: -0.012 };
 /** El nene: al costado derecho de la mesa, mirando hacia el centro (−x). Su plato, adelante, al borde. */
 const KID_AT = { x: ROOM.cx + 3.33, z: -2.6 };
 const KID_PLATE = { x: ROOM.cx + 2.9, z: -2.68 };
@@ -95,8 +96,6 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .act kbd{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#ffd23f;color:#0d1024;font:400 25px/1 var(--display);box-shadow:0 4px 0 #b8901c}
 #adv .act small{font:800 14px/1 var(--text);opacity:.85;margin-left:2px;letter-spacing:0}
 #adv .sub{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;background:#000c;font:800 26px/1.2 var(--text);opacity:0;transition:opacity .2s;white-space:nowrap}#adv .sub.on{opacity:1}
-#adv .story{position:absolute;left:50%;bottom:9%;width:min(720px,88vw);transform:translateX(-50%);padding:18px 24px 14px;border-radius:18px;background:#0d1024e6;box-shadow:0 0 0 3px #ffd23f;font:700 21px/1.35 var(--text);opacity:0;transition:opacity .25s}
-#adv .story.on{opacity:1}#adv .story small{display:block;margin-top:8px;font:800 13px/1 var(--text);color:#ffd23f;text-align:right}
 #adv .keys{position:absolute;left:22px;bottom:16px;display:flex;flex-wrap:wrap;gap:6px 14px;max-width:calc(100vw - 44px);box-sizing:border-box;padding:7px 14px 7px 8px;border-radius:14px;background:#0d1024c4;font:700 14px/1 var(--text)}
 #adv .keys span{display:flex;align-items:center;gap:4px}#adv .keys kbd{display:grid;place-items:center;min-width:14px;height:22px;padding:1px 6px 0;border-radius:7px;background:#fff;color:#0d1024;font:800 12px/1 var(--text);letter-spacing:.02em;box-shadow:0 2px 0 #9aa0c0}#adv .keys kbd:last-of-type{margin-right:3px}
 #adv .end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(8,10,28,.45)}
@@ -109,15 +108,10 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 @keyframes adv-slam{from{opacity:0;transform:translateY(-.5em) scale(2.3) rotate(9deg)}60%{opacity:1}}
 #adv::before,#adv::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #adv.cine::before{top:0;height:9vh}#adv.cine::after{bottom:0;height:9vh}#adv .top,#adv .keys{transition:opacity .4s}#adv.cine .top,#adv.cine .keys,#adv.cine .act{opacity:0}
-#adv-mission{position:fixed;left:22px;top:22px;z-index:31;width:min(44em,calc(100vw - 44px));box-sizing:border-box;padding:.85em 1.1em;display:grid;grid-template-columns:17em 1fr;column-gap:1.2em;align-items:center;border-radius:18px;background:#fff8ee;color:#3a2328;font:700 clamp(12px,2.05vh,15px)/1.25 var(--text);box-shadow:0 10px 28px rgba(120,40,40,.22),inset 0 0 0 2px #e8352b}
+#adv-mission{position:fixed;left:22px;top:22px;z-index:31;display:flex;gap:8px;font:800 14px/1 var(--text)}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
-#adv-mission b.t{display:block;font:800 13px/1 var(--text);color:#e8352b;margin-bottom:5px;letter-spacing:.04em}
-#adv-mission h3{margin:0 0 .2em;font:400 1.8em/1 var(--display);color:#0d1024}#adv-mission p{margin:0}
-#adv-mission .chk{margin-top:6px;display:flex;gap:9px;align-items:center;padding:.4em .65em;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 2px #f1d6c8}#adv-mission .chk:first-child{margin-top:0}
-#adv-mission .chk i{flex:none;width:22px;height:22px;border-radius:7px;box-shadow:inset 0 0 0 2px #e8352b;display:grid;place-items:center;font:900 14px/1 sans-serif;color:#fff}
-#adv-mission .chk.ok i{background:#3fb950;box-shadow:none}#adv-mission .chk.ok i::after{content:'✔'}#adv-mission .chk span{flex:1}#adv-mission .chk em{font-style:normal;color:#e8352b}#adv-mission .chk.ok em{color:#3fb950}
-#adv-mission .paper{display:flex;gap:8px;margin-top:8px}#adv-mission .paper button{flex:1;border:0;border-radius:12px;padding:.45em .7em;cursor:pointer;background:#fff;color:#3a2328;box-shadow:inset 0 0 0 2px #f1d6c8;text-align:left}
-#adv-mission .paper b{display:block;font:800 .93em/1.1 var(--text)}#adv-mission .paper small{font:700 .87em/1.2 var(--text)}#adv-mission .paper .on{background:#ffd23f;box-shadow:inset 0 0 0 3px #0d1024}#adv-mission .paper button:focus-visible{outline:3px solid #2f9fd4}
+#adv-mission span{padding:9px 12px 8px;border-radius:12px;background:#fff8ee;color:#e8352b;box-shadow:inset 0 0 0 2px #e8352b}
+#adv-mission span.ok{background:#3fb950;color:#fff;box-shadow:none}
 #adv-btn.ready{animation:adv-pulse 1.1s ease-in-out infinite}@keyframes adv-pulse{50%{transform:translateY(-3px) scale(1.07);filter:brightness(1.12)}}
 `;
 
@@ -191,20 +185,36 @@ const norm = (a: V3): V3 => {
 /** Giro que lleva la extremidad (dirección de reposo `d`, marco del luchador) un ángulo `a` hacia `to`. */
 const toward = (d: readonly number[], to: readonly number[], a: number): Q => qAxis(norm(cross(d, to)), a);
 
-/** Requisitos: una CARA de ketchup (obligatoria, como para pelear) y DOS PIERNAS (hay que correr). Los brazos, para la torta. */
-export function adventureNeeds(g: Game, pieces: PieceRegistry, level1 = false): { why: string | null; model: FighterModel | null; legs: number; arms: number; face: boolean } {
+/** Qué tiene puesto tu chizito: la CARA de ketchup, piernas, brazos y esquíes (`tips`: piernas con la punta libre). */
+export interface Needs {
+  model: FighterModel | null;
+  legs: number;
+  arms: number;
+  skis: number;
+  tips: string[];
+  face: boolean;
+}
+export function adventureNeeds(g: Game, pieces: PieceRegistry): Needs {
   let model: FighterModel | null = null;
   try {
     model = fighterFromSnapshot(resolveSnapshot({ construction: g.construction, pieces, orientation: { front: [...BUILDER_FACE], up: [...DEFAULT_COMBAT_UP] } }), 'TU CHIZITO', true);
   } catch {
     model = null;
   }
-  const arms = model?.limbs.filter((l) => l.role === 'arm').length ?? 0;
-  const legs = model?.limbs.filter((l) => l.role === 'leg').length ?? 0;
-  const face = g.construction.faceStrokes().length > 0;
-  const why = !face ? '¡Usá el ketchup para dibujarle un rostro!' : level1 && arms > 0 ? 'Todavía NO lleva brazos: son para trepar la torta. Sacáselos (Supr) y ponele sólo las piernas.' : legs < 2 ? `Para correr, tu chizito necesita DOS PIERNAS: clavale ${legs ? 'otro palito' : 'dos palitos'} en la parte de abajo.` : null;
-  return { why, model, legs, arms, face };
+  const limbs = (role: string): string[] => model?.limbs.filter((l) => l.role === role).map((l) => l.id) ?? [];
+  const legs = limbs('leg');
+  const onTip = (id: string) => g.construction.nodes.get(id)?.children.find((c) => c.data.mount === 'tail');
+  return {
+    model,
+    legs: legs.length,
+    arms: limbs('arm').length,
+    skis: legs.filter((id) => pieces.get(onTip(id)?.data.type ?? 'chizito').ski).length,
+    tips: legs.filter((id) => !onTip(id)),
+    face: g.construction.faceStrokes().length > 0,
+  };
 }
+/** ¿Está listo para la etapa? Siempre cara y dos piernas; trepar y pelear piden brazos; bajar, un esquí en cada pie. */
+export const stageReady = (part: Part, n: Needs): boolean => !!n.model && n.face && n.legs >= 2 && (part === 'arm' ? n.arms >= 2 : part === 'ski' ? n.skis > 0 && !n.tips.length : true);
 
 /** Pie de una pierna de apoyo: cadera y punta de reposo en el marco del chizito; dónde pisa (mundo) y su paso en el aire. */
 interface Foot {
@@ -239,13 +249,12 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   const ui = document.createElement('div');
   ui.id = 'adv';
   ui.innerHTML = `<div class="top"><div class="eye"><svg viewBox="0 0 54 32"><path d="M3 16 Q27 -6 51 16 Q27 38 3 16Z" fill="#fff"/><circle class="pup" cx="27" cy="16" r="8" fill="#2b1a10"/><path class="lid" d="M3 16 Q27 -6 51 16 Q27 -6 3 16Z" fill="#f1b995"/></svg><div class="meter"><i></i></div><b></b></div><div class="goal"><b>MISIÓN</b><span></span></div><div class="clock">0:00<small></small></div></div>
-<div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="drama"></div><div class="act"><kbd>E</kbd><span></span></div><div class="story"><span></span><small>ESPACIO PARA SEGUIR</small></div>
+<div class="bubble">?</div><div class="big"></div><div class="sub"></div><div class="drama"></div><div class="act"><kbd>E</kbd><span></span></div>
 <div class="keys">${keyHints(WALK_KEYS)}</div>
 <div class="end"><div class="card"><h2></h2><p></p><button data-a="again">EMPEZAR DE NUEVO</button><button class="alt" data-a="exit">VOLVER A ARMAR</button></div></div>`;
   document.body.append(btn, card, ui);
   const $ = <T extends HTMLElement>(s: string): T => ui.querySelector(s) as T;
   const big = $('.big');
-  const storyEl = $('.story');
   const bubble = $('.bubble');
   const sub = $('.sub');
   const dramaEl = $('.drama') as HTMLElement;
@@ -261,13 +270,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let myBlob: THREE.Mesh | null = null;
   let shadowSize = 0;
   let goalRing: THREE.Mesh | null = null;
-  /** Misión del cartel (1 correr, 2 trepar: se pasa a la 2 al volver a la zona de armado). */
-  // `?mision=2|3|4` arranca en esa etapa (`?mision2`: el nombre viejo de la 2).
+  /** Etapa (`STAGES`). */
+  // `?mision=2|3|4|5` arranca en esa etapa (`?mision2`: el nombre viejo de la 2).
   const query = new URLSearchParams(location.search);
-  let level = query.has('mision2') ? 2 : THREE.MathUtils.clamp(Math.round(Number(query.get('mision')) || 1), 1, MISSIONS.length);
+  let level = query.has('mision2') ? 2 : THREE.MathUtils.clamp(Math.round(Number(query.get('mision')) || 1), 1, STAGES.length);
   let paper: PaperId = 'selva';
-  /** Brazos de tu chizito al entrar (la torta, en la misión 2, los pide). */
-  let armsN = 0;
   /** La cara de ketchup en versión preocupada (para la caída); se arma al entrar. */
   let face: WorriedFace | null = null;
   /** Llegó a la torta: la cámara la mira de abajo hacia arriba. */
@@ -287,7 +294,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   let bigT = 0;
   let subT = 0;
   let told = { up: 0, cover: 0 };
-  let story: { lines: string[]; back?: boolean; then?: () => void } | null = null;
   /** LA PRESENTACIÓN (la primera vez): planos de cine con subtítulos; Espacio, Enter o Esc la saltean. */
   let film: { t: number; shot: number; then: () => void } | null = null;
   let filmSeen = false;
@@ -354,27 +360,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     dramaT = secs;
     sub.classList.remove('on');
   };
-  const tell = (id: string, then?: () => void): void => {
-    const sc = STORY[id];
-    if (!sc) return then?.();
-    if (sc.goal) $('.goal span').textContent = sc.goal;
-    story = { lines: [...sc.lines], back: sc.back, then };
-    storyEl.querySelector('span')!.textContent = story.lines[0];
-    storyEl.classList.add('on');
-  };
-  const advanceStory = (): void => {
-    if (!story) return;
-    story.lines.shift();
-    if (story.lines.length) {
-      storyEl.querySelector('span')!.textContent = story.lines[0];
-      return;
-    }
-    const then = story.then;
-    story = null;
-    storyEl.classList.remove('on');
-    then?.();
-  };
-
   const endFilm = (): void => {
     if (!film) return;
     const then = film.then;
@@ -759,16 +744,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
         arrive = { t: 0 };
         big.classList.remove('on');
         bigT = 0;
-        if (level === 1 || armsN < 2) tell('torta', () => (arrive = null));
-        else tell('torta2', () => openClimb());
-      }
-      if (e.type === 'won' && level === 1) {
-        // Volvió a la zona de armado: a ponerle brazos (la misión 2).
-        a.play('logro', 0.7);
-        tell('armado', () => {
-          level = 2;
-          controller.close();
-        });
       }
     }
   };
@@ -790,7 +765,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     const a = (e.target as HTMLElement).dataset.a;
     if (a === 'again') start();
     if (a === 'exit') {
-      if (flight) level = 1; // terminó la historia
+      if (flight) level = RUN; // terminó la historia
       controller.close();
     }
   });
@@ -875,19 +850,18 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     fall = null;
   };
 
-  /** La misión según la etapa: 1 = ir a la torta y volver a la zona de armado; 2 = ir a la torta con brazos. */
+  /** Cruzar la mesa hasta la torta. */
   const buildMission = (plats: Plat[], puddles: { x: number; z: number; r: number }[], kidSpot: KidSpot): Mission => {
     const t = ROOM.table;
     const torta = { kind: 'goto' as const, id: 'torta', x: CAKE.x, z: CAKE.z, r: CAKE.r + 0.04 };
-    const armado = { kind: 'goto' as const, id: 'armado', x: ARMADO.x, z: ARMADO.z, r: ARMADO.r };
     return {
-      id: level === 1 ? 'a-la-torta-y-volver' : 'a-la-torta-con-brazos',
+      id: 'a-la-torta',
       start: { x: ARMADO.x, z: ARMADO.z, heading: Math.atan2(CAKE.x - ARMADO.x, ARMADO.z - CAKE.z) }, // de cara a la torta
       bounds: { x0: ROOM.cx - t.halfW, x1: ROOM.cx + t.halfW, z0: t.zBack, z1: t.zFront },
       plats,
       puddles,
       lanes: [], // sin confites rodando (Franco: "sacá los confites girantes")
-      steps: level === 1 ? [torta, armado] : [torta],
+      steps: [torta],
       kid: kidSpot,
       seed: 7,
     };
@@ -896,27 +870,26 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
   /** Deja todo como estaba: piezas juntas y lo empujado en su lugar. */
   /** LA ESCALADA (y la cima y el esquí): mientras dura, la aventura no avanza (`climbMode.ts`). */
   let climbM: ClimbMode | null = null;
-  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, blocks: mi!.plats.filter((p) => !p.gone), arrived, keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo) });
-  const openClimb = (): void => {
+  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, blocks: mi!.plats.filter((p) => !p.gone), arrived: () => next(WAR), summitDone: () => next(SKI), keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo) });
+  const openClimb = (stage: 'climb' | 'ski' = 'climb'): void => {
     arrive = null;
     ui.classList.remove('cine');
-    climbM = startClimb(modeCtx());
+    climbM = startClimb(modeCtx(), stage);
   };
-  /** La vianda sana le cortó el paso: LA PELEA (los tres rivales). Ganando, sigue la historia; si no, a rearmarse (misión 3). */
-  const arrived = (): void => {
+  /** Terminó una etapa: vuelve al constructor a REARMARSE para la que sigue. */
+  const next = (l: number): void => {
     controller.close();
-    level = 3;
-    startWar();
+    level = l;
   };
   const startWar = (): void => {
     const fight = window.__fight;
     if (!fight) return;
     fight.onClose = (won) => {
-      if (won) level = 4;
+      if (won) level = FLY;
     };
     void fight.open();
   };
-  /** EL VUELO (misión 4): del borde de la mesa a la caja del kiosco. Fin de la historia: la próxima vez arranca de nuevo. */
+  /** EL VUELO (etapa 5): del borde de la mesa a la caja del kiosco. Fin de la historia: la próxima vez arranca de nuevo. */
   let flight: FlyMode | null = null;
   const openFly = (): void => {
     flight = startFly({ ...modeCtx(), paper, side: com[1], arrived: () => end('¡DE VUELTA AL KIOSCO!', 'Todos los chizitos, sanos, salvos y tostaditos. Mañana los compra alguien que los quiera.', true) });
@@ -969,24 +942,21 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     game().stage.camera.setFocalLength(20);
     $('.end').classList.remove('on');
     sub.classList.remove('on');
-    const go = (): void => say('¡A CORRER!<small>la torta está al fondo, a la derecha · ojo con el nene</small>', 2.2);
-    if (level === 4) openFly();
-    else if ((level === 1 || query.has('pelicula')) && !filmSeen) {
+    const go = (): void => say('¡A LA TORTA!', 1.8);
+    if (level === FLY) openFly();
+    else if (level === CLIMB) openClimb();
+    else if (level === SKI) openClimb('ski');
+    else if (query.has('pelicula') && !filmSeen) {
       filmSeen = true;
-      $('.goal span').textContent = STORY.intro.goal!;
       film = { t: 0, shot: -1, then: go };
-    } else if (level === 1) tell('intro', go);
-    else {
-      $('.goal span').textContent = 'Volvé a la TORTA (ahora tenés brazos)';
-      say('¡A LA TORTA!<small>ojo con el nene</small>', 2);
-    }
+    } else go();
   };
 
 
   const update = (dt: number): void => {
     if (!s || !mi || !view || !kid) return;
     const g = game();
-    if (climbM && !story) {
+    if (climbM) {
       // Trepando: el nene sigue comiendo (no mira para arriba).
       eatT += dt;
       // Volando lo sigue con la mirada: ¿un chizito en un avión?
@@ -1003,10 +973,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (dramaT > 0 && (dramaT -= dt) <= 0) dramaEl.classList.remove('on');
       return;
     }
-    if (!story && !arrive && !fall && !film) {
+    if (!arrive && !fall && !film) {
       acc += dt;
       let n = 0;
-      while (acc >= ADV.dt && n < 6 && !story && !fall) {
+      while (acc >= ADV.dt && n < 6 && !fall) {
         acc -= ADV.dt;
         n++;
         stepAdventure(s, mi, readInput());
@@ -1207,7 +1177,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       $('.clock small').textContent = `${Math.hypot(stp.x - s.x, stp.z - s.z).toFixed(1).replace('.', ',')} m`;
     }
     // ── Cámara ──
-    const front = !!story && !story.back && !arrive;
     // CÁMARA: una sola, alta y detrás, que mira siempre hacia la META (la meta queda arriba en la pantalla). Gira despacio y sólo
     // caminando; si detrás tiene algo alto (la torta), espera a que se aleje. Mientras se mantienen las mismas flechas él sigue
     // derecho aunque la cámara gire (`aimYaw`). El mouse la gira a mano; la rueda y la C la alejan hasta ver casi toda la mesa.
@@ -1346,10 +1315,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       rate = 3;
       lens = 20 - 7 * k2;
       cine = true;
-    } else if (front) {
-      tp = new THREE.Vector3(s.x, s.y + tall * 0.6, s.z).addScaledVector(f, 0.15).add(new THREE.Vector3(0, 0.012, 0));
-      tl = new THREE.Vector3(s.x, s.y + tall * 0.55, s.z);
-      rate = 3;
+      // Se la ve entera: ahora hay que REARMARSE para treparla.
+      if (arrive.t > 5.2 || edges.has('Space') || edges.has('Enter')) return next(CLIMB);
     } else if (s.cover >= 0) {
       // CUBIERTO: sobre el hombro, al costado de la cosa, espiando al nene por el borde (← → cambia de lado).
       // El chizito adelante, de espaldas a la cosa, y el nene comiendo asomado por el borde: la mirada va a la bisectriz entre
@@ -1393,7 +1360,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     cam.updateMatrixWorld();
     // Cayendo o escondido, el nene tiene que leerse: banda nítida amplia.
     g.stage.dof.focusBand = fall || s.cover >= 0 || k.phase === 'grab' || k.phase === 'toss' ? 12 : 4;
-    const focus = fall || front || k.phase === 'toss' || s.cover >= 0 ? camLook : k.phase === 'saw' ? kidHead : k.phase === 'grab' ? g.pivot.position.clone() : arrive ? new THREE.Vector3(s.x, s.y + 0.02, s.z) : new THREE.Vector3(s.x, s.y + 0.02, s.z).addScaledVector(f, 0.12);
+    const focus = fall || k.phase === 'toss' || s.cover >= 0 ? camLook : k.phase === 'saw' ? kidHead : k.phase === 'grab' ? g.pivot.position.clone() : arrive ? new THREE.Vector3(s.x, s.y + 0.02, s.z) : new THREE.Vector3(s.x, s.y + 0.02, s.z).addScaledVector(f, 0.12);
     g.stage.focusTarget.copy(focus);
     // El sol sigue al chizito: sombras nítidas donde se juega (el mapa de sombra alcanza ±0,5 m).
     const sunAt = fall ? fall.p : new THREE.Vector3(s.x, 0, s.z);
@@ -1422,7 +1389,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     prevKid = k.phase;
     // Qué hace la E acá (si hace algo): el cartel con la tecla.
     let act = '';
-    if (s.phase === 'play' && !story && !fall && !arrive) {
+    if (s.phase === 'play' && !fall && !arrive) {
       if (s.cover >= 0) act = 'SALIR<small>← → espiá</small>';
       else if (!s.goCover && s.grounded && coverSpot(s, mi)) act = 'ESCONDERTE DETRÁS';
     }
@@ -1450,7 +1417,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     if (!down) return void keys.delete(e.code);
     if (film && !e.repeat && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) return endFilm();
     if (e.code === 'Escape') return controller.close();
-    if (story && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) return advanceStory();
     if (!e.repeat) edges.add(e.code);
     keys.add(e.code);
   };
@@ -1470,22 +1436,104 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       if (t === 'pointermove' && (e as PointerEvent).buttons) mouseYaw += (e as PointerEvent).movementX * 0.006;
     }, true);
   window.addEventListener('blur', () => keys.clear());
-  // Cartel de MISIÓN en el constructor y el botón (late cuando ya está armado). Las extremidades se recuentan sólo cuando cambia
-  // la construcción (resolverla cuesta).
+  // Lo que falta, en una pastilla chica arriba a la izquierda, y el botón (late cuando ya está armado). Las extremidades se
+  // recuentan sólo cuando cambia la construcción (resolverla cuesta).
   let sig = '';
-  let counts = { legs: 0, arms: 0, face: false };
+  let needs: Needs = { model: null, legs: 0, arms: 0, skis: 0, tips: [], face: false };
   let cardHtml = '';
-  card.addEventListener('click', (e) => {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-p]')?.dataset.p as PaperId | undefined;
-    if (id) paper = id;
-  });
-  // Misión 1: sólo piernas (los brazos son sorpresa, para trepar). Una vara que caería en la zona de brazos se corre sola hacia
-  // abajo, a la de las piernas: nunca se rechaza un clavado.
+  const coach = new Coach();
+  /** Etapa en la que apretó SALTAR (arma libre hasta la que sigue) y paso que se muestra. */
+  let skipped = 0;
+  let coachNow: CoachStep | null = null;
+  coach.onCard = () => game().audio.play('drop', 0.8);
+  coach.onAction = (a) => {
+    const g = game();
+    g.audio.play('pick', 0.5);
+    if (a === 'skip') skipped = level;
+    if (a === 'done') g.interaction.finishDrawing();
+    if (a === 'selva' || a === 'servilleta') paper = a;
+    coachTick();
+  };
+  /** Lo que ocupa en la pantalla una caja del mundo (o un punto con radio, en píxeles). */
+  const holeOf = (pts: THREE.Vector3[], pad: number): Hole => {
+    const cam = game().stage.camera;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const p of pts) {
+      const v = p.clone().project(cam);
+      xs.push(((v.x + 1) / 2) * innerWidth);
+      ys.push(((1 - v.y) / 2) * innerHeight);
+    }
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx: (x1 - x0) / 2 + pad, ry: (y1 - y0) / 2 + pad };
+  };
+  const boxPts = (o: THREE.Object3D): THREE.Vector3[] => {
+    const b = new THREE.Box3().setFromObject(o);
+    return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+  };
+  /** Un pedazo del chizito (a lo largo, de `x0` a `x1` en medios largos; `side` −1/0/1 = una mitad o todo el ancho). */
+  const bodyHole = (x0: number, x1: number, side: number, pad: number): Hole => {
+    const root = game().construction.root.object;
+    const half = root.userData.half as number;
+    const w = half * 0.46;
+    return holeOf([x0, x1].flatMap((x) => (side ? [0, side * w] : [-w, w]).map((y) => root.localToWorld(new THREE.Vector3(x * half, y, half * 0.3)))), pad);
+  };
+  const coachStep = (): CoachStep | null => {
+    const g = game();
+    const I = g.interaction;
+    const st = STAGES[level - 1];
+    if (skipped === level || !I.enabled || !g.picker) return null;
+    const bowl = (label: string, ...types: string[]): CoachStep => ({ id: 'bowl:' + types.join(), label, holes: types.flatMap((k) => (g.picker.bowls.get(k) ? [holeOf(boxPts(g.picker.bowls.get(k)!), 14)] : [])) });
+    if (I.drawing) return { id: 'draw', label: needs.face ? '' : 'DIBUJÁ', press: true, holes: [bodyHole(-0.3, 1, 0, 46)], button: needs.face ? ['done', '¡LISTO!'] : undefined };
+    if (!needs.face) return { ...bowl('KETCHUP', KETCHUP_BOWL), card: { id: 'face', text: 'HACELE UNA CARA' } };
+    const b = btn.getBoundingClientRect();
+    const go: CoachStep = { id: 'go', label: '¡DALE!', holes: [{ x: b.x + b.width / 2, y: b.y + b.height / 2, rx: b.width / 2 + 16, ry: b.height / 2 + 16 }] };
+    if (level === FLY) return { ...go, card: { id: 'stage5', text: st.card, buttons: Object.entries(PAPER_TEXT).map(([k, [n, d]]) => [k, n, d]) } };
+    const card = { id: `stage${level}`, text: st.card };
+    if (level === WAR) return { id: 'war', card };
+    const rods = level === RUN ? ['palito'] : ['palito', 'escarbadientes', 'chupetin', 'palito-selva'];
+    const rodLabel = level === RUN ? 'PALITO' : 'ELEGÍ';
+    const held = I.holdingType;
+    /** La sección que falta: el lado que todavía no tiene ninguna. */
+    const limbStep = (role: 'leg' | 'arm'): CoachStep => {
+      if (!held || !RODS.has(held)) return { ...bowl(rodLabel, ...rods), card };
+      const has = new Set(needs.model?.limbs.filter((l) => l.role === role).map((l) => l.side));
+      const side = has.has('L') ? -1 : 1; // izquierda = +Y del chizito
+      return { id: role + side, label: 'MANTENÉ', press: true, holes: [role === 'leg' ? bodyHole(-0.95, -0.3, side, 26) : bodyHole(-0.1, 0.5, side, 26)] };
+    };
+    if (needs.legs < 2) return limbStep('leg');
+    if (st.need === 'arm' && needs.arms < 2) return limbStep('arm');
+    if (st.need === 'ski' && !stageReady('ski', needs)) {
+      if (!held || !pieces.get(held).ski) return { ...bowl('ELEGÍ', 'papita', 'nacho', 'palito-selva'), card };
+      const at = needs.tips.map((id) => {
+        const o = g.construction.nodes.get(id)!.object;
+        return holeOf([new THREE.Vector3().setFromMatrixPosition(tailFrame(o)).applyMatrix4(o.matrixWorld)], 74);
+      });
+      return { id: 'feet', label: 'MANTENÉ', press: true, holes: at };
+    }
+    return go;
+  };
+  const coachTick = (): void => {
+    if (btn.hidden) return coach.show((coachNow = null));
+    // Con el botón del mouse apretado no se cambia nada (soltarlo caería sobre el velo y no sobre el chizito).
+    if (coachNow && game().interaction.gesturing) return;
+    recount();
+    coach.show((coachNow = coachStep()));
+  };
+  const recount = (): void => {
+    const g = game();
+    const now = [...g.construction.nodes.values()].map((n) => `${n.data.id}:${n.data.depth.toFixed(3)}`).join('|');
+    if (now === sig) return;
+    sig = now;
+    needs = adventureNeeds(g, pieces);
+  };
+  // Etapa 1: sólo piernas (los brazos, para trepar). Una vara que caería en la zona de brazos se corre sola hacia abajo, a la de las
+  // piernas: nunca se rechaza un clavado.
   const RODS = new Set(['palito', 'escarbadientes', 'palito-selva', 'chupetin']);
   const steer = (type: string, hit: SurfaceHit): SurfaceHit => {
     const g = game();
     const root = g.construction.root;
-    if (level !== 1 || !RODS.has(type) || hit.node !== root) return hit;
+    if (level !== RUN || skipped === RUN || !RODS.has(type) || hit.node !== root) return hit;
     const half = root.object.userData.half as number;
     const p = root.object.worldToLocal(hit.point.clone());
     if (zoneOf(p.x, half) !== 'arm') return hit;
@@ -1494,25 +1542,22 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     return g.picker.pickSurface(v.x, v.y) ?? hit;
   };
   window.setInterval(() => {
-    game().interaction.steer = steer;
-    btn.hidden = open || (document.getElementById('cf-btn')?.hidden ?? true);
-    card.hidden = btn.hidden;
-    if (btn.hidden) return;
     const g = game();
-    const now = [...g.construction.nodes.values()].map((n) => `${n.data.id}:${n.data.depth.toFixed(3)}`).join('|');
-    if (now !== sig) {
-      sig = now;
-      const need = adventureNeeds(g, pieces, level === 1);
-      counts = { legs: need.legs, arms: need.arms, face: need.face };
-    }
-    const m = MISSIONS[Math.min(level, MISSIONS.length) - 1];
-    const have = Math.min(2, m.role === 'leg' ? counts.legs : counts.arms);
-    const html = `<div><b class="t">MISIÓN ${m.n}</b><h3>${m.title}</h3><p>${m.text}</p></div><div><div class="chk${counts.face ? ' ok' : ''}"><i></i><span>Dibujale una CARA con el ketchup</span><em>${counts.face ? '1/1' : '0/1'}</em></div><div class="chk${have >= 2 ? ' ok' : ''}"><i></i><span>${m.need}</span><em>${have}/2</em></div>${level === 4 ? `<div class="paper">${(Object.keys(PAPER_TEXT) as PaperId[]).map((id) => `<button data-p="${id}" class="${id === paper ? 'on' : ''}"><b>${PAPER_TEXT[id][0]}</b><small>${PAPER_TEXT[id][1]}</small></button>`).join('')}</div>` : ''}${level === 1 && counts.arms > 0 ? '<div class="chk"><i></i><span>Todavía SIN BRAZOS (son para la torta)</span><em>✕</em></div>' : ''}</div>`;
-    // Se compara con lo último que se puso: el navegador reescribe el HTML y siempre daría distinto (perdería el clic).
+    g.interaction.steer = steer;
+    g.interaction.skiing = level === SKI;
+    btn.hidden = open || (document.getElementById('cf-btn')?.hidden ?? true);
+    coachTick();
+    card.hidden = btn.hidden || coach.open;
+    if (btn.hidden) return;
+    recount();
+    const st = STAGES[level - 1];
+    const chk = (name: string, have: number, of: number): string => `<span class="${have >= of ? 'ok' : ''}">${name} ${Math.min(have, of)}/${of}</span>`;
+    const html = [chk('CARA', needs.face ? 1 : 0, 1), chk('PIERNAS', needs.legs, 2), st.need === 'arm' ? chk('BRAZOS', needs.arms, 2) : '', st.need === 'ski' ? chk('ESQUÍES', needs.skis, needs.skis + needs.tips.length || 2) : ''].join('');
+    // Se compara con lo último que se puso: el navegador reescribe el HTML y siempre daría distinto.
     if (cardHtml !== html) card.innerHTML = cardHtml = html;
-    btn.textContent = GO[level - 1];
-    btn.classList.toggle('ready', counts.face && (level === 1 ? counts.legs >= 2 && counts.arms === 0 : counts.arms >= 2));
-  }, 250);
+    btn.textContent = st.go;
+    btn.classList.toggle('ready', stageReady(st.need, needs));
+  }, 120);
 
   /** Las lucecitas son de la arena de la pelea: acá se verían flotando. */
   const setBulbs = (on: boolean): void => {
@@ -1524,11 +1569,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     open(): void {
       const g = game();
       if (open || g.rig.inIntro) return;
-      const need = adventureNeeds(g, pieces, level === 1);
-      if (need.why || !need.model) return;
-      if (level === 3) return startWar();
+      const need = adventureNeeds(g, pieces);
+      if (!need.model || !stageReady(STAGES[level - 1].need, need)) return;
+      if (level === WAR) return startWar();
       model = need.model;
-      armsN = need.arms;
       for (let k = 0; k < 2; k++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
       const cam = g.stage.camera;
       const fightOnly = g.stage.scene.getObjectByName('solo-pelea');
@@ -1672,13 +1716,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
       }
       saved = null;
       s = null;
-      story = null;
       arrive = null;
       g.stage.camera.up.set(0, 1, 0);
       keys.clear();
       document.body.classList.remove('adv');
       ui.classList.remove('on');
-      storyEl.classList.remove('on');
       $('.end').classList.remove('on');
       big.classList.remove('on');
       sub.classList.remove('on');
@@ -1690,34 +1732,19 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; open
     climb: () => climbM,
     climbStart: () => openClimb(),
     debug: () => ({ foot, bodyY, roll, feet: feet.map((f) => ({ p: f.p.toArray(), planted: f.planted, swing: !!f.swing, reach: f.reach, rad: f.rad, rigid: f.rigid, ground: groundY(f.p.x, f.p.z) })) }),
-    /** Para pruebas: avanza `n` pasos con una entrada fija (sin dibujar); también pasa la historia. */
+    /** Para pruebas: avanza `n` pasos con una entrada fija (sin dibujar). */
     step(n: number, inp: AdvInput): void {
-      while (story) advanceStory();
       for (let i = 0; i < n && s && mi && !fall; i++) {
         stepAdventure(s, mi, inp);
         onEvents();
-        while (story) advanceStory();
       }
     },
   };
-  // Sin cara o sin dos piernas no se corre: se avisa qué falta.
+  // Si falta algo, vuelve el tutorial, que lo señala.
   btn.addEventListener('click', () => {
-    const { why } = adventureNeeds(game(), pieces, level === 1);
-    if (why) {
-      const nag = document.getElementById('cf-nag');
-      if (nag) {
-        nag.textContent = why;
-        nag.classList.remove('on');
-        void nag.offsetWidth;
-        nag.classList.add('on');
-        window.setTimeout(() => {
-          nag.classList.remove('on');
-          nag.textContent = '¡Usá el ketchup para dibujarle un rostro!';
-        }, 4200);
-      }
-      return;
-    }
+    if (!stageReady(STAGES[level - 1].need, adventureNeeds(game(), pieces))) skipped = 0;
     controller.open();
+    coachTick();
   });
   return controller;
 }

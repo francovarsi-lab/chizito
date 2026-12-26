@@ -40,6 +40,8 @@ export interface ClimbCtx extends RigCtx {
   cine(on: boolean): void;
   /** Cosas de la mesa: las que asoman de la montaña son obstáculos. */
   blocks: { x: number; z: number; r: number; top: number }[];
+  /** Prendió el globo y la torta se derrite: a ponerse los ESQUÍES. */
+  summitDone(): void;
   /** Llegó abajo con la vela. */
   arrived(): void;
   keys: Set<string>;
@@ -99,7 +101,7 @@ const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (
 const sm = THREE.MathUtils.smoothstep;
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function startClimb(ctx: ClimbCtx): ClimbMode {
+export function startClimb(ctx: ClimbCtx, stage: 'climb' | 'ski' = 'climb'): ClimbMode {
   const g = ctx.game();
   const scene = g.stage.scene;
   const cam = g.stage.camera;
@@ -867,9 +869,15 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     g.stage.focusTarget.copy(shot === 3 ? bowlAt : c);
     sunTo(shot === 5 ? hill.point(slope.len * 0.4, 0) : topC);
     crumbs.update(dt);
-    if (sT > SUM.go) startRun();
+    if (sT > SUM.go) toSkis();
   };
   let gripFrac = 0.4;
+
+  /** De la cima se vuelve al constructor: para bajar hay que ponerse los ESQUÍES. */
+  const toSkis = (): void => {
+    mode = 'done';
+    ctx.summitDone();
+  };
 
   // ═════════ LA BAJADA ═════════
   const startRun = (): void => {
@@ -1104,7 +1112,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       stepClimb(s, world, { lr: inp.lr, down: inp.down, up: inp.up, hand: inp.hand, skip: inp.jump });
       climbEvents();
     } else if (mode === 'summit') {
-      if (inp.jump && sT > 0.6) startRun();
+      if (inp.jump && sT > 0.6) toSkis();
     } else if (mode === 'slope' && run) {
       stepSlope(run, slope, { lr: -inp.lr, tuck: inp.down, brake: inp.up, jump: inp.jump });
       slopeEvents();
@@ -1113,7 +1121,8 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
 
   return {
     update(dt) {
-      if (warm && !--warm) hill.melt(0);
+      if (stage === 'ski' && mode === 'climb') startRun();
+      if (warm && !--warm && mode === 'climb') hill.melt(0);
       const inp = input();
       // La caída va en cámara lenta (motor y dibujo): da tiempo a ver el vacío y a atajarse en un borde.
       acc += mode === 'climb' && s.phase === 'fall' ? dt * 0.4 : dt;

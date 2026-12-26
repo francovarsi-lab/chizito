@@ -12,6 +12,8 @@ page.on('pageerror', (e) => ok(false, e.message));
 const boot = async (q) => {
   await page.goto(`http://localhost:5173/?capture&seed=3&calidad=5${q}`);
   await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 300000 });
+  // Acá se prueba el clavado suelto: sin el velo del tutorial (que tiene su prueba: coach-test.mjs).
+  await page.addStyleTag({ content: '#coach{display:none!important}' });
   await page.waitForTimeout(400);
 };
 const frames = (n) => page.evaluate((n) => { window.__chizito.renderFrames(n); }, n);

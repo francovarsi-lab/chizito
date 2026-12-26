@@ -9,7 +9,8 @@ export class Overlay {
   private readonly factCard: HTMLElement;
   private readonly factText: HTMLElement;
   private factTimer = 0;
-  hidden = false;
+  /** Sin textos sueltos por la pantalla (pedido de Franco): lo que hay que hacer lo dice el tutorial. H los prende. */
+  hidden = true;
 
   constructor() {
     this.factCard = document.createElement('div');

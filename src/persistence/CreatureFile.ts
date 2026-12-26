@@ -231,7 +231,7 @@ function toPieceData(raw: Record<string, unknown>, pieces: PieceRegistry, parent
   // La conexión tiene que ser posible con las reglas de las piezas.
   if (mode === 'paint' && def.frame !== 'free') return null;
   if (mode === 'pierce' && !(def.canPierce && parentDef.canBePierced)) return null;
-  if (mode === 'tail' && !(def.mountsOnTail && parentDef.tailMount)) return null;
+  if (mode === 'tail' && !(def.mountsOnTail && parentDef.tailMount) && !(def.ski && parentDef.canPierce)) return null;
   if (mode !== 'paint' && mode !== 'pierce' && mode !== 'tail') return null;
   const depth = num(at.depth) ? Math.max(0, at.depth) : 0;
   const params = isObj(raw.params) ? (structuredClone(raw.params) as Record<string, unknown>) : undefined;

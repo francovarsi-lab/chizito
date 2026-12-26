@@ -138,6 +138,8 @@ export class InteractionController {
   readonly commands: CommandStack;
   /** false durante la intro: el juego no responde al mouse ni al teclado. */
   enabled = true;
+  /** Etapa del ESQUÍ (la prende la aventura): papitas, nachos y palitos de la selva van en la punta de las piernas. */
+  skiing = false;
   private active: ActivePiece | null = null;
   private rotating = false;
   private press: 'push' | 'pull' | null = null;
@@ -659,20 +661,31 @@ export class InteractionController {
 
   /** Pieza que no se clava sino que se ensarta en la cola de un palito (chizito extra). */
   private mountOnly(a: ActivePiece): boolean {
-    return !!a.def.mountsOnTail && !a.def.canPierce;
+    return (!!a.def.mountsOnTail && !a.def.canPierce) || (this.skiing && !!a.def.ski);
   }
 
   /** Palito (u otra pieza `tailMount`) clavado bajo el cursor con la cola libre, o null. */
   private pickFreeTail(): PieceNode | null {
     const p = this.d.input.pointer;
+    if (this.skiing && this.active?.def.ski) {
+      // La vara es finita: vale la punta libre más cercana al cursor.
+      let best: { n: PieceNode; d: number } | null = null;
+      for (const n of this.d.construction.nodes.values()) {
+        const def = this.d.pieces.get(n.data.type);
+        if (!def.canPierce || def.canBePierced || n.parent !== this.d.construction.root || n.children.some((c) => c.data.mount === 'tail')) continue;
+        const v = new THREE.Vector3().setFromMatrixPosition(tailFrame(n.object)).applyMatrix4(n.object.matrixWorld).project(this.d.camera);
+        const d = Math.hypot((v.x - p.ndcX) * this.d.camera.aspect, v.y - p.ndcY);
+        if (d < 0.32 && (!best || d < best.d)) best = { n, d };
+      }
+      return best?.n ?? null;
+    }
     const node = this.d.picker.pickPlaced(p.ndcX, p.ndcY);
     if (!node || !this.d.pieces.get(node.data.type).tailMount) return null;
     return node.children.some((c) => c.data.mount === 'tail') ? null : node;
   }
 
-  /** Acomoda la pieza (local al palito) acostada sobre la punta, de cara a la cámara. */
-  private presentPose(a: ActivePiece): void {
-    const P = a.mount!.object;
+  /** Dónde va la pieza (`targetPos`/`targetQuat`, en el marco del palito `P`): acostada sobre la punta, de cara a la cámara. */
+  private presentPose(a: ActivePiece, P: THREE.Object3D): void {
     const tail = this.tmpV.setFromMatrixPosition(tailFrame(P));
     const r = a.def.dimensions.thickness / 2;
     // Centro de la pieza (en su marco) para presentarla centrada, sea 'centered' o 'tip', a pocos mm
@@ -687,11 +700,13 @@ export class InteractionController {
     x.addScaledVector(y, -x.dot(y));
     if (x.lengthSq() < 1e-6) x.set(1, 0, 0);
     x.normalize();
-    const z = new THREE.Vector3().crossVectors(x, y);
-    this.targetQuat.setFromRotationMatrix(this.tmpM.makeBasis(x, y, z));
+    if (this.skiing && a.def.ski) {
+      // Esquí: acostado contra la punta de la pierna (su lado fino, Z, a lo largo de la vara) y con la trompa hacia el frente.
+      const f = new THREE.Vector3(...BUILDER_FACE).transformDirection(this.d.construction.root.object.matrixWorld).applyQuaternion(inv);
+      f.addScaledVector(y, -f.dot(y)).normalize();
+      this.targetQuat.setFromRotationMatrix(this.tmpM.makeBasis(new THREE.Vector3().crossVectors(f, y), f, y));
+    } else this.targetQuat.setFromRotationMatrix(this.tmpM.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
     this.targetPos.copy(wantCenter).sub(center.clone().applyQuaternion(this.targetQuat));
-    a.object.position.copy(this.targetPos);
-    a.object.quaternion.copy(this.targetQuat);
   }
 
   /** Apretar un palito con la aceituna en la mano: se la pone sobre la punta y le entra derecho por el medio. */
@@ -701,8 +716,10 @@ export class InteractionController {
     a.mount = node;
     node.object.attach(a.object);
     setGhost(a.object, null);
-    this.presentPose(a);
+    this.presentPose(a, node.object);
     const obj = a.object;
+    obj.position.copy(this.targetPos);
+    obj.quaternion.copy(this.targetQuat);
     obj.updateMatrixWorld(true);
     const up = new THREE.Vector3(0, 1, 0).transformDirection(node.object.matrixWorld);
     const from = new THREE.Vector3().setFromMatrixPosition(tail).applyMatrix4(node.object.matrixWorld);
@@ -800,6 +817,7 @@ export class InteractionController {
       const cos = Math.cos(a.aim.tiltX) * Math.cos(a.aim.tiltY);
       return Math.min(max, a.def.depthStop(a.seed, cos));
     }
+    if (this.skiing && a.def.ski) return a.def.ski;
     const tailY = new THREE.Vector3().setFromMatrixPosition(tailFrame(a.mount.object)).y;
     return Math.max(0.004, tailY - a.mount.data.depth - 0.003);
   }
@@ -951,6 +969,19 @@ export class InteractionController {
     this.state = InteractionState.DRAWING;
     this.emit('pick', null);
     this.d.overlay.hint('drawing', 'mantené apretado y pasá por las piezas para ponerles ketchup · Shift + mantener borra · Esc lo deja', 6500);
+  }
+
+  get drawing(): boolean {
+    return this.state === InteractionState.DRAWING;
+  }
+
+  /** El botón del mouse está haciendo algo (clavar, pintar o girar). */
+  get gesturing(): boolean {
+    return this.state === InteractionState.INSERTING || this.drawPress || this.rotating;
+  }
+
+  finishDrawing(): void {
+    if (this.drawing) this.stopDrawing();
   }
 
   private stopDrawing(): void {
@@ -1314,7 +1345,15 @@ export class InteractionController {
     const p = input.pointer;
     const k = 1 - Math.exp(-dt * 16);
     const hit = this.mountOnly(a) ? null : this.rotating ? this.hover : this.pickEntry();
-    if (hit) {
+    const leg = this.skiing && a.def.ski && !this.rotating ? this.pickFreeTail() : null;
+    if (leg) {
+      // Esquí: se ve ya puesto en el pie, a punto de entrar.
+      this.hover = null;
+      this.presentPose(a, leg.object);
+      this.targetPos.applyMatrix4(leg.object.matrixWorld);
+      this.targetQuat.premultiply(leg.object.getWorldQuaternion(this.tmpQ));
+      setGhost(a.object, 0.55);
+    } else if (hit) {
       // Previsualización: tal como va a quedar, la punta apenas afuera.
       if (!this.hover) this.hoverNormal.copy(hit.normal);
       else this.hoverNormal.lerp(hit.normal, 1 - Math.exp(-dt * 22)).normalize();

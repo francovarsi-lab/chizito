@@ -83,6 +83,8 @@ export interface PieceDefinition {
   tailMount?: boolean;
   /** Se agarra del bowl y se ensarta en la cola libre de una pieza `tailMount` (chizito extra). */
   mountsOnTail?: boolean;
+  /** Sirve de ESQUÍ: en la etapa del esquí se ensarta, acostada, en la punta de una pierna. Cuánto entra (m). */
+  ski?: number;
 
   /** Puede atravesar otras piezas (palito: sí; papita: entra de canto). */
   canPierce: boolean;

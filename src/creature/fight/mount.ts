@@ -38,7 +38,7 @@ export interface Game {
   pivot: THREE.Group;
   rig: CameraRig;
   construction: Construction;
-  interaction: Pick<InteractionController, 'enabled' | 'hideFront' | 'steer'>;
+  interaction: Pick<InteractionController, 'enabled' | 'hideFront' | 'steer' | 'skiing' | 'gesturing' | 'drawing' | 'holdingType' | 'finishDrawing'>;
   picker: Picker;
   audio: AudioManager;
   assets: AssetRegistry;
