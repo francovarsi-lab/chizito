@@ -240,17 +240,18 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
   de ketchup (el 31 no arranca, con aviso; el cargador descarta los de más con aviso).
 
 ## Intro
-- Al abrir: plano general de la habitación (`CameraRig.startIntro`, 26 mm) y el título "CUMPLEAÑITO" (2026-12-26): es la GUIRNALDA del
-  cumpleaños, once banderines de papel con una letra cada uno, todas iguales, SIN contornos ("los contornos hacen que no parezca
-  algo positivo") (`ui/Title.ts` + CSS `#title`). Al tocar, se suelta el hilo y los banderines caen.
-- LA PELÍCULA (`adventure/prologue.ts`, 20 planos, 66 s, siempre después del título; ESPACIO la saltea): los chizitos esperan en el
-  bowl; en la COCINA (`adventure/kitchen.ts`, decorado aparte en z = 24, se arma con el título en pantalla y se tira al terminar)
-  el tío nostálgico avisa que dejó los chizitos y los padres jipis le dicen que no (cumpleaños SANO); pasan las horas (11, 14, 18) y
-  nadie los toca; el padre tuesta café ("crudos, no los quiere nadie; tostados, todos") → "¡NECESITAMOS FUEGO!" → la vela → "Voy yo".
+- Al abrir, el título "CUMPLEAÑITO" (`ui/Title.ts` + CSS `#title`): la guirnalda SOLA contra la pared amarilla, sin la mesa detrás (Franco,
+  2026-12-26): letras de cartulina recortada (Chango), dos hilos con broches de madera y el sol de la ventana. Sin contornos.
+- LA HISTORIETA (`adventure/comic.ts`, después del título; "hagamos un storytelling antes… diálogos, viñetas"): para qué nace un chizito y
+  qué le pasa si nadie lo come (el tacho). Clic = siguiente, ESPACIO saltea. Las viñetas (`public/assets/comic/1…6.jpg`) son fotos de los
+  modelos del juego con tinta y trama: `node scripts/comic-shots.mjs` y `python3 scripts/comic-ink.py`.
+- LA PELÍCULA (`adventure/prologue.ts`, 24 planos, después de la historieta; ESPACIO la saltea): los chizitos esperan en el bowl; en la
+  COCINA (`adventure/kitchen.ts`, decorado aparte en z = 24, se arma con el título en pantalla y se tira al terminar) el tío nostálgico y
+  los padres jipis DISCUTEN (cumpleaños SANO; lo que sobra, a la basura: ése es el destino); pasan las horas y nadie los toca; el padre
+  tuesta café ("crudos, no los quiere nadie; tostados, todos") → "¿de dónde sacamos fuego?" → la vela → "Voy yo".
   LOS GRANDES NUNCA MUESTRAN EL ROSTRO: `neckline()` pone el borde de arriba del cuadro a la altura del cuello. Los chizitos hablan
-  de a uno (`crowd.speak`), sin cara. Un plano = un dato en `takes` (duración, frases, `draw`). La gaseosa y los chizitos son "lo que
-  dejó el tío". `?sinintro` saltea título y película; en `?capture` sólo con `&intro`. Capturas:
-  `node scripts/prologue-shots.mjs <dir> [desde,hasta,cuántas]`. Decorado y actores suben a la placa durante el título.
+  de a uno (`crowd.speak`), sin cara. Un plano = un dato en `takes` (duración, frases, `draw`). `?sinintro` saltea todo; en `?capture` sólo
+  con `&intro`. Capturas: `node scripts/prologue-shots.mjs <dir> [desde,hasta,cuántas]`. Decorado y actores suben a la placa durante el título.
 - LOS GRANDES (`adult.ts`): el modelo 3D trae mangas cortas y huecas; se pliegan adentro del hombro (`cut`/`low`) y la manga de verdad la
   hace `arm.ts` (hombro redondo, puño doblado). Laboratorio: `lab/grandes.html`.
 
@@ -478,14 +479,18 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   (la vela, 3 cuadros); cámara: acercamiento en golpes de 10+, corte de 0,6 s al súper, giro de 20° en el KO; el público (restos
   sobre la tabla, `FightSet.cheer`) salta; confeti al ganador; barra de poder partida en dos. Capturas de la pelea:
   `node scripts/fight-shot.mjs <png> [nivel] [cuadros]` (con `npm run dev`; ~4 min por captura con el WebGL por software).
-- TEXTOS: sin "NIVEL N" junto al nombre del rival, sin "¡MAREADO!", sin etiquetas en los golpes (sólo el número de daño); las
-  palabras de historieta sólo en combinaciones o golpes de 10+, como mucho una cada 3 s. 
+- TEXTOS: sin "NIVEL N" junto al nombre del rival, sin "¡MAREADO!" ni "ATONTADO", sin etiquetas en los golpes (sólo el número de daño); las
+  palabras de historieta, como mucho una cada 3 s. ¡AHÍ TENÉ! (pedido de Franco, sonido `ahi-tene`): lo dice tu chizito al embocar, una vez sí
+  y una no; las demás, sólo en combinaciones o golpes de 10+.
+- EFECTOS CON OFICIO (2026-12-27): reglas en `.claude/skills/effekseer-vfx/` (copia sólo de texto, auditada, de un repo de terceros, MIT).
+  Aplicadas en `FightFx.impact`: mancha OSCURA + corazón blanco en el mismo cuadro, estallido que se enfría (`end`), chispas en RAYAS que
+  salen HACIA DONDE VA EL GOLPE (`dir`) y frenan; bloqueado, frías y rebotan contra el que pegó.
 - GOLPES QUE SE SIENTEN (2026-12-26, "mucha más dinámica visual, efectos, golpes, sonidos"): estallido de historieta pegado al golpe
   (`pow` → `hud.impact`, un color por tipo: liviano, pesado, corte, bloqueo, poder), líneas de velocidad en los fuertes, cinta de
   estela que mira a la cámara (`trackTrails`/`drawTrails`; se congela con el golpe), patadón de cámara (`punch`), polvo al caminar, caer y
   dar pasitos, barra de vida que se sacude y viñeta roja con menos de 25 %. KO: viñeta de manga, música apagada bajo el agua
   (`audio.muffle`) y sonido `remate`. Las luces laten con la música (`audio.beat` → `set.pulse`). Capturas: `node scripts/fight-look.mjs
-  <dir> [nivel] [tecla|KO] [cuadros]` (SWING=4 para el golpe en el aire).
+  <dir> [nivel] [tecla|KO] [cuadros]` (SWING=4 para el golpe en el aire, SINHUD=1 para ver sólo lo 3D).
 - SONIDOS: ids listos para que el usuario grabe los suyos (`public/assets/sounds/<id>.ogg|mp3|wav`; si no hay archivo, suena
   un sintetizado de verdad: golpe con cuerpo + crujido, campana, bronces, voces con formantes, vapor; con compresor): `golpe`, `golpe-pesado`, `bloqueo`, `zumbido` (golpe pesado que arranca), `pifio`, `escudo` (se rompe),
   `ko`, `round`, `pelea`, `combo` (sale una combinación), `japish` (el grito ¡JAPISH!, en golpes fuertes y combinaciones),
@@ -749,24 +754,28 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   manda). No hay botón de apodo.
 
 ## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04/05) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`; lo que sigue, en `docs/ROADMAP.md`
-- EL JUEGO ARRANCA POR LA AVENTURA. SEIS ETAPAS (`STAGES` en mount.ts, `?mision=1…6`), y ANTES DE CADA UNA SE REARMA EL CHIZITO (pedido
-  central de Franco: "el objetivo es tener que armar y rearmar para diferentes objetivos"): 1 ¡A CORRER! (cara + dos piernas; cruzar
-  la mesa hasta la torta) → 2 ¡A TREPAR! (brazos; escalada, resbalón, cima, bola de fuego) → 3 ¡A ESQUIAR! (un esquí en cada pie;
-  termina en la EMBOSCADA) → 4 ¡A PELEAR! (los tres rivales) → 5 ¡A VOLAR! (qué papel hace de avión) → 6 ¡AL HORNO! (una rueda en cada
-  pie; carrera). En todas SE PUEDE PERDER. PELEAR sigue directo. Historia entera en el navegador: `node scripts/story-test.mjs [A|B]`.
+- EL JUEGO ARRANCA POR LA AVENTURA. ETAPAS (`STAGES` en mount.ts, `?mision=1…6`), y ANTES DE CADA UNA SE REARMA EL CHIZITO en la zona de
+  armado (pedido central de Franco: "el objetivo es tener que armar y rearmar para diferentes objetivos"): 1 ¡A CORRER! (cara + al menos dos
+  piernas; cruzar la mesa hasta la torta) → 2 ¡A TREPAR! (brazos, SÓLO de palitos; escalada, resbalón, cima, bola de fuego) y, sin volver a
+  armar, 3 ¡A BAJAR! (los esquíes están arriba de la torta; bajada, cruce de la mesa con reloj y EMBOSCADA; `?mision=3` entra directo) →
+  4 ¡A PELEAR! (los tres rivales) → 5 ¡A VOLAR! (qué papel hace de avión) → 6 ¡AL HORNO! (una rueda en cada pie; carrera). En todas SE PUEDE
+  PERDER. PELEAR sigue directo. CADA ARMADO SE DISTINGUE: color, ícono, frase ("AHORA ARMALO PARA…") y LUZ propia (`light` + `mood`).
+  Historia entera en el navegador: `node scripts/story-test.mjs [A|B|C]` (sin letra, las tres a la vez; C = perder).
+  OJO: la luz y la nitidez del armado se sacan con `disarm()` ANTES de abrir cualquier modo (la pelea avisa con `onOpen`): cada modo guarda y
+  apaga las luces que encuentra; por no hacerlo, la pelea quedó de día una tanda entera.
   En la etapa 1 toda vara clavada en el chizito raíz ES una pierna (si se la pone alta, se desliza sola a la zona de piernas).
 - TUTORIAL QUE TAPA LA VISTA (`adventure/coach.ts`, 2026-12-25; "no quiero texto explicativo abajo, arriba, al costado… un cartel que
   bloquee la vista y diga: hacé esto"): cartel de dos o tres palabras; después todo a oscuras menos LO QUE HAY QUE TOCAR (los agujeros
   se recortan de verdad: por el resto no pasan los clics; si dos se pisan, se achican) y una mano que señala. Qué paso toca lo decide
   `coachStep` mirando la construcción. Las ayudas viejas arrancan apagadas (H las prende); en juego las teclas se achican a los 11 s y la
   misión se va a los 8. Prueba con el mouse de verdad: `node scripts/coach-test.mjs`.
-  En una SALA contra un amigo no hay etapas ni tutorial (`inRoom`): le tapaba PELEAR al invitado (lo cuida `versus-test.mjs`).
-- LO QUE VA EN LOS PIES (`PieceDefinition.ski` / `wheel`, `InteractionController.feet`): papita, nacho y palito de la selva van de ESQUÍ;
-  esos tres y la aceituna, de RUEDA (el número es cuánto entra la pierna: hasta el eje). Se montan en la punta (`mount: 'tail'`).
+  En una SALA contra un amigo no hay etapas ni tutorial (`inRoom`): le tapaba PELEAR al invitado (lo cuida `versus-test.mjs`). Con `?dev` tampoco hay tutorial (tapaba el panel).
+- LO QUE VA EN LOS PIES (`PieceDefinition.wheel`, `InteractionController.feet`): papita, nacho, palito de la selva y aceituna van de RUEDA (el
+  número es cuánto entra la pierna: hasta el eje). Se montan en la punta (`mount: 'tail'`). Los esquíes ya no se arman: aparecen en la cima.
 - EL FRENTE ES EL FRENTE: la cara son sólo los trazos del lado de adelante (`Construction.faceStrokes()`); lo que se dibuje atrás no gira
   nada. CLAVAR ya no es automático: al apretar entra `STAB` (3,2 mm) y para hundir hay que mantener.
 - LA MESA ENTERA POR DELANTE (`ROOM.cx`): el armado quedó en la ESQUINA opuesta a la torta (la habitación está corrida `cx` a la derecha;
-  el constructor y la pelea siguen en x = 0). Por eso ya no se vuelve al armado antes de trepar. Al principio el nene mira menos
+  el constructor y la pelea siguen en x = 0). Antes de trepar SE VUELVE al armado a ponerse los brazos (pedido de Franco). Al principio el nene mira menos
   (`calm` en engine.ts: come más tiempo cuanto más lejos estás de él).
 - BRÓCOLIS SIN ALMA (`assets/procedural/broccoli.ts`): en platos por la mesa y en el del nene, caídos, con ojitos de verdura que miran la nada.
   Come BRÓCOLI: la palabra BROCOLOCO sólo existe en la pelea.
@@ -841,22 +850,25 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   Exporta también `userData.drips` (dos chorreadas largas y brillantes por piso desde el 2). (El alero se sacó.)
 - LA TORTA (2026-12-24): motor puro `climb.ts` (`node scripts/climb-test.mjs`), `slope.ts` (`slope-test.mjs`); dibujo y secuencia
   `climbMode.ts`, `slopeView.ts`, `candle.ts`, `ambush.ts` (los abre `mount.ts` al llegar con brazos; la aventura espera).
-  Capturas: `node scripts/climb-shots.mjs <dir> escalada|resbalon|cima|bajada` (se pueden correr a la vez).
-  - ESCALADA (rehecha el 2026-12-25, "el juego de escalada es muy malo"): DE PRESA EN PRESA. Las flechas dicen a cuál va la mano y ESPACIO
-    SALTA a las lejanas (aro dorado). ALMENDRA firme, ARÁNDANO que se suelta, BANANA que rebota, PALITO para descansar, OBLEAS cada
-    tres pisos (punto de control: se rajan y a la tercera se parten). Colgado se gasta el agarre. SIN VIENTO y SIN ALERO (no volver a
-    ponerlos). El cuerpo NUNCA pasa la altura de la torta: apenas la mano toca el borde, corte a la cima. Dibujo: `holdsView.ts`.
-  - EL RESBALÓN DEL 75 %: patina, la cámara CAE sola hasta la mesa y vuelve, cae de verdad y queda colgado de UNA mano; zoom al bowl (la
-    esperanza está ahí) y se levanta. Nunca lo mata; ESPACIO lo saltea.
-  - LA CIMA: abraza la vela, tironea, la levanta; los chizitos hablan de a uno ("estamos salvados") y RECIÉN DESPUÉS ven el globo. BOLA
-    DE FUEGO: el nene grita, llora y se va corriendo. Se derrite SÓLO la mitad que mira lejos de él, sobre sí misma.
-  - LA BAJADA (`slope.ts`, `slopeView.ts`, `skiMode.ts`): montaña compacta con un CAMINO DE CORNISA en zigzag. ← → giran, ↓ se agacha,
-    ↑ frena, ESPACIO salta. La LLAMA es la vida y atrás viene una OLA de yogur: quedarse quieto o frenar de más pierde. Cada esquí se
-    maneja distinto (`GEAR`).
-  - LA EMBOSCADA (`ambush.ts`): "¡HIJO! ¿QUÉ PASÓ?", la madre (sin rostro) suelta LA TABLA (`makeBoard`, la misma donde se pelea) y EL TUPPER
-    (`makeTupper`) entre él y el bowl y corre a ver al nene. Se corta la luz y bajan los tres: SÓLO pies y sombras. La tabla no queda en
-    la mesa mientras te armás para la guerra (se metería en los recipientes). OJO: al terminar cierra la aventura en medio del cuadro
-    (`if (!open) return` después de `climbM.update`).
+  Capturas: `node scripts/climb-shots.mjs <dir> escalada|resbalon|cima|bajada|cruce|emboscada` (`TRAMO=desde,hasta,cuántas`; a la vez se puede).
+  - ESCALADA (rehecha el 2026-12-27, "no funcionan los botones… no termina de subir"): DE PRESA EN PRESA y NINGÚN BOTÓN FALLA: las flechas
+    dicen hacia dónde va la mano (si queda lejos, salta sola), ESPACIO se saltea presas (gasta más), lo apretado en medio de una movida queda
+    guardado. ALMENDRA firme, ARÁNDANO que se suelta, BANANA que lo dispara, PALITO DE CANELA = descanso y punto de control. SIN plataformas,
+    SIN VIENTO y SIN ALERO (no volver a ponerlos). El cuerpo NUNCA pasa la altura de la torta: apenas la mano toca el borde, corte a la cima.
+  - EL RESBALÓN DEL 75 %: patina, la cámara CAE sola hasta la mesa y vuelve, queda colgado de UNA mano, zoom al bowl y vuelve AL MISMO LUGAR.
+    Nunca lo mata; ESPACIO lo saltea. LA CARA NO SE TOCA: sólo se deforma al caer de la mesa y cuando lo agarra el nene.
+  - LA CIMA: abraza la vela, tironea, la levanta; los chizitos hablan de a uno ("estamos salvados") y el globo aparece SOLO mientras festeja
+    (nadie lo nombra). BOLA DE FUEGO (`blaze`, llamas con `smokeAtlas(true)`): el nene grita, llora y se va corriendo.
+  - LA BAJADA (rehecha el 2026-12-27, "es casi vertical… no hay curvas y contracurvas"): LA MISMA MASA de la torta, con sus capas y sus
+    frutas, se viene abajo sobre sí misma y hacia adelante en UNA lengua derecha (71° arriba) que se acuesta en la mesa; la otra mitad queda
+    firme. Baja despacio: ← → esquiva, ↓ se tira, ↑ frena, ESPACIO salta; chocar una fruta hace perder TIEMPO, la vela no se apaga y siempre
+    hay camino libre (`safe`). Al pie se saca los esquíes y CRUZA LA MESA corriendo. Un solo reloj ("antes de que llegue la mamá", ≈ 31 s, +3 s
+    por intento); se vuelve a empezar desde donde se perdió.
+  - LA EMBOSCADA (`ambush.ts`, tiempos en `AMB`): "¡HIJO! ¿QUÉ PASÓ?", la madre (sin rostro) suelta LA TABLA (`makeBoard`, la misma donde se
+    pelea) y EL TUPPER (`makeTupper`, dice COMIDA SANA) entre él y el bowl. Se corta la luz y, a contraluz de la puerta de la cocina, bajan de
+    a uno (el brócoli cae pesado, el huevo rebota, la quinoa se vuelca grano por grano): pies, sombras y siluetas, sin cara. "En este
+    cumpleaños sólo se come… ¡SANO!" / "¿Sano? ¡Pero si yo soy RICO!" / "Al bowl no pasás." Le apagan la vela. NO dice guerra. La vela va
+    al COSTADO (tapaba la cara). OJO: al terminar cierra la aventura en medio del cuadro (`if (!open) return` después de `climbM.update`).
   - Las escenas filmadas comparten `shots.ts` (cámara con lente y temblor, sol, público, "una vez").
 - LA MANO Y EL BRAZO (`hand.ts`, `arm.ts`): UNA piel continua (campo de distancia + surface nets, 16 huesos), la misma para el nene y los
   grandes. Laboratorio: `lab/mano.html`.
@@ -875,9 +887,11 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   Teclas en tapitas con `keyHints()` (`ui/keyHints.ts`). Los cuatro botones van ARRIBA A LA
   DERECHA y el cartel de misión es bajo y a dos columnas: abajo tapaban espaditas y aceitunas, y el cartel las papitas, en una
   notebook de 1366×650. Si se agrega algo fijo, medir con esa ventana que no tape ningún recipiente.
-- SONIDO (2026-12-25): efectos y música van por CANALES APARTE (`AudioManager.graph`): la música, a la mitad, y se agacha con cada golpe
-  fuerte. Los efectos y las voces son síntesis nuestra (`python3 scripts/make-sfx.py [id…]`, después `node scripts/audio-probe.mjs --write` mide
-  y nivela). Cualquiera se pisa grabando `<id>.wav/.ogg/.mp3`.
+- SONIDO (2026-12-27, "la música no se escucha… los efectos se escuchan mucho más"): efectos y música van por CANALES APARTE
+  (`AudioManager.graph`). LA MÚSICA MANDA (0,8; con un golpe fuerte baja sólo 22 %) y suena desde el PRIMER CLIC (antes no deja el navegador).
+  Canciones propias del camino, sintetizadas (`python3 scripts/make-music.py`): `musica-cumple` (inicio y armado), `musica-mesa`, `musica-torta`.
+  Efectos y voces: `python3 scripts/make-sfx.py [id…]`, después `node scripts/audio-probe.mjs --write` mide y nivela. Cualquiera se pisa
+  grabando `<id>.wav/.ogg/.mp3`.
 - SONIDOS (2026-12-24, "son absolutamente chotos, todos"): cada acción tiene su PROPIO sintetizado (se acabaron los alias). De los de
   ElevenLabs quedan `golpe`, `golpe-pesado`, `pifio`, `round`, `globo-fuego`, `vela-levanta`, `esqui`; `pick`, `crack`, `bloqueo`, `escudo`,
   `derrite` y `ko` se sacaron a `docs/audio-viejo/` porque MEDIDOS no servían (nivel del 1–3 %, o el golpe llegaba tarde: `crack` a

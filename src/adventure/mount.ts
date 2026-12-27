@@ -51,7 +51,7 @@ import { startRace, type RaceMode } from './raceMode';
 /**
  * Las ETAPAS: antes de cada una se REARMA al chizito (el corazón del juego). `need` = qué le falta en el cuerpo; `go` = el botón.
  */
-type Part = 'leg' | 'arm' | 'ski' | 'wheel';
+type Part = 'leg' | 'arm' | 'wheel';
 interface Stage {
   go: string;
   need: Part;
@@ -207,7 +207,6 @@ export interface Needs {
   model: FighterModel | null;
   legs: number;
   arms: number;
-  skis: number;
   wheels: number;
   tips: string[];
   face: boolean;
@@ -222,19 +221,17 @@ export function adventureNeeds(g: Game, pieces: PieceRegistry): Needs {
   const limbs = (role: string): string[] => model?.limbs.filter((l) => l.role === role).map((l) => l.id) ?? [];
   const legs = limbs('leg');
   const onTip = (id: string) => g.construction.nodes.get(id)?.children.find((c) => c.data.mount === 'tail');
-  const shod = (as: 'ski' | 'wheel'): number => legs.filter((id) => pieces.get(onTip(id)?.data.type ?? 'chizito')[as]).length;
   return {
     model,
     legs: legs.length,
     arms: limbs('arm').length,
-    skis: shod('ski'),
-    wheels: shod('wheel'),
+    wheels: legs.filter((id) => pieces.get(onTip(id)?.data.type ?? 'chizito').wheel).length,
     tips: legs.filter((id) => !onTip(id)),
     face: g.construction.faceStrokes().length > 0,
   };
 }
-/** ¿Está listo para la etapa? Siempre cara y dos piernas; trepar y pelear piden brazos; bajar, un esquí en cada pie; correr contra los rivales, una rueda. */
-export const stageReady = (part: Part, n: Needs): boolean => !!n.model && n.face && n.legs >= 2 && (part === 'arm' ? n.arms >= 2 : part === 'ski' || part === 'wheel' ? n[`${part}s`] > 0 && !n.tips.length : true);
+/** ¿Está listo para la etapa? Siempre cara y dos piernas; trepar y pelear piden brazos; correr contra los rivales, una rueda. */
+export const stageReady = (part: Part, n: Needs): boolean => !!n.model && n.face && n.legs >= 2 && (part === 'arm' ? n.arms >= 2 : part === 'wheel' ? n.wheels > 0 && !n.tips.length : true);
 
 /** Pie de una pierna de apoyo: cadera y punta de reposo en el marco del chizito; dónde pisa (mundo) y su paso en el aire. */
 interface Foot {
@@ -1494,9 +1491,10 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   // Lo que falta, en una pastilla chica arriba a la izquierda, y el botón (late cuando ya está armado). Las extremidades se
   // recuentan sólo cuando cambia la construcción (resolverla cuesta).
   let sig = '';
-  let needs: Needs = { model: null, legs: 0, arms: 0, skis: 0, wheels: 0, tips: [], face: false };
+  let needs: Needs = { model: null, legs: 0, arms: 0, wheels: 0, tips: [], face: false };
   let cardHtml = '';
   const coach = new Coach();
+  const dev = query.has('dev');
   /** Etapa en la que apretó SALTAR (arma libre hasta la que sigue) y paso que se muestra. */
   let skipped = 0;
   /** En una sala contra un amigo sólo existe la pelea: ni etapas ni tutorial (le tapaba PELEAR al invitado). */
@@ -1563,8 +1561,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     };
     if (needs.legs < 2) return limbStep('leg');
     if (st.need === 'arm' && needs.arms < 2) return limbStep('arm');
-    if ((st.need === 'ski' || st.need === 'wheel') && !stageReady(st.need, needs)) {
-      if (!held || !pieces.get(held)[st.need]) return { ...bowl('ELEGÍ', 'papita', 'nacho', 'palito-selva', ...(st.need === 'wheel' ? ['aceituna'] : [])), card };
+    if (st.need === 'wheel' && !stageReady(st.need, needs)) {
+      if (!held || !pieces.get(held).wheel) return { ...bowl('ELEGÍ', 'papita', 'nacho', 'palito-selva', 'aceituna'), card };
       const at = needs.tips.map((id) => {
         const o = g.construction.nodes.get(id)!.object;
         return holeOf([new THREE.Vector3().setFromMatrixPosition(tailFrame(o)).applyMatrix4(o.matrixWorld)], 74);
@@ -1579,7 +1577,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     return go;
   };
   const coachTick = (): void => {
-    if (!arming) return coach.show((coachNow = null));
+    // Con `?dev` manda el panel del intérprete: el velo del tutorial le tapaba los botones.
+    if (!arming || dev) return coach.show((coachNow = null));
     // Con el botón del mouse apretado no se cambia nada (soltarlo caería sobre el velo y no sobre el chizito).
     if (coachNow && game().interaction.gesturing) return;
     coach.show((coachNow = coachStep()));

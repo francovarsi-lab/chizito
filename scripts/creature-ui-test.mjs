@@ -145,7 +145,7 @@ for (const [id, want] of [['S2', ['fuera del arco (160°)', 'ejecuta: estocada']
   await page.mouse.move(box.x, box.y);
   await page.mouse.wheel(0, 700);
   await page.waitForTimeout(250);
-  const sc = await page.evaluate(() => { const p = document.getElementById('cs-panel'); const head = document.querySelector('.cs-head').getBoundingClientRect(); return { top: p.scrollTop, headTop: head.top, panelTop: p.getBoundingClientRect().top }; });
+  const sc = await page.evaluate(() => { const p = document.getElementById('cs-panel'); const head = document.querySelector('.cs-head').getBoundingClientRect(); return { top: p.scrollTop, headTop: head.top, panelTop: p.getBoundingClientRect().top + p.clientTop }; });
   ok(box.scrollable && sc.top > 0, `scroll del panel con la rueda (scrollTop ${sc.top})`);
   ok(Math.abs(sc.headTop - sc.panelTop) < 1.5, 'el encabezado sigue pegado arriba mientras se desplaza');
   await page.evaluate(() => { document.getElementById('cs-panel').scrollTo(0, 0); });

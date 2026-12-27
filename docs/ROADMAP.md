@@ -1,4 +1,4 @@
-# ROADMAP — CUMPLEAÑITO (al 2026-12-26)
+# ROADMAP — CUMPLEAÑITO (al 2026-12-27)
 
 **La regla que ordena todo:** el chizito se ARMA distinto para cada objetivo. Un modo entra al juego sólo si contesta tres preguntas:
 ¿qué le clavo?, ¿cómo cambia eso lo que hace?, ¿cómo pierdo?
@@ -7,11 +7,11 @@
 
 | # | Etapa | Qué se arma | Cómo se pierde |
 |---|---|---|---|
-| – | La película: nadie los quiere, el tío, los padres sin rostro, el café, la vela | – | – |
-| 1 | ¡A CORRER! hasta la torta, sin que el nene te vea | cara + dos piernas | te ve y te revolea, o te caés de la mesa |
-| 2 | ¡A TREPAR! la torta | brazos | se acaba el agarre y te partís |
-| 3 | ¡A ESQUIAR! por la torta derretida | un esquí en cada pie | se apaga la llama o te tapa la ola |
-| 4 | ¡A PELEAR! contra los tres del tupper | armas y escudos | nocaut |
+| – | Título → historieta (para qué nace un chizito y el tacho) → película en la cocina (el tío, los padres sin rostro, el café, la vela) | – | – |
+| 1 | ¡A CORRER! hasta la torta, sin que el nene te vea | cara + al menos dos piernas | te ve y te revolea, o te caés de la mesa |
+| 2 | ¡A TREPAR! la torta | brazos de palitos | se acaba el agarre y te partís |
+| 3 | ¡A BAJAR! por la misma torta derretida y cruzar la mesa hasta el bowl | nada: los esquíes están arriba de la torta | llega la mamá (reloj) |
+| 4 | ¡A PELEAR! Lo sano contra lo rico: los tres del tupper | armas y escudos | nocaut |
 | 5 | ¡A VOLAR! a la caja del kiosco | qué papel hace de avión | te caés |
 | 6 | ¡AL HORNO! carrera por el piso | una rueda en cada pie | otro llega antes y te cierra la puerta |
 
@@ -42,8 +42,9 @@ F se puede hacer en cualquier momento y sirve para que lo pasen entre amigos.
 1. **Jugarlo con manos de verdad.** Las etapas 2, 3, 5 y 6 están probadas por un robot, no por una persona. La dificultad se ajusta con
    lo que cuente Franco: en qué lugar murió, cuántas veces, si le dio bronca de la buena o de la mala.
 2. **Sonido.** Los efectos y las voces son sintetizados por nosotros. Nada reemplaza a las voces grabadas: `madre-grito`, `tio-voz`,
-   `padre-voz`, `chizito-voz`, `nene-grito`, `japish`, `pimba`, `soplamoco`. Se pisan poniendo un archivo con ese nombre en
-   `public/assets/sounds/`. Falta una canción para la carrera: `musica-carrera`.
+   `padre-voz`, `chizito-voz`, `nene-grito`, `ahi-tene`, `japish`, `pimba`, `soplamoco`. Se pisan poniendo un archivo con ese nombre en
+   `public/assets/sounds/`. Las canciones del camino (`musica-cumple`, `musica-mesa`, `musica-torta`) son
+   nuestras y sintetizadas: si Franco hace las suyas, se pisan igual. Falta una para la carrera: `musica-carrera`.
 3. **Imagen**, por orden de lo que más se nota:
    - la luz cálida del horno pintando el piso y a los corredores en la última recta;
    - huella y polvo de las ruedas sobre el papel;
@@ -64,7 +65,10 @@ F se puede hacer en cualquier momento y sirve para que lo pasen entre amigos.
 
 ## 5. Lo que decide Franco
 
-- ¿Seguimos con **B (la perilla)** o directo con **A (el disfraz)**?
+El cuestionario se lo pasé en el chat el 2026-12-27 (no había entendido los nombres): **la perilla** = armar una torre que llegue a prender el
+horno; **el disfraz** = cruzar la cocina vestido de verdura para que los padres no se den cuenta.
+
+- ¿Primero **B (la perilla)** o **A (el disfraz)**?
 - ¿Te gusta ese final, con el nene probando uno?
 - ¿Grabás las voces o las hacemos con ElevenLabs? (gasta créditos y el plan gratis no permite uso comercial)
 - El escondite abajo del vaso: lo sacaste el 24/12. ¿Lo querés de vuelta, bien hecho, para la cocina?

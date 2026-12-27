@@ -138,8 +138,8 @@ export class InteractionController {
   readonly commands: CommandStack;
   /** false durante la intro: el juego no responde al mouse ni al teclado. */
   enabled = true;
-  /** Qué va en la punta de las piernas en esta etapa (lo dice la aventura): esquíes, ruedas o nada. */
-  feet: 'ski' | 'wheel' | null = null;
+  /** Qué va en la punta de las piernas en esta etapa (lo dice la aventura): ruedas o nada. */
+  feet: 'wheel' | null = null;
   private active: ActivePiece | null = null;
   private rotating = false;
   private press: 'push' | 'pull' | null = null;
@@ -663,7 +663,7 @@ export class InteractionController {
   private mountOnly(a: ActivePiece): boolean {
     return (!!a.def.mountsOnTail && !a.def.canPierce) || !!this.onFoot(a.def);
   }
-  /** Cuánto entra esta pieza como esquí o rueda en la punta de una pierna, si es lo que toca. */
+  /** Cuánto entra esta pieza como rueda en la punta de una pierna, si es lo que toca. */
   private onFoot(def: PieceDefinition): number | undefined {
     return this.feet ? def[this.feet] : undefined;
   }
@@ -691,7 +691,7 @@ export class InteractionController {
   /** Dónde va la pieza (`targetPos`/`targetQuat`, en el marco del palito `P`): acostada sobre la punta, de cara a la cámara. */
   private presentPose(a: ActivePiece, P: THREE.Object3D): void {
     const tail = this.tmpV.setFromMatrixPosition(tailFrame(P));
-    const wheel = this.feet === 'wheel' ? a.def.wheel : undefined;
+    const wheel = this.onFoot(a.def);
     const r = wheel ?? a.def.dimensions.thickness / 2;
     // Centro de la pieza (en su marco) para presentarla centrada, sea 'centered' o 'tip', a pocos mm
     // por encima de la punta del palito.
@@ -705,14 +705,12 @@ export class InteractionController {
     x.addScaledVector(y, -x.dot(y));
     if (x.lengthSq() < 1e-6) x.set(1, 0, 0);
     x.normalize();
-    if (this.onFoot(a.def)) {
-      // Esquí: acostado contra la punta de la pierna (su lado fino, Z, a lo largo de la vara) y con la trompa hacia el frente.
+    if (wheel) {
       const f = new THREE.Vector3(...BUILDER_FACE).transformDirection(this.d.construction.root.object.matrixWorld).applyQuaternion(inv);
       f.addScaledVector(y, -f.dot(y)).normalize();
       const side = new THREE.Vector3().crossVectors(f, y);
       // Rueda: parada, con el eje de costado (lo chato, sobre su lado fino Z; lo alargado, sobre su largo Y).
-      if (!wheel) this.tmpM.makeBasis(side, f, y);
-      else if (a.def.dimensions.thickness < 0.004) this.tmpM.makeBasis(f, y, side);
+      if (a.def.dimensions.thickness < 0.004) this.tmpM.makeBasis(f, y, side);
       else this.tmpM.makeBasis(f, side, y.clone().negate());
       this.targetQuat.setFromRotationMatrix(this.tmpM);
     } else this.targetQuat.setFromRotationMatrix(this.tmpM.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
