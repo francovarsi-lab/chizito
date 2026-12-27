@@ -874,8 +874,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
           const kick = m.f[e.by].model.limbs.find((l) => l.pieceIds.includes(e.piece))?.role === 'leg';
           // Palabra sólo en los golpes que la merecen: el cierre de una combinación o uno muy fuerte.
           // ¡TUKI! (pedido del usuario) se turna con ¡JAPISH! en los golpes fuertes al cuerpo.
-          // ¡AHÍ TENÉ! (pedido del usuario): lo dice tu chizito cuando emboca una buena, una sí y una no.
-          const word = e.by === me() && e.damage >= 6 && shoutN++ % 2 === 0 ? 'ahi-tene' : e.chain || e.damage >= 10 ? (kick ? 'pimba' : face ? 'soplamoco' : (shoutN % 4 > 1 ? 'tuki' : 'japish')) : null;
+          // ¡AHÍ TENÉ! (pedido del usuario): lo dice tu chizito cuando emboca, una sí y una no (el roce no cuenta).
+          const word = e.by === me() && e.damage >= 2 && shoutN++ % 2 === 0 ? 'ahi-tene' : e.chain || e.damage >= 10 ? (kick ? 'pimba' : face ? 'soplamoco' : (shoutN % 4 > 1 ? 'tuki' : 'japish')) : null;
           if (word) {
             lastShout = m.frame;
             hud.popup(e.at[0], e.at[1] + 0.03, word === 'ahi-tene' ? '¡AHÍ TENÉ!' : `¡${word.toUpperCase()}!`, '', `shout ${word}`);
