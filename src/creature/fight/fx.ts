@@ -7,8 +7,8 @@ import * as THREE from 'three';
 
 const MAX = 300;
 
-/** Atlas 2×2 de 256 px: 4 manchas de humo con ruido (para que ninguna bocanada sea igual). */
-function smokeAtlas(): THREE.CanvasTexture {
+/** Atlas 2×2 de 256 px: 4 manchas de humo con ruido (para que ninguna bocanada sea igual). `body`: bultos con borde marcado y sombra propia (fuego). */
+export function smokeAtlas(body = false): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
@@ -31,8 +31,12 @@ function smokeAtlas(): THREE.CanvasTexture {
       const n = 0.55 * vn(v, x / 16, y / 16) + 0.3 * vn(v, x / 8 + 3, y / 8) + 0.15 * vn(v, x / 4, y / 4 + 5);
       const a = Math.max(0, 1 - r / (0.55 + 0.45 * n)) ** 1.6;
       const i = ((oy + y) * 256 + ox + x) * 4;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
-      img.data[i + 3] = Math.round(255 * a * (0.6 + 0.4 * n));
+      // Fuego: lo hundido se pone más rojo, no más negro (amarillo oscuro se lee verde).
+      const lit = body ? Math.min(1, Math.max(0, (n - 0.32) * 2.4)) * Math.min(1, 0.3 + a * 2) : 1;
+      img.data[i] = 235 + 20 * lit;
+      img.data[i + 1] = 135 + 120 * lit;
+      img.data[i + 2] = 60 + 195 * lit;
+      img.data[i + 3] = Math.round(255 * (body ? Math.min(1, a * 5) : a * (0.6 + 0.4 * n)));
     }
   }
   g.putImageData(img, 0, 0);

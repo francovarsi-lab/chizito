@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import type { Game } from '../creature/fight/mount';
+import { smokeAtlas } from '../creature/fight/fx';
 import { keyHints } from '../ui/keyHints';
 import type { V3 } from '../creature/types';
 import { ownMeshes } from '../creature/resolve';
@@ -191,27 +192,43 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const glowTex = glowTexture();
   // LA BOLA DE FUEGO del globo: llamaradas que se abren, pasan de amarillo a rojo y terminan en humo.
   const fire = add(new THREE.Group());
-  const flameMat = Array.from({ length: 30 }, () => new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  const fireMap = smokeAtlas(true);
+  const fireCells = [0, 1, 2, 3].map((k) => {
+    const t = fireMap.clone();
+    t.repeat.set(0.5, 0.5);
+    t.offset.set((k % 2) / 2, k > 1 ? 0.5 : 0);
+    return t;
+  });
+  const flameMat = Array.from({ length: 34 }, (_, i) => new THREE.SpriteMaterial({ map: fireCells[i % 4], transparent: true, opacity: 0, depthWrite: false, toneMapped: false, rotation: i * 1.9 }));
   const puffAt = flameMat.map((m, i) => {
     const sp = new THREE.Sprite(m);
     fire.add(sp);
     const a = i * 2.4;
     const r = 0.35 + 0.65 * ((i * 0.618) % 1);
-    return { sp, d: new THREE.Vector3(Math.cos(a) * r, 0.5 * Math.sin(i * 1.7), Math.sin(a) * r), late: ((i * 0.37) % 1) * 0.32 };
+    return { sp, d: new THREE.Vector3(Math.cos(a) * r, 0.5 * Math.sin(i * 1.7), Math.sin(a) * r), late: ((i * 0.37) % 1) * 0.32, spin: (i % 2 ? 1 : -1) * (0.3 + 0.7 * ((i * 0.29) % 1)) };
   });
-  const FIRE = ['#fffbe0', '#ffe14d', '#ffb01f', '#ff6a14', '#8f7465'].map((c) => new THREE.Color(c));
+  // Del blanco al hollín: lo de afuera se enfría primero (el corazón sigue amarillo mientras el borde ya es brasa y humo).
+  const FIRE = ['#fffdf0', '#fff0a8', '#ffc95a', '#ff9d45', '#e58a55', '#a08a7e'].map((c) => new THREE.Color(c));
+  // El resplandor detrás de las llamas: es lo que hace que se lea como luz.
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, color: '#ff9a3c' }));
+  halo.renderOrder = -1;
+  fire.add(halo);
   const blaze = (f: number): void => {
-    for (const { sp, d, late } of puffAt) {
+    halo.material.opacity = 0.9 * Math.min(1, f * 14) * Math.max(0, 1 - f / 0.9) ** 1.5;
+    halo.scale.setScalar(0.25 + 0.4 * (1 - Math.exp(-f * 6)));
+    halo.position.y = 0.05 * f;
+    for (const { sp, d, late, spin } of puffAt) {
       const k = (f - late) / 1.15;
       sp.visible = k > 0 && k < 1;
       if (!sp.visible) continue;
       const g1 = 1 - Math.exp(-k * 5);
       sp.position.copy(d).multiplyScalar(0.125 * g1).add(new THREE.Vector3(0, 0.1 * k * k + 0.03 * Math.abs(d.x), 0));
       sp.scale.setScalar((0.05 + 0.085 * g1) * (0.75 + 0.5 * ((late * 41) % 1)));
-      const c = k * 1.35 * (FIRE.length - 1);
+      sp.material.rotation += spin * 0.02;
+      const c = Math.min(FIRE.length - 1, k * (0.55 + 0.75 * d.length()) * (FIRE.length - 1));
       const n = Math.min(FIRE.length - 2, Math.floor(c));
       sp.material.color.copy(FIRE[n]).lerp(FIRE[n + 1], Math.min(1, c - n));
-      sp.material.opacity = Math.min(1, (1 - k) * 1.8) * (k > 0.6 ? 0.8 : 1);
+      sp.material.opacity = Math.min(1, (1 - k) * 2.2);
     }
   };
   const sparks = add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(60 * 3), 3)), new THREE.PointsMaterial({ map: glowTex, color: '#ffb347', size: 0.016, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
