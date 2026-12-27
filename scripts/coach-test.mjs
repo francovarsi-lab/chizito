@@ -24,6 +24,7 @@ await shot('1-cartel-cara');
 await page.keyboard.press('Space');
 c = await wait((c) => !c.card && c.rings.length === 1);
 check('señala el ketchup', c.label === 'KETCHUP');
+check('¡A CORRER! todavía no se ve', await page.evaluate(() => document.getElementById('adv-btn').hidden));
 await shot('2-ketchup');
 // Lo que no está señalado no se puede tocar: en el centro de los palitos está el velo.
 await page.mouse.click(500, 280);
@@ -55,13 +56,13 @@ for (let leg = 1; leg <= 2; leg++) {
   await page.mouse.down(); await frames(26); await page.mouse.up(); await frames(4);
 }
 c = await wait((c) => c.label === '¡DALE!');
-check('queda armado y señala ¡A CORRER!', c.label === '¡DALE!');
+check('queda armado, señala ¡A CORRER! e invita a otra pierna', c.label === '¡DALE!' && c.rings.length === 2 && await page.evaluate(() => document.querySelector('#coach .tag').textContent === '¿OTRA PIERNA?'));
 await shot('6-correr');
-await page.mouse.click(c.rings[0][0], c.rings[0][1]);
+await page.mouse.click(c.rings[1][0], c.rings[1][1]);
 await frames(4);
 check('sale a correr', await page.evaluate(() => !!window.__adv.state()));
-// Etapas 3 y 6: ESQUÍES y RUEDAS en los pies, también con el mouse. `picks` = cuál de lo señalado va en cada pie.
-for (const [stage, word, n, picks, title, mode] of [[3, 'ESQU', 3, [0, 0], 'ESQUIAR', ['intro', 'run']], [6, 'RUEDAS', 4, [3, 1], 'AL HORNO', ['race']]]) {
+// Etapa 6: RUEDAS en los pies, también con el mouse. `picks` = cuál de lo señalado va en cada pie.
+for (const [stage, word, n, picks, title, mode] of [[6, 'RUEDAS', 4, [3, 1], 'AL HORNO', ['race']]]) {
   await page.goto(`${URL}?capture&seed=3&calidad=5&mision=${stage}`);
   await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 120000 });
   await page.evaluate(async () => {

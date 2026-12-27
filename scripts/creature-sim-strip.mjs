@@ -72,7 +72,7 @@ console.log('docs/creature/animacion.svg');
 await server.close();
 try {
   const { chromium } = await import('playwright');
-  const b = await chromium.launch();
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium' });
   const p = await b.newPage({ viewport: { width: W, height: H } });
   await p.setContent(`<body style="margin:0">${out}</body>`);
   await p.screenshot({ path: 'docs/creature/animacion.png' });

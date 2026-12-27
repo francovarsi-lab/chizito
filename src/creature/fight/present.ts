@@ -124,6 +124,7 @@ export class Presentation {
     this.cues = SONG_CUES[level];
     c.stage.scene.add(this.candle);
     c.hud.present(1);
+    c.audio.swell(true);
     c.audio.musicOn(false);
     c.audio.musicOn(true, this.cues.song, () => this.t);
   }

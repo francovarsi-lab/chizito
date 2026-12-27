@@ -34,8 +34,8 @@ export function createAceituna(seed: number, detail: 'hero' | 'prop' = 'hero'): 
   const hole = R * 0.42; // boca del relleno en la cola
 
   const geo = buildTube({
-    rows: detail === 'hero' ? 90 : 18,
-    cols: detail === 'hero' ? 64 : 14,
+    rows: detail === 'hero' ? 90 : 26,
+    cols: detail === 'hero' ? 64 : 28,
     rowParam: (t) => 0.5 - 0.5 * Math.cos(Math.PI * t),
     center: (u, out) => out.set(0, u * L, 0),
     radius: (u) => {

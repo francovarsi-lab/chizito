@@ -1,11 +1,11 @@
 // Nivel de cada sonido del juego, tal como sale (sintetizado o archivo): pico y RMS de los 200 ms más fuertes, en dB, y cuándo pega.
 // Uso: node scripts/audio-probe.mjs [--write]   (con `npm run dev` corriendo). Con --write corrige `src/audio/levels.json` para que cada
-// sonido llegue a su nivel (la música a −22, o sea bien por debajo de un golpe a −12). Correrlo al agregar o cambiar un sonido.
+// sonido llegue a su nivel (la música a −17, a la par de un golpe: Franco la quiere bien presente; en la presentación del rival, +3). Correrlo al agregar o cambiar un sonido.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const LEVELS = new URL('../src/audio/levels.json', import.meta.url);
 const target = (id) =>
-  id.startsWith('musica-') ? -22 : /^(golpe-pesado|ko|guardia-rota|poder-avalancha|rompe|globo-fuego|round|remate)$/.test(id) ? -11 : /^(golpe|bloqueo|atajada|escudo|barrida|tuki|pimba|soplamoco|japish|combo|poder|rugido|risa|pelea|caida|apagon|nene|logro|.*frase|vela-levanta|derrite|agarrate|madre-grito|tabla|retumbe)/.test(id) ? -14 : /^(hinchada|quejido|grunido)/.test(id) ? -17 : /^(paso|crunch|drop|pasito)$/.test(id) ? -26 : -19;
+  id.startsWith('musica-') ? -17 : /^(golpe-pesado|ko|guardia-rota|poder-avalancha|rompe|globo-fuego|round|remate)$/.test(id) ? -15 : /^(golpe|bloqueo|atajada|escudo|barrida|tuki|ahi|pimba|soplamoco|japish|combo|poder|rugido|risa|pelea|caida|apagon|nene|logro|.*frase|vela-levanta|derrite|agarrate|madre-grito|tabla|retumbe)/.test(id) ? -18 : /^(hinchada|quejido|grunido)/.test(id) ? -21 : /^(paso|crunch|drop|pasito)$/.test(id) ? -29 : -22;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 await page.goto('http://localhost:5173/?capture&seed=3&calidad=5');

@@ -1,5 +1,5 @@
 // Capturas de la película del principio (con `npx vite --port 5173`): node scripts/prologue-shots.mjs <dir> [desde,hasta,cuántas]
-// Sin tramo saca tres cuadros por plano. TAM=640x360 cambia el tamaño.
+// T=8,10.5,30 = esos segundos. Sin tramo saca tres cuadros por plano. TAM=640x360 cambia el tamaño.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const [out = 'docs/capturas/pelicula', span] = process.argv.slice(2);
@@ -15,11 +15,12 @@ const run = (n, dt = 1 / 30) => page.evaluate(([n, dt]) => void window.__chizito
 await run(2);
 await page.screenshot({ path: `${out}/00-titulo.png` });
 await page.evaluate(() => window.__chizito.startGame());
-await page.waitForFunction(() => window.__adv.film(), null, { timeout: 60000 });
+await page.waitForFunction(() => (window.__adv.comic()?.skip(), window.__adv.film()), null, { timeout: 60000 });
 await page.waitForTimeout(4000); // se bajan los grandes
 const cuts = await page.evaluate(() => window.__adv.film().cuts);
 let times;
-if (span) {
+if (process.env.T) times = process.env.T.split(',').map(Number);
+else if (span) {
   const [a, b, n] = span.split(',').map(Number);
   times = Array.from({ length: n }, (_, i) => a + ((b - a) * i) / Math.max(1, n - 1));
 } else times = cuts.slice(0, -1).flatMap((c, i) => [0.2, 0.55, 0.92].map((u) => c + u * (cuts[i + 1] - c)));
@@ -30,6 +31,7 @@ for (const t of times) {
   await page.waitForTimeout(30);
   await page.screenshot({ path: `${out}/${t.toFixed(1).padStart(4, '0')}.png` });
 }
+if (process.env.T) { console.log('listo'); await browser.close(); process.exit(0); }
 await run(75);
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/99-armado.png` });

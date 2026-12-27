@@ -351,8 +351,6 @@ export function startRace(ctx: ClimbCtx): RaceMode {
     ctx.face()?.set(0);
   };
 
-  g.audio.musicOn(true, 'musica-carrera');
-
   return {
     at: () => body.clone().setY(F),
     update(dt) {
@@ -389,7 +387,6 @@ export function startRace(ctx: ClimbCtx): RaceMode {
     dispose() {
       gone = true;
       view?.dispose();
-      g.audio.musicOn(false);
       light(1, 9);
       for (const w of wheels) {
         w.o.position.copy(w.pos);

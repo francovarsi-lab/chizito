@@ -1,7 +1,7 @@
 // Prueba: el frente de combate (±X, por defecto +X) es un dato de la criatura que el cargador respeta.
 // Uso: node scripts/combat-front-test.mjs   (con `npm run dev` corriendo)
 import { chromium } from 'playwright';
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto('http://localhost:5173/?capture');

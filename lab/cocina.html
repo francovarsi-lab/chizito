@@ -1,0 +1,40 @@
+<!doctype html><html><body style="margin:0;background:#222"><canvas id="c" width="1800" height="640"></canvas>
+<script type="module">
+// Laboratorio de LA COCINA (src/adventure/kitchen.ts), sin posprocesado: ?v=corte|sarten|pelea|tacho
+import * as THREE from 'three';
+import { buildKitchen, neckline, KITCHEN } from '/src/adventure/kitchen.ts';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.toneMapping = THREE.NeutralToneMapping; r.setScissorTest(true); r.shadowMap.enabled = true;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e6d9bf');
+scene.add(new THREE.HemisphereLight('#ffffff', '#998877', 1.7));
+const d = new THREE.DirectionalLight('#fff4e0', 2.6); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); scene.add(d, d.target);
+const cam = new THREE.PerspectiveCamera(30, 2, 0.02, 100); cam.filmGauge = 35;
+const k = buildKitchen(scene); await k.ready;
+const act = { chop: false, stab: 0, uncle: 0, sad: 0, momNo: 0, dadNo: 0, shove: 0, point: 0, trash: 0, pour: 0, roast: 0, fire: 0 };
+const at = (p) => p.clone().sub(KITCHEN).add(KITCHEN);
+const near = (p, o, l, lens) => { cam.setFocalLength(lens); cam.position.copy(p).add(o); cam.lookAt(p.clone().add(l)); };
+const neck = (e, l, lens) => { const n = neckline(cam, e, l, lens); cam.setFocalLength(lens); cam.position.copy(n.eye); cam.lookAt(n.look); };
+let t = 0;
+const run = (s) => { for (let i = 0; i < s * 30; i++) { t += 1 / 30; k.update(t, 1 / 30, act); } };
+const views = {
+  corte: [0.1, 0.13, 0.13, 0.13, 0.5, 0.9].map((s) => [() => { act.chop = true; run(s); }, () => near(k.chopAt, V(-0.22, 0.13, 0.34), V(-0.01, 0.05, -0.03), 42)]),
+  sarten: [[0.3, 0, 0], [0.5, 0.5, 0], [1, 1, 0.3]].flatMap(([p, f, ro]) => [[() => { act.pour = p; act.fire = f; act.roast = ro; run(0.5); }, () => neck([0.6, 0.9], [0.78, -0.4], 32)], [() => {}, () => near(k.panAt, V(-0.3, 0.2, 0.35), V(-0.08, 0.05, -0.06), 40)]]),
+  pelea: [
+    [() => { act.uncle = 1; act.shove = 1; run(1); }, () => neck([0.17, 1.75], [0.17, -0.6], 24)],
+    [() => {}, () => neck([-0.1, 0.8], [0.05, -0.4], 32)],
+    [() => { act.shove = 0; act.momNo = 1; run(1); }, () => neck([-0.38, 0.9], [-0.48, -0.5], 32)],
+    [() => { act.momNo = 0; act.point = 1; run(1); }, () => neck([0.5, 0.95], [0.66, -0.5], 32)],
+    [() => { act.point = 0; act.sad = 1; run(1); }, () => near(k.bagAt(), V(0.05, 0.05, 0.62), V(0, 0, 0), 40)],
+    [() => { act.stab = 1; run(1); }, () => near(k.chopAt, V(0.3, 0.2, 0.5), V(-0.03, 0.08, -0.06), 44)],
+  ],
+  tacho: [0.1, 0.35, 0.45, 0.6, 0.72, 0.9].map((s) => [() => { act.trash = s; run(0.1); }, () => near(k.binAt, V(-0.35, 0.75, 1.25), V(0, 0.36, 0), 38)]),
+};
+views[new URLSearchParams(location.search).get('v') ?? 'corte'].forEach(([go, look], i) => {
+  go(); look();
+  d.target.position.copy(cam.position).addScaledVector(cam.getWorldDirection(V(0, 0, 0)), 0.5); d.position.copy(d.target.position).add(V(-0.75, 0.95, 0.62)); 
+  Object.assign(d.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.05, far: 4 }); d.shadow.camera.updateProjectionMatrix(); d.target.updateMatrixWorld();
+  const v = [(i % 3) * 600, i < 3 ? 320 : 0, 600, 300]; r.setViewport(...v); r.setScissor(...v); r.render(scene, cam);
+});
+document.body.dataset.ready = '1';
+</script></body></html>

@@ -15,13 +15,13 @@ const table = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.02, 0.6), new THREE.Me
 table.position.set(0, 0.74, 0.62); scene.add(table);
 const ball = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.028, 6, 16), new THREE.MeshStandardMaterial({ color: '#f6cb43' })); scene.add(ball);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const P = [
+const P = q.get('v') === 'come' ? [0.32, 0.45, 0.56, 0.6, 0.68, 0.78].map((e) => ({ mood: 'eat', eat: e, lean: 0.5, from: e - 0.12, look: V(0, 0.76, 0.42) })) : [
   { mood: 'eat', eat: 0.46, lean: 0.6 }, { mood: 'eat', eat: 0.68, lean: 0.6 }, { mood: 'look', reach: V(-0.1, 0.9, 0.75), curl: 1, hang: 1, cam: [0.75, 1.15, 1.25, -0.08, 0.88, 0.6] },
   { mood: 'scared' }, { mood: 'cry' }, { mood: 'cry', run: true },
 ];
 const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 100);
 P.forEach((p, i) => {
-  for (let n = 0; n < 60; n++) k.update(1 / 30, { look: V(0, 0.75, 1.4), reach: null, curl: 0, eat: -1, lean: 0, ...p });
+  for (let n = 0; n < 60; n++) k.update(1 / 30, { look: V(0, 0.75, 1.4), reach: null, curl: 0, eat: -1, lean: 0, ...p, ...(p.from ? { eat: p.eat - 0.0139 * (59 - n) < 0 ? 0 : p.eat - 0.0139 * (59 - n) } : {}) });
   ball.visible = !!p.reach; k.palm(ball.position).y -= 0.016;
   const [cx, cy, cz, lx, ly, lz] = p.cam ?? (q.get('cam') ?? '0.55,1.25,2.2,0,1.0,0.1').split(',').map(Number);
   cam.position.set(cx, cy, cz); cam.lookAt(lx, ly, lz);

@@ -64,6 +64,8 @@ export interface ClimbMode {
   update(dt: number): void;
   dispose(): void;
   kid?(): KidAct;
+  /** Sin música (la emboscada, a oscuras). */
+  quiet?(): boolean;
   /** Para pruebas y capturas: estado, y saltar a un momento. */
   debug(): unknown;
   cheat(what: string): void;

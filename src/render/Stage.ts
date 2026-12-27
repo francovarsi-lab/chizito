@@ -164,7 +164,28 @@ export class Stage {
     return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
   }
 
-  /** Escalones (se suman): 1 sin AO · 2 resolución 1 y sombra 1024 · 3 sin desenfoque · 4 resolución 0,75 · 5 resolución 0,6. */
+  /**
+   * Armando (cámara quieta, todo cerca) la imagen va SIEMPRE a la resolución de la pantalla: se ve cada píxel y no hay apuro. La
+   * resolución sólo se achica jugando (aventura, pelea), donde manda la fluidez.
+   */
+  private sharp = false;
+  setSharp(on: boolean): void {
+    if (on === this.sharp) return;
+    this.sharp = on;
+    this.gov.warm = 0.8;
+    this.applyRatio();
+  }
+  private applyRatio(): void {
+    const q = this.quality;
+    const top = Math.min(window.devicePixelRatio, CONFIG.pixelRatioMax);
+    const k = q >= 5 ? 0.6 : q >= 4 ? 0.75 : q >= 2 ? 1 : 9;
+    const ratio = this.sharp ? Math.max(Math.min(1, window.devicePixelRatio), q >= 5 ? Math.min(top, 1) : top) : Math.min(top, k);
+    if (ratio === this.renderer.getPixelRatio()) return;
+    this.renderer.setPixelRatio(ratio);
+    this.resize();
+  }
+
+  /** Escalones (se suman): 1 sin AO · 2 resolución 1 y sombra 1024 · 3 sin desenfoque · 4 resolución 0,75 · 5 resolución 0,6 (ver `setSharp`). */
   setQuality(q: number): void {
     q = THREE.MathUtils.clamp(q || 0, 0, 5);
     if (q === this.quality) return;
@@ -176,8 +197,7 @@ export class Stage {
       (this.sun.shadow as { map: unknown }).map = null;
     }
     if (q >= 3) this.dof.enabled = false;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.pixelRatioMax, q >= 5 ? 0.6 : q >= 4 ? 0.75 : q >= 2 ? 1 : 9));
-    this.resize();
+    this.applyRatio();
   }
 
   /** Mide y baja la calidad en menos de un segundo; si va MUY lento, varios escalones juntos (antes tardaba 13 s, de a uno). */
@@ -200,8 +220,9 @@ export class Stage {
     this.fps = g.n / g.acc;
     g.acc = g.n = 0;
     if (this.readout) this.readout.textContent = `${this.fps.toFixed(0)} fps · calidad ${this.quality} · ${this.gpu}`;
-    if (!this.autoQuality || this.quality >= 5 || this.fps >= 50) return;
-    this.setQuality(this.quality + (this.fps < 18 ? 3 : this.fps < 33 ? 2 : 1));
+    const top = this.sharp ? 3 : 5; // armando, los escalones de resolución no aplican: que no arrastren a la aventura
+    if (!this.autoQuality || this.quality >= top || this.fps >= 50) return;
+    this.setQuality(Math.min(top, this.quality + (this.fps < 18 ? 3 : this.fps < 33 ? 2 : 1)));
     localStorage.setItem(QUALITY_KEY, String(this.quality));
     g.warm = 0.8;
   }

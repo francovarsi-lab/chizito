@@ -123,9 +123,9 @@ export function buildChipGeometry(seed: number, detail: 'hero' | 'prop', params:
     return waveAmp * noise.fbm(x * 30 + ox, z * 30, 1.3, 2) + cup * r2 + 0.00025 * noise.noise(x * 120, z * 120, 9);
   };
 
-  const nr = detail === 'hero' ? 34 : 8; // anillos por cara
+  const nr = detail === 'hero' ? 34 : 7; // anillos por cara
   const nRim = detail === 'hero' ? 8 : 3; // filas del canto
-  const cols = detail === 'hero' ? 128 : 24;
+  const cols = detail === 'hero' ? 128 : 48;
   const rows = nr * 2 + nRim; // filas totales (poles en 0 y rows)
   const pos = new Float32Array((rows + 1) * cols * 3);
   const shade = new Float32Array((rows + 1) * cols); // 0 centro → 1 borde (para tostado)

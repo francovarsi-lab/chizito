@@ -245,7 +245,7 @@ export class ChupetinWrapper {
     if (y <= yNeckLow) {
       // Pollerita bajo el cuello de abajo: se abre un poco hacia el palito.
       const t = (yNeckLow - y) / 0.0065;
-      return { r: neckR + t * 0.0035, neck: 1 - t, fan: 0 };
+      return { r: neckR + t * 0.0004, neck: 1 - t, fan: 0 }; // ceñida: abierta se leía como un fantasmita celeste
     }
     if (y >= yNeckTop) {
       // Abanico del moño: se abre ancho y chato.

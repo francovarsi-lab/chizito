@@ -24,6 +24,7 @@ import { ZoneGuides } from './render/ZoneGuides';
 import { InfoCard } from './ui/InfoCard';
 import { createBulbs } from './render/Bulbs';
 import { cheapen } from './render/cheapen';
+import type { SoundId } from './audio/AudioManager';
 
 async function main() {
   const canvas = document.createElement('canvas');
@@ -176,7 +177,13 @@ async function main() {
   });
 
   const timer = new THREE.Timer();
+  let song: (() => SoundId | null) | null = null;
+  void adventure.then((a) => (song = a.song)).catch(() => undefined);
   const frame = (dt: number) => {
+    if (!window.__fight?.isOpen()) {
+      const now = song ? song() : 'musica-cumple';
+      audio.musicOn(now !== null, now ?? undefined);
+    }
     rig.update(dt);
     if (rig.moved && photo) photo.layout();
     backdrop.party.update(dt);
@@ -203,7 +210,7 @@ async function main() {
     interaction.enabled = false;
     rig.startIntro(INTRO_SHOT);
     document.getElementById('help')?.classList.add('hidden');
-    title = new Title('CUMPLEAÑITO');
+    title = new Title(['CUMPLE', 'AÑITO']);
   };
   const startGame = () => {
     if (started) return;

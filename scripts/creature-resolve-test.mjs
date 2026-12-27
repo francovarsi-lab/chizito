@@ -9,7 +9,7 @@ import fs from 'node:fs';
 // (±2–3 mm de cuerda, ±10–20° de normal). Ahí el resolver es el que dice la verdad; se acota a la rugosidad esperable.
 const TOL = { pose: 0.001, angle: 2, chord: 0.0035, radius: 0.0005, normal: 25 };
 const ids = ['A', 'B', 'C', 'D', 'E', 'veg'];
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));

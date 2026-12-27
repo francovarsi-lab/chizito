@@ -38,7 +38,7 @@ export interface Game {
   pivot: THREE.Group;
   rig: CameraRig;
   construction: Construction;
-  interaction: Pick<InteractionController, 'enabled' | 'hideFront' | 'steer' | 'feet' | 'gesturing' | 'drawing' | 'holdingType' | 'finishDrawing'>;
+  interaction: Pick<InteractionController, 'enabled' | 'hideFront' | 'showFront' | 'steer' | 'feet' | 'gesturing' | 'drawing' | 'holdingType' | 'finishDrawing'>;
   picker: Picker;
   audio: AudioManager;
   assets: AssetRegistry;
@@ -196,9 +196,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         ? '¡ATADO! SÓLO PEGAN LOS BRAZOS LIVIANOS'
         : !has
         ? `NO HAY ${role === 'arm' ? 'BRAZO' : 'PIERNA'}${!quad ? '' : role === 'arm' ? (quad[0] === 'L' ? ' IZQUIERDO' : ' DERECHO') : quad[0] === 'L' ? ' IZQUIERDA' : ' DERECHA'}`
-        : f.stun > 0
-            ? 'ATONTADO…'
-            : null;
+        : null;
       if (why) {
         lastHint = m!.frame;
         hud.popup(f.x, f.y + 0.07, why, '', 'hint');
@@ -874,10 +872,11 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
           const kick = m.f[e.by].model.limbs.find((l) => l.pieceIds.includes(e.piece))?.role === 'leg';
           // Palabra sólo en los golpes que la merecen: el cierre de una combinación o uno muy fuerte.
           // ¡TUKI! (pedido del usuario) se turna con ¡JAPISH! en los golpes fuertes al cuerpo.
-          const word = e.chain || e.damage >= 10 ? (kick ? 'pimba' : face ? 'soplamoco' : (shoutN++ % 2 ? 'tuki' : 'japish')) : null;
+          // ¡AHÍ TENÉ! (pedido del usuario): lo dice tu chizito cuando emboca una buena, una sí y una no.
+          const word = e.by === me() && e.damage >= 6 && shoutN++ % 2 === 0 ? 'ahi-tene' : e.chain || e.damage >= 10 ? (kick ? 'pimba' : face ? 'soplamoco' : (shoutN % 4 > 1 ? 'tuki' : 'japish')) : null;
           if (word) {
             lastShout = m.frame;
-            hud.popup(e.at[0], e.at[1] + 0.03, `¡${word.toUpperCase()}!`, '', `shout ${word}`);
+            hud.popup(e.at[0], e.at[1] + 0.03, word === 'ahi-tene' ? '¡AHÍ TENÉ!' : `¡${word.toUpperCase()}!`, '', `shout ${word}`);
             g.audio.play(word, 1);
           }
         }
@@ -1445,13 +1444,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   const rival = (): (typeof SONG_CUES)[number] => SONG_CUES[Math.min(3, Math.max(1, level))];
   // Una canción por villano (`public/assets/sounds/musica-brocoloco.mp3`, etc.); contra un amigo, `musica-pelea`.
   const theSong = (): SoundId => (vs ? 'musica-pelea' : rival().song);
-  let song: SoundId | null = null;
   const playSong = (): void => {
     game().audio.censor = censored;
     const want = theSong();
-    if (want !== song) game().audio.musicOn(false);
     game().audio.musicOn(true, want);
-    song = want;
   };
   let sickUntil = 0;
   const endPresent = (): void => {
@@ -1459,6 +1455,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const { pending } = present;
     present.dispose();
     present = null;
+    game().audio.swell(false);
     hud.tips();
     for (const e of pending) onEvent(e);
     // De la última toma a la de pelea, en movimiento (no de golpe).
@@ -1579,7 +1576,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     waved = false;
     if (withPresent && !vs && set) {
       game().audio.censor = censored;
-      song = theSong();
       present = new Presentation({ stage: game().stage, hud, audio: game().audio, set, views, m, z0, fx: fxOn(), black }, level, [...m.events]);
     } else {
       playSong();
@@ -1990,8 +1986,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       present = null;
       game().audio.muffle(false);
       const g = game();
-      g.audio.musicOn(false);
-      song = null;
+      g.audio.swell(false);
+      g.audio.censor = false; // la censura es de la pelea: afuera la música sigue
       // Volver a armar: la próxima pelea empieza otra vez por el primer rival (antes seguía el nivel en el que se salió).
       level = startLevel;
       delete (g.stage as { render?: unknown }).render;

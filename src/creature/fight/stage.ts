@@ -445,6 +445,7 @@ export function enterFightSet(s: Stage, z0: number, fighters: THREE.Object3D[], 
     ao.configuration.aoRadius = 0.008;
     ao.configuration.intensity = 2.2;
   }
+  s.setSharp(false);
   const prWas = s.renderer.getPixelRatio();
   // La pelea tiene su propio regulador (`degrade`): el general se apaga mientras dura.
   const autoWas = s.autoQuality;

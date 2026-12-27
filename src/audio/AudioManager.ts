@@ -14,7 +14,7 @@ import levels from './levels.json';
  * Pelea (para reemplazar por grabaciones propias con el mismo nombre de archivo):
  *  golpe, golpe-pesado, bloqueo, zumbido (algo pesado que corta el aire), pifio, escudo (se rompe),
  *  ko, round (cartel ROUND), pelea (¡A PELEAR!), combo (sale una combinación: UNO-DOS, RÁFAGA…), japish (el grito ¡JAPISH!), pimba (¡PIMBA!, patada que entra), soplamoco (¡SOPLAMOCO!, piña a la cara), risa (EL BROCOLOCO se ríe en su presentación),
- *  musica-pelea (música de la pelea, en loop; si no está, suena una base sintetizada), apagon (se cortan las luces), vela
+ *  musica-cumple / musica-mesa / musica-torta (las del resto del juego, `scripts/make-music.py`), musica-pelea (música de la pelea, en loop; si no está, suena una base sintetizada), apagon (se cortan las luces), vela
  *  (se enciende la vela), rugido (EL BROCOLOCO ruge), brocoloco-frase1, huevo-frase1,
  *  quinoa-frase1 (lo que dice cada rival a oscuras, antes de mostrarse: `dark` en fight/present.ts),
  *  poder-carga (carga un poder), poder-queso, poder-rodada, poder-metralla
@@ -26,7 +26,7 @@ import levels from './levels.json';
  *  dura lo mismo que el audio, entre 3 y 14 s); nene-hmm (el nene levanta la cabeza o sospecha), nene-asco (¡IUUU! te vio), nene-tira
  *  (te revolea al piso).
  */
-export const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'huevo-frase1', 'quinoa-frase1', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'musica-carrera', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga', 'chizito-voz', 'madre-voz', 'padre-voz', 'tio-voz', 'madre-grito', 'nene-grito', 'nene-llora', 'tabla', 'pisada', 'roce', 'boing', 'cuchillo', 'tueste', 'cajita', 'hinchada-uh', 'hinchada-eh', 'quejido', 'grunido', 'aire', 'retumbe', 'remate'] as const;
+export const IDS = ['pick', 'drop', 'crack', 'crunch', 'out', 'golpe', 'golpe-pesado', 'bloqueo', 'zumbido', 'pifio', 'escudo', 'ko', 'round', 'pelea', 'combo', 'japish', 'ahi-tene', 'tuki', 'pimba', 'soplamoco', 'risa', 'musica-pelea', 'apagon', 'vela', 'rugido', 'brocoloco-frase1', 'huevo-frase1', 'quinoa-frase1', 'poder-carga', 'poder-queso', 'poder-rodada', 'poder-metralla', 'atajada', 'guardia-rota', 'barrida', 'pasito', 'poder-nube', 'poder-trompo', 'poder-carozo', 'poder-acupuntura', 'poder-muralla', 'poder-olor', 'poder-arbolitos', 'poder-raices', 'poder-cascaras', 'poder-avalancha', 'poder-rearme', 'musica-brocoloco', 'musica-huevo', 'musica-quinoa', 'musica-cumple', 'musica-mesa', 'musica-torta', 'caida', 'nene-hmm', 'nene-asco', 'nene-tira', 'escalada-agarre', 'escalada-resbala', 'arandano', 'duda', 'vela-levanta', 'globo-fuego', 'derrite', 'esqui', 'viento', 'mano', 'agarrate', 'rompe', 'miedo', 'latido', 'paso', 'salto', 'logro', 'aro', 'papel', 'avion', 'caja', 'apaga', 'chizito-voz', 'madre-voz', 'padre-voz', 'tio-voz', 'madre-grito', 'nene-grito', 'nene-llora', 'tabla', 'pisada', 'roce', 'boing', 'cuchillo', 'tueste', 'cajita', 'hinchada-uh', 'hinchada-eh', 'quejido', 'grunido', 'aire', 'retumbe', 'remate'] as const;
 export type SoundId = (typeof IDS)[number];
 
 const EXTENSIONS: [string, number[]][] = [
@@ -35,9 +35,9 @@ const EXTENSIONS: [string, number[]][] = [
   ['wav', [0x52, 0x49, 0x46, 0x46]], // RIFF
 ];
 
-/** Volumen de la música (las canciones vienen masterizadas a tope: 0,42 es más o menos la mitad de lo que suena un golpe). */
-const MUSIC = 0.42;
-const SFX_GAIN = 1.5;
+/** La música va casi a la par de los efectos (Franco: "los efectos se escuchan mucho más que la música, no tiene que ser así"). */
+const MUSIC = 0.8;
+const SFX_GAIN = 1;
 /** Los que corren la música al sonar. */
 const LOUD = /^(golpe|bloqueo|escudo|guardia|barrida|ko|round|pelea|combo|remate|retumbe|hinchada|japish|tuki|pimba|soplamoco|risa|rugido|poder|.*frase|nene|caida|globo|derrite|rompe|logro|madre|padre|tio|tabla)/;
 
@@ -61,8 +61,9 @@ export class AudioManager {
   constructor() {
     // Los navegadores sólo dejan arrancar el audio tras un gesto del usuario.
     const unlock = () => {
-      this.ensure();
-      void this.ctx?.resume();
+      const ctx = this.ensure();
+      // La canción pedida antes del primer gesto arranca acá (el navegador no la deja sonar antes).
+      void ctx.resume().then(() => this.want && !this.music && this.request());
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
     };
@@ -127,8 +128,14 @@ export class AudioManager {
     const t = this.ctx!.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(1 - 0.55 * k, t + 0.02);
-    g.linearRampToValueAtTime(1, t + 0.45);
+    g.linearRampToValueAtTime(this.lift * (1 - 0.22 * k), t + 0.02);
+    g.linearRampToValueAtTime(this.lift, t + 0.35);
+  }
+  private lift = 1;
+  /** La canción al frente: la presentación de cada rival ES la canción. */
+  swell(on: boolean): void {
+    this.lift = on ? 1.45 : 1;
+    if (this.ctx) this.musicBus?.gain.setTargetAtTime(this.lift, this.ctx.currentTime, 0.15);
   }
 
   /** Los efectos se cargan al primer gesto; las CANCIONES no (decodificadas ocupan ~50 MB cada una): ver `loadSong`. */
@@ -584,21 +591,25 @@ export class AudioManager {
 
   /**
    * Música de la pelea: `assets/sounds/musica-pelea.(ogg|mp3|wav)` en loop si está; si no, una base sintetizada (bombo, caja,
-   * platillo y un bajo en menor a 132 BPM) hasta que esté la de verdad. Entra y sale con fundido. `from` = desde qué segundo
+   * platillo y un bajo en menor a 132 BPM) hasta que esté la de verdad. Entra y sale con fundido; pedir la que ya suena no hace nada. `from` = desde qué segundo
    * (se pregunta al arrancar, que puede tardar lo que tarde la bajada); con `from` entra de una, sin fundido.
    */
   musicOn(on: boolean, song: SoundId = 'musica-pelea', from?: () => number): void {
-    const ctx = this.ctx;
+    if (on && this.want?.song === song) return;
+    this.want = on ? { song, from } : null;
+    this.request();
+  }
+  /** Lo que tiene que estar sonando (si todavía no hubo un gesto, arranca con el primero). */
+  private want: { song: SoundId; from?: () => number } | null = null;
+  private request(): void {
     const req = ++this.musicReq;
-    if (!on || !ctx || ctx.state !== 'running') {
-      this.music?.stop();
-      this.music = null;
-      return;
-    }
-    if (this.music) return;
+    this.music?.stop();
+    this.music = null;
+    const { want } = this;
+    if (!want || this.ctx?.state !== 'running') return;
     // La canción se baja recién ahora (unos cientos de ms); si mientras tanto se apagó o se pidió otra, no arranca.
-    void this.loadSong(song).then(() => {
-      if (req === this.musicReq && !this.music) this.startMusic(song, from);
+    void this.loadSong(want.song).then(() => {
+      if (req === this.musicReq) this.startMusic(want.song, want.from);
     });
   }
   /** Baja la canción de antemano (así arranca en el momento). */
@@ -630,7 +641,7 @@ export class AudioManager {
     const ctx = this.ctx!;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0, ctx.currentTime);
-    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : MUSIC, ctx.currentTime + (from ? 0.15 : 2.2));
+    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : MUSIC, ctx.currentTime + (from ? 0.15 : 1.2));
     const trim = ctx.createGain(); // las canciones no vienen todas igual de fuertes
     trim.gain.value = 10 ** (((levels as Record<string, number>)[song] ?? 0) / 20);
     out.connect(trim).connect(this.musicBus!);

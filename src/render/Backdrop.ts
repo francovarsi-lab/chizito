@@ -3,8 +3,8 @@ import { litter } from './PartyProps';
 import type { AssetRegistry } from '../assets/AssetRegistry';
 import { stripesTexture } from '../assets/procedural/surfaces';
 import { mulberry32 } from '../util/noise';
-import { PALITO_LENGTH } from '../assets/procedural/palito';
 import { bakeStatic } from '../util/merge';
+import { PileMap } from './pile';
 import { createSachet } from '../assets/procedural/ketchup';
 import { buildParty, type Party } from './Party';
 import { buildRoom } from './Room';
@@ -63,7 +63,7 @@ export function buildBackdrop(assets: AssetRegistry): Backdrop {
   // Recipientes más chicos que antes (con menos piezas; las piezas mantienen su tamaño real): con el lente largo no entraban.
   const papitaBowl = makeBowl(0.044, 0.028, glaze('#ff6b57'));
   papitaBowl.position.copy(BOWL_LAYOUT.papita);
-  papitaBowl.add(fillBowl(assets, 'papita', 0.044, 0.028, 14, 11));
+  papitaBowl.add(fillBowl(assets, 'papita', 0.044, 0.028, 13, 11));
   papitaBowl.userData.bowlFor = 'papita';
   root.add(papitaBowl);
   bowls.set('papita', papitaBowl);
@@ -72,10 +72,10 @@ export function buildBackdrop(assets: AssetRegistry): Backdrop {
   // Escarbadientes y espaditas van en vasitos separados (cada uno da su variante).
   const nachoBowl = makeBowl(0.026, 0.017, glaze('#17b8a6'));
   nachoBowl.position.copy(BOWL_LAYOUT.nacho);
-  nachoBowl.add(fillBowl(assets, 'nacho', 0.026, 0.017, 5, 41));
+  nachoBowl.add(fillBowl(assets, 'nacho', 0.026, 0.017, 6, 41));
   const oliveBowl = makeBowl(0.019, 0.014, glaze('#7d5cff'));
   oliveBowl.position.copy(BOWL_LAYOUT.aceituna);
-  oliveBowl.add(fillBowl(assets, 'aceituna', 0.019, 0.014, 5, 51));
+  oliveBowl.add(fillBowl(assets, 'aceituna', 0.019, 0.014, 4, 51));
   const pickCup = makeStandCup(assets, { type: 'escarbadientes', count: 18, seed: 61, h: 0.018, r0: 0.009, r1: 0.0125, params: () => ({ variant: 'liso' }), stripe: '#21a35a' });
   pickCup.position.copy(BOWL_LAYOUT.escarbadientes);
   const swordCup = makeStandCup(assets, { type: 'escarbadientes', count: 12, seed: 67, h: 0.018, r0: 0.009, r1: 0.0125, params: () => ({ variant: 'espadita' }), stripe: '#8a4dff' });
@@ -130,7 +130,7 @@ export function buildBackdrop(assets: AssetRegistry): Backdrop {
   const plasticYellow = new THREE.MeshPhysicalMaterial({ color: '#d9cdf3', roughness: 0.35, clearcoat: 0.3 }); // lavanda
   const bgBowl2 = makeBowl(0.08, 0.048, plasticYellow);
   bgBowl2.position.set(0.36, 0, -0.85);
-  bgBowl2.add(fillBowl(assets, 'papita', 0.08, 0.048, 40, 31));
+  bgBowl2.add(fillBowl(assets, 'papita', 0.08, 0.048, 30, 31));
   farProps.add(bgBowl2);
 
   // Restos de fiesta (los mismos que en la pelea: mismo mundo): servilleta usada, carozos y caramelos.
@@ -214,59 +214,48 @@ function bowlFloor(radius: number, height: number, rho: number): number {
 }
 
 /**
- * Llena un bowl (de `makeBowl(radius, height)`) con instancias de la pieza, horneadas en pocas mallas.
- * Cada pieza se apoya: si algún vértice quedaría dentro de la cerámica, se la sube hasta que no.
+ * Llena un bowl (de `makeBowl(radius, height)`): cada pieza prueba varios lugares y se queda en el más bajo, APOYADA en lo que ya hay
+ * (sin atravesar la cerámica ni a las otras, ver `PileMap`). Al final se hornea en pocas mallas, con la sombra entre ellas.
  */
-function fillBowl(
-  assets: AssetRegistry,
-  type: string,
-  radius: number,
-  height: number,
-  count: number,
-  seed: number,
-  params?: Record<string, unknown>,
-): THREE.Object3D {
-  const innerR = radius - BOWL_WALL - 0.004;
+function fillBowl(assets: AssetRegistry, type: string, radius: number, height: number, count: number, seed: number): THREE.Object3D {
   const rnd = mulberry32(seed);
   const pile = new THREE.Group();
-  const variants = 6;
   const tmp = new THREE.Vector3();
+  const def = assets.definition(type).dimensions;
+  const flat = def.thickness < 0.003;
+  const map = new PileMap(radius + 0.03, (rho) => bowlFloor(radius, height, rho));
+  const reach = (radius - BOWL_WALL) * 0.68;
   for (let i = 0; i < count; i++) {
-    const obj = assets.create(type, seed * 100 + (i % variants), 'prop', params);
-    const a = rnd() * Math.PI * 2;
-    const rr = Math.sqrt(rnd());
-    const layer = i / count;
-    if (type === 'palito') {
-      // Montañita de palitos cruzados que sobresale del borde; algunos asoman parados.
-      const up = rnd() < 0.22;
-      const elev = up ? 0.5 + rnd() * 0.6 : 0.05 + rnd() * 0.4;
-      const yaw = rnd() * Math.PI * 2;
-      const dir = tmp.set(Math.cos(yaw) * Math.cos(elev), Math.sin(elev), Math.sin(yaw) * Math.cos(elev)).normalize();
-      obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      const r = rr * innerR * 0.8;
-      const dome = (1 - (r * r) / (innerR * innerR)) * 0.035;
-      const c = new THREE.Vector3(Math.cos(a) * r, 0.01 + layer * height * 0.8 + dome * layer, Math.sin(a) * r);
-      obj.position.copy(c).addScaledVector(dir, -PALITO_LENGTH / 2);
-    } else {
-      const r = rr * innerR * 0.75;
-      const dome = (1 - (r * r) / (innerR * innerR)) * height * 0.55;
-      obj.position.set(Math.cos(a) * r, 0.008 + layer * height * 0.6 + dome * 0.5 + rnd() * 0.006, Math.sin(a) * r);
-      // El marco 'tip' deja la punta/borde en el origen y el largo en Y: centrar la pieza y
-      // acostarla (su eje más fino hacia arriba), con un desorden leve; las chatas, más planas.
-      const inner = obj.children[0];
-      const box = new THREE.Box3().setFromObject(inner);
-      inner.position.sub(box.getCenter(tmp));
-      const size = box.getSize(new THREE.Vector3());
-      const thin = size.x <= size.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
-      const lay = new THREE.Quaternion().setFromUnitVectors(thin, new THREE.Vector3(0, 1, 0));
-      const tumble = assets.definition(type).dimensions.thickness < 0.003 ? 0.8 : 1.6;
-      const jitter = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * tumble, rnd() * Math.PI * 2, (rnd() - 0.5) * tumble, 'YXZ'));
-      obj.quaternion.copy(jitter).multiply(lay);
+    const obj = assets.create(type, seed * 100 + (i % 6), 'prop');
+    // El marco 'tip' deja la punta en el origen y el largo en Y: se centra y se acuesta (su eje más fino hacia arriba).
+    const inner = obj.children[0];
+    const box = new THREE.Box3().setFromObject(inner);
+    inner.position.sub(box.getCenter(tmp));
+    const size = box.getSize(new THREE.Vector3());
+    const lay = new THREE.Quaternion().setFromUnitVectors(size.x <= size.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+    let best = { y: Infinity, p: new THREE.Vector3(), q: new THREE.Quaternion() };
+    for (let k = 0; k < 20; k++) {
+      // Repartidas en espiral: abajo contra la pared, arriba hacia el medio (si no, se apilan en una torre).
+      const a = i * 2.4 + (rnd() - 0.5) * 0.9;
+      const r = reach * (1 - 0.75 * (i / count) ** 1.5) * (0.85 + 0.3 * rnd());
+      // Las chatas se recuestan sobre la pared (el borde de afuera más alto) con algo de desorden; el resto, como caiga.
+      const lean = flat ? 0.04 + (r / reach) * 0.42 : 0;
+      const q = new THREE.Quaternion().setFromAxisAngle(tmp.set(-Math.sin(a), 0, Math.cos(a)), lean)
+        .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * (flat ? 0.2 : 0.7), rnd() * Math.PI * 2, (rnd() - 0.5) * (flat ? 0.2 : 0.7), 'YXZ')))
+        .multiply(lay);
+      obj.quaternion.copy(q);
+      obj.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      const y = map.rest(obj);
+      if (y < best.y) best = { y, p: obj.position.clone().setY(y), q };
     }
-    restOnBowl(obj, radius, height);
+    obj.position.copy(best.p);
+    obj.quaternion.copy(best.q);
+    map.add(obj);
     pile.add(obj);
   }
-  return bakeStatic(pile, `${type}-pile`);
+  const baked = bakeStatic(pile, `${type}-pile`);
+  map.shade(baked);
+  return baked;
 }
 
 /**
@@ -534,6 +523,11 @@ function makeStandCup(assets: AssetRegistry, spec: StandCupSpec): THREE.Group {
     obj.position.set(Math.cos(a) * rr, 0.005 + rnd() * 0.008, Math.sin(a) * rr);
     pile.add(obj);
   }
-  g.add(bakeStatic(pile, `${type}-en-vaso`));
+  const baked = bakeStatic(pile, `${type}-en-vaso`);
+  g.add(baked);
+  // Sombra entre los palitos.
+  const map = new PileMap(r1 + 0.03, () => 0);
+  map.add(g);
+  map.shade(baked);
   return g;
 }

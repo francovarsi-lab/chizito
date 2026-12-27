@@ -8,12 +8,14 @@ export interface Hole {
   y: number;
   rx: number;
   ry: number;
+  /** Letrero propio de este agujero (cuando hay más de una cosa para hacer). */
+  label?: string;
 }
 export interface CoachStep {
   /** Cambia de paso cuando cambia (el cartel sale una vez por `card.id`). */
   id: string;
-  /** Cartel que tapa la vista: `id` propio, texto y botones [acción, texto, letra chica]. Sin botones: DALE. */
-  card?: { id: string; text: string; icon?: string; buttons?: [string, string, string?][] };
+  /** Cartel que tapa la vista: `id` propio, para qué (`goal`), qué hacer, color, el camino de etapas y botones [acción, texto, letra chica]. Sin botones: DALE. */
+  card?: { id: string; text: string; goal?: string; color?: string; trail?: string; buttons?: [string, string, string?][] };
   /** Lo único que se puede tocar, y qué hacer (una o dos palabras). */
   holes?: Hole[];
   label?: string;
@@ -36,10 +38,13 @@ const css = `
 #coach.press .hand{animation:coach-press 1.9s ease-in-out infinite}
 @keyframes coach-press{0%{transform:translate(16px,24px) rotate(-14deg)}22%,82%{transform:translate(0,0) rotate(-14deg) scale(.86)}100%{transform:translate(16px,24px) rotate(-14deg)}}
 #coach .label{position:absolute;pointer-events:none;transform:translate(-50%,0);white-space:nowrap;font:400 clamp(30px,3.6vw,52px)/1 var(--display);color:#ffd23f;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024}
-#coach .card{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:rgba(10,12,34,.86);cursor:pointer;text-align:center}
+#coach .card{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(circle at 50% 46%,color-mix(in srgb,var(--c,#2f7fe0) 78%,transparent),color-mix(in srgb,var(--c,#2f7fe0) 26%,rgba(10,12,34,.93)) 72%);cursor:pointer;text-align:center}
 #coach.carded .card{display:flex}#coach.carded .ring,#coach.carded .hand,#coach.carded .label,#coach.carded .foot{display:none}
-#coach .card i{font-style:normal;font-size:clamp(70px,10vw,140px);line-height:1;animation:coach-in .4s cubic-bezier(.2,1.6,.4,1) both}
-#coach .card h2{margin:0;max-width:92vw;font:400 clamp(50px,8vw,124px)/.95 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .09em 0 #e2231a;animation:coach-in .42s .06s cubic-bezier(.2,1.6,.4,1) both}
+#coach .card i{font-style:normal;display:flex;align-items:center;gap:22px;font-size:30px;line-height:1;animation:coach-in .4s cubic-bezier(.2,1.6,.4,1) both}#coach .card i:empty,#coach .card p:empty{display:none}
+#coach .card i span{opacity:.45;filter:grayscale(1)}#coach .card i span.did{opacity:.9;filter:none}#coach .card i b{font-size:clamp(64px,8vw,112px);font-weight:400}
+#coach .card p{margin:0 0 -8px;padding:9px 20px 8px;border-radius:12px;background:#0d1024;font:800 clamp(18px,2vw,28px)/1 var(--text);letter-spacing:.04em;animation:coach-in .4s .03s both}
+#coach .tag{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:none;font:400 clamp(20px,2.1vw,30px)/1 var(--display);color:#fff;-webkit-text-stroke:.2em #0d1024;paint-order:stroke fill}
+#coach .card h2{margin:0;max-width:92vw;font:400 clamp(50px,8vw,124px)/.95 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .09em 0 #0d1024;animation:coach-in .42s .06s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes coach-in{from{opacity:0;transform:scale(1.9) rotate(-5deg)}}
 #coach button{border:0;cursor:pointer;font:400 26px/1 var(--display);color:#0d1024;background:linear-gradient(#fff7a8,#ffd23f 50%,#ff9f1c);border-radius:18px;padding:15px 34px 13px;box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024}
 #coach button:hover{transform:translateY(-2px)}#coach button:active{transform:translateY(3px)}#coach button:focus-visible{outline:4px solid #2f9fd4;outline-offset:8px}
@@ -64,7 +69,7 @@ export class Coach {
     st.textContent = css;
     document.head.append(st);
     this.el.id = 'coach';
-    this.el.innerHTML = `<div class="dim"></div><div class="rings"></div><div class="hand">${HAND}</div><div class="label"></div><div class="foot"></div><div class="card" role="dialog"><i></i><h2></h2><div class="btns"></div></div><button class="skip" data-a="skip">SALTAR</button>`;
+    this.el.innerHTML = `<div class="dim"></div><div class="rings"></div><div class="hand">${HAND}</div><div class="label"></div><div class="foot"></div><div class="card" role="dialog"><i></i><p></p><h2></h2><div class="btns"></div></div><button class="skip" data-a="skip">SALTAR</button>`;
     document.body.append(this.el);
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
@@ -108,7 +113,9 @@ export class Coach {
     if (carded) {
       if (this.cardId !== s.card!.id) this.onCard();
       this.cardId = s.card!.id;
-      q('.card i').textContent = s.card!.icon ?? '';
+      q('.card').style.setProperty('--c', s.card!.color ?? '#2f7fe0');
+      q('.card i').innerHTML = s.card!.trail ?? '';
+      q('.card p').textContent = s.card!.goal ?? '';
       q('.card h2').textContent = s.card!.text;
       q('.card .btns').innerHTML = (s.card!.buttons ?? [['ok', 'DALE']]).map(([a, t, sm]) => `<button data-a="${a}">${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('');
       return;
@@ -121,17 +128,19 @@ export class Coach {
     }));
     // Los agujeros se recortan de verdad: por ahí pasan los clics y por el resto no.
     q('.dim').style.clipPath = `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z${holes.map((h) => `M${h.x - h.rx} ${h.y}a${h.rx} ${h.ry} 0 1 0 ${2 * h.rx} 0a${h.rx} ${h.ry} 0 1 0 ${-2 * h.rx} 0Z`).join('')}")`;
-    q('.rings').innerHTML = holes.map((h) => `<div class="ring" style="left:${h.x - h.rx}px;top:${h.y - h.ry}px;width:${2 * h.rx}px;height:${2 * h.ry}px"></div>`).join('');
-    const h = holes[holes.length >> 1];
+    q('.rings').innerHTML = holes.map((h) => `<div class="ring" style="left:${h.x - h.rx}px;top:${h.y - h.ry}px;width:${2 * h.rx}px;height:${2 * h.ry}px"></div>${h.label ? `<b class="tag" style="left:${h.x}px;top:${h.y - h.ry - 12}px">${h.label}</b>` : ''}`).join('');
+    // Un agujero con letrero propio es una opción más: la mano y el cartel van con lo principal.
+    const main = holes.filter((x) => !x.label);
+    const h = main[main.length >> 1];
     q('.hand').hidden = !h;
     if (h) {
       q('.hand').style.cssText = `left:${h.x + h.rx * 0.12}px;top:${h.y + h.ry * 0.18}px`;
-      const top = Math.min(...holes.map((x) => x.y - x.ry));
-      const bottom = Math.max(...holes.map((x) => x.y + x.ry));
+      const top = Math.min(...main.map((x) => x.y - x.ry));
+      const bottom = Math.max(...main.map((x) => x.y + x.ry));
       const L = q('.label');
       L.textContent = s.label ?? '';
       const half = L.offsetWidth / 2 + 20;
-      const mid = holes.reduce((a, x) => a + x.x, 0) / holes.length;
+      const mid = main.reduce((a, x) => a + x.x, 0) / main.length;
       L.style.cssText = `left:${Math.min(innerWidth - half, Math.max(half, mid))}px;top:${top > 90 ? top - 74 : Math.min(innerHeight - 70, bottom + 24)}px`;
     } else q('.label').textContent = s.label ?? '';
     q('.foot').innerHTML = s.button ? `<button data-a="${s.button[0]}">${s.button[1]}</button>` : '';

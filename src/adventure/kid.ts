@@ -217,8 +217,33 @@ export function buildKid(): KidView {
   [[0, 0], [-0.045, 0.02], [0.04, 0.032], [-0.02, -0.045], [0.043, -0.03], [-0.012, 0.055]].forEach(([x, z], i) => {
     mesh(bro, veg, plate, V(x, 0.012, z), 1 + 0.15 * Math.sin(i * 7)).rotation.y = 0.8 * Math.sin(i * 2.3);
   });
-  // El que se lleva a la boca, agarrado del tallo.
-  const bite = mesh(bro, veg, root, V(0, 0, 0), 1.45);
+  // El que se lleva a la boca, agarrado del tallo con la copa para arriba; después del primer mordisco le falta un pedazo.
+  const FOOD = 1.5;
+  const bite = mesh(bro, veg, root, V(0, 0, 0), FOOD);
+  const gone = G(bro.clone());
+  {
+    const at = gone.attributes.position;
+    const col = gone.attributes.color;
+    const c0 = V(0.002, 0.05, -0.012);
+    const v = V(0, 0, 0);
+    for (let i = 0; i < at.count; i++) {
+      const d = v.fromBufferAttribute(at, i).distanceTo(c0);
+      if (d > 0.0235 || v.y < 0.02) continue;
+      v.sub(c0).setLength(0.0235 - 0.0012 * Math.sin(i * 1.7)).add(c0);
+      at.setXYZ(i, v.x, Math.max(0.021, v.y), v.z);
+      col.setXYZ(i, 0.55, 0.7, 0.3);
+    }
+    gone.computeVertexNormals();
+  }
+  const CRUMBS = 9;
+  const crumbs = new THREE.InstancedMesh(lowS, M(new THREE.MeshStandardMaterial({ color: '#4f9a34', roughness: 0.8 })), CRUMBS);
+  crumbs.frustumCulled = false;
+  crumbs.visible = false;
+  root.add(crumbs);
+  let bitAt = -9;
+  let wasE = -1;
+  const pinOff = V(0.09, 0.03, 0);
+  const mouthAt = V(0, 1.08, 0.2);
   // Lágrimas: saltan de los dos ojos en arco.
   const tearM = M(new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 }));
   const TEARS = 26;
@@ -280,7 +305,9 @@ export function buildKid(): KidView {
       const dx = L.x - hp.x;
       const dz = L.z - hp.z;
       const wantYaw = Math.atan2(dx, dz);
-      const wantPitch = -Math.atan2(hp.y - L.y, Math.hypot(dx, dz));
+      // Para morder levanta la cara del plato.
+      const lift = p.eat >= 0 && !p.reach ? THREE.MathUtils.smoothstep(p.eat, 0.36, 0.52) * (1 - THREE.MathUtils.smoothstep(p.eat, 0.9, 1)) : 0;
+      const wantPitch = -Math.atan2(hp.y - L.y, Math.hypot(dx, dz)) * (1 - 0.8 * lift);
       const hy = THREE.MathUtils.clamp(wantYaw, -1.3, 1.3);
       yaw += (hy - yaw) * Math.min(1, dt * 7);
       pitch += (THREE.MathUtils.clamp(wantPitch, -0.85, 0.5) * 0.85 - pitch) * Math.min(1, dt * 7);
@@ -313,10 +340,15 @@ export function buildKid(): KidView {
         e.brow.rotation.z = Math.PI / 2 + e.side * (disgust * 0.5 - (sus > 0.3 && e.side > 0 ? 0.2 : 0) - panic * 0.5);
       }
       // Boca: mastica comiendo; con asco, abierta en mueca y la lengua afuera ("¡puaj!").
-      const chewing = p.eat > 0.72 ? Math.abs(Math.sin(t * 11)) : 0;
+      const eats = p.eat >= 0 && !p.reach && panic < 0.3;
+      // Dos mordiscos (0,58 y 0,8): abre grande justo antes y cierra de golpe; entre medio y después, mastica.
+      const gape = eats ? Math.max(THREE.MathUtils.smoothstep(p.eat, 0.47, 0.565) * (p.eat < 0.58 ? 1 : 0), THREE.MathUtils.smoothstep(p.eat, 0.73, 0.785) * (p.eat < 0.8 ? 1 : 0)) : 0;
+      const chewing = eats && ((p.eat > 0.58 && p.eat < 0.73) || p.eat > 0.8) ? Math.abs(Math.sin(t * 11)) : 0;
+      if (eats && ((wasE < 0.58 && p.eat >= 0.58) || (wasE < 0.8 && p.eat >= 0.8)) && p.eat - wasE < 0.3) bitAt = t;
+      wasE = p.eat;
       const wail = panic * (0.85 + 0.15 * Math.sin(t * 17));
-      lips.scale.set(0.032 + disgust * 0.012 + wail * (cry ? 0.012 : -0.002), 0.008 + chewing * 0.012 + disgust * 0.02 + wail * 0.03, 0.012);
-      lips.position.y = -wail * 0.012;
+      lips.scale.set(0.032 + disgust * 0.012 + wail * (cry ? 0.012 : -0.002) - chewing * 0.007, 0.008 + chewing * 0.007 + gape * 0.026 + disgust * 0.02 + wail * 0.03, 0.012);
+      lips.position.set(chewing * 0.005 * Math.sin(t * 5.5), -wail * 0.012 - gape * 0.01, 0);
       teeth.visible = disgust > 0.3 || panic > 0.4;
       tongue.visible = disgust > 0.4 || (cry && panic > 0.4);
       tongue.position.y = -0.012 - disgust * 0.01;
@@ -335,8 +367,10 @@ export function buildKid(): KidView {
       // Mano derecha (la de comer): al plato, agarra, a la boca, mastica. O adonde se le pida.
       const plateW = plate.getWorldPosition(tmp.set(0, 0, 0)).add(V(0, 0.03, 0));
       const plateL = toLocal(plateW);
-      const mouthL = V(-0.125, 0.96 - leanS * 0.02, 0.3 + leanS * 0.07);
-      plateL.add(V(-0.02, 0.07, -0.05));
+      plateL.add(V(-0.02, 0.012, -0.02));
+      head.updateMatrix();
+      neck.updateMatrix();
+      mouthAt.copy(mouth.position).applyMatrix4(head.matrix).applyMatrix4(neck.matrix);
       let feed: number | null = null;
       let target: THREE.Vector3;
       let shape: HandShape = p.curl > 0.5 ? 'pinch' : 'relax';
@@ -350,18 +384,20 @@ export function buildKid(): KidView {
       if (p.reach) target = toLocal(p.reach);
       else if (panic > 0.3) target = p.run ? flap(-1) : cheek(-1);
       else if (p.eat >= 0) {
+        // Lo que se ubica es el BRÓCOLI (en el plato, y la copa justo contra la boca); la muñeca va donde haga falta (`pinOff`).
         const e = p.eat;
-        if (e < 0.35) target = mouthL.clone().lerp(plateL, THREE.MathUtils.smoothstep(e, 0, 0.35));
-        else if (e < 0.5) target = plateL.clone().add(V(0, -0.01 * Math.sin(((e - 0.35) / 0.15) * Math.PI), 0));
-        else if (e < 0.72) target = plateL.clone().lerp(mouthL, THREE.MathUtils.smoothstep(e, 0.5, 0.72));
-        else target = V(-0.2, 0.84, 0.3); // mastica con la mano abajo (se le ve la cara)
-        shape = e > 0.38 && e < 0.72 ? 'pinch' : 'relax';
-        feed = e < 0.72 ? THREE.MathUtils.smoothstep(e, 0.5, 0.66) : null;
-        bite.visible = e > 0.42 && e < 0.72;
+        const S = THREE.MathUtils.smoothstep;
+        feed = S(e, 0.36, 0.56) * (1 - S(e, 0.86, 1));
+        const near = 1 - 0.75 * S(e, 0.6, 0.66) * (1 - S(e, 0.72, 0.785)); // entre los dos mordiscos la aleja un poco
+        const atMouth = mouthAt.clone().add(V(0.002 - 0.035 * (1 - near), -0.05 - 0.05 * (1 - near) - 0.14 * S(e, 0.82, 0.95), 0.04 + 0.06 * (1 - near)));
+        target = plateL.clone().lerp(atMouth, feed).add(V(0, 0.05 * Math.sin(feed * Math.PI), 0.03 * Math.sin(feed * Math.PI))).sub(pinOff);
+        shape = e > 0.28 && e < 0.84 ? 'pinch' : 'relax';
+        bite.visible = e > 0.3 && e < 0.8;
+        bite.geometry = e < 0.58 ? bro : gone;
       } else target = V(-0.27, 0.62, 0.2);
       if (!(p.eat >= 0) || panic > 0.3) bite.visible = false;
       if (panic > 0.3 && !p.reach) shape = 'flat';
-      handPos[0].lerp(target, Math.min(1, dt * (p.reach ? p.reachRate ?? 9 : panic > 0.3 ? 12 : 7)));
+      handPos[0].lerp(target, Math.min(1, dt * (p.reach ? p.reachRate ?? 9 : panic > 0.3 ? 12 : p.eat >= 0 ? 13 : 7)));
       hang += ((p.hang ?? 0) - hang) * Math.min(1, dt * 9);
       const [R, L2] = arms;
       if (hang > 0.02) {
@@ -370,15 +406,26 @@ export function buildKid(): KidView {
         R.rig.solve(handPos[0], torso.matrix, { fingers: out.clone().multiplyScalar(1 - hang * 0.75).add(V(0, -hang, 0)), palm: out.clone().multiplyScalar(-1).add(V(0.35, 0, 0)) });
       } else if (panic > 0.3) R.rig.solve(handPos[0], torso.matrix, p.run ? { palm: V(0, 0, 1) } : { fingers: V(0.12, 1, -0.05), palm: V(1, 0, -0.35), elbow: V(-1, -0.6, 0.2) });
       else if (feed !== null) {
-        // Del plato (dedos para abajo) a la boca (dedos hacia la boca, la palma para él).
-        R.rig.solve(handPos[0], torso.matrix, { fingers: V(0.12, -0.8, 0.55).lerp(V(0.8, 0.5, -0.3), feed), palm: V(0.1, -0.4, -1).lerp(V(0.35, -0.3, -0.9), feed) });
+        // Lo toma del tallo, de costado (como quien da la mano), y lo gira hacia la boca: la palma queda mirándolo a él.
+        R.rig.solve(handPos[0], torso.matrix, { fingers: V(0.25, -0.45, 0.85).lerp(V(0.85, 0.35, -0.2), feed), palm: V(1, -0.1, -0.2).lerp(V(0.2, 0.1, -1), feed), elbow: V(-0.9, -0.9, 0.1) });
       } else R.rig.solve(handPos[0], torso.matrix);
       R.rig.hand.shape(shape, dt, 11);
+      const pin = toLocal(R.rig.hand.pinch(tmp));
+      pinOff.lerp(pin.clone().sub(R.rig.hand.root.position), Math.min(1, dt * 20));
       if (bite.visible) {
-        // El brócoli, del tallo, entre las yemas.
-        bite.position.copy(toLocal(R.rig.hand.pinch(tmp))).add(V(0, -0.012, 0));
-        bite.rotation.set(0.3, 0, -0.25);
+        // Del tallo, entre las yemas, con la copa para arriba y apenas volcada hacia la boca.
+        bite.rotation.set(-0.35 * (feed ?? 0), 0.4, 0.1 * (feed ?? 0));
+        bite.position.copy(pin).add(V(0, -0.012 * FOOD, 0).applyEuler(bite.rotation));
       }
+      // Miguitas verdes con cada mordisco.
+      const ca = t - bitAt;
+      crumbs.visible = ca < 0.7;
+      if (crumbs.visible) for (let i = 0; i < CRUMBS; i++) {
+        const an = i * 2.4;
+        const k = 0.0034 * (0.5 + ((i * 0.618) % 1)) * (1 - ca / 0.75);
+        crumbs.setMatrixAt(i, M4.makeScale(k, k, k).setPosition(mouthAt.x + Math.cos(an) * (0.02 + 0.09 * ca), mouthAt.y - 0.01 + (0.25 + 0.2 * Math.sin(an)) * ca - 2.4 * ca * ca, mouthAt.z + 0.03 + 0.12 * ca * (0.6 + 0.4 * Math.sin(an * 3))));
+      }
+      crumbs.instanceMatrix.needsUpdate = true;
       // Mano izquierda: apoyada en el borde de la mesa.
       const left = panic > 0.3 ? (p.run ? flap(1) : cheek(1)) : V(0.22, 0.775, 0.36 + leanS * 0.05);
       handPos[1].lerp(left, Math.min(1, dt * (panic > 0.3 ? 12 : 6)));
@@ -399,6 +446,7 @@ export function buildKid(): KidView {
       root.removeFromParent();
       plate.removeFromParent();
       tears.dispose();
+      crumbs.dispose();
       arms.forEach((a) => a.rig.dispose());
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());

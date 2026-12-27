@@ -254,11 +254,13 @@ function mirror(b: HandBase): HandBase {
 }
 
 /** Formas de la mano: doblez (rad) de cada articulación, de índice a meñique y pulgar; `open` abre el abanico. */
-export type HandShape = 'relax' | 'flat' | 'fist' | 'pinch' | 'tray' | 'grab';
+export type HandShape = 'relax' | 'flat' | 'fist' | 'pinch' | 'tray' | 'grab' | 'point';
 const SHAPES: Record<HandShape, { f: P3[]; open: number }> = {
   relax: { f: [[0.22, 0.3, 0.2], [0.3, 0.36, 0.22], [0.36, 0.4, 0.25], [0.42, 0.42, 0.25], [0.12, 0.16, 0.15]], open: 1 },
   flat: { f: [[0.02, 0.05, 0.04], [0.02, 0.05, 0.04], [0.02, 0.05, 0.04], [0.02, 0.06, 0.04], [-0.2, 0.05, 0.05]], open: 1.6 },
   fist: { f: [[1.35, 1.55, 0.95], [1.4, 1.6, 0.95], [1.45, 1.6, 0.95], [1.5, 1.55, 0.95], [0.75, 0.75, 0.85]], open: 0.2 },
+  // El dedo acusador.
+  point: { f: [[0.05, 0.08, 0.05], [1.4, 1.6, 0.95], [1.45, 1.6, 0.95], [1.5, 1.55, 0.95], [0.7, 0.75, 0.8]], open: 0.2 },
   // Con dos dedos, como quien levanta un bicho: índice y mayor contra el pulgar, los otros dos levantados.
   pinch: { f: [[0.86, 0.72, 0.36], [0.9, 0.7, 0.36], [0.34, 0.42, 0.3], [0.1, 0.22, 0.18], [0.42, 0.34, 0.34]], open: 0.45 },
   // Los cuatro dedos por abajo de una bandeja y el pulgar arriba.
