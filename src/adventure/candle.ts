@@ -7,14 +7,15 @@ import type { FighterModel } from '../creature/fight/fighter';
 import type { V3 } from '../creature/types';
 
 /** Textura redonda que se desvanece (brillo de la vela, bola de fuego). */
-export function glowTexture(): THREE.Texture {
+/** Resplandor redondo: centro blanco, `mid` y `edge` = tintes (r,g,b) hacia afuera. */
+export function glowTexture(mid = '255,220,140', edge = '255,140,40'): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const x = c.getContext('2d')!;
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.25, 'rgba(255,220,140,.8)');
-  g.addColorStop(1, 'rgba(255,140,40,0)');
+  g.addColorStop(0.25, `rgba(${mid},.8)`);
+  g.addColorStop(1, `rgba(${edge},0)`);
   x.fillStyle = g;
   x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c);
@@ -68,7 +69,9 @@ export function createCandle(scene: THREE.Scene, cake: THREE.Object3D, model: Fi
   const tip = (out = new THREE.Vector3()): THREE.Vector3 => flame.getWorldPosition(out);
   return {
     arms(lift) {
-      const grip: [number, number, number] = [front, -0.002 + (top * 0.62 + 0.002) * lift, 0];
+      // De costado (a su derecha), no delante: la cara que le dibujaron tiene que verse.
+      const [gx, gz] = [front * 0.66, front * 0.75];
+      const grip: [number, number, number] = [gx, -0.002 + (top * 0.62 + 0.002) * lift, gz];
       // Un chupetín o una vara atravesada no se mueven: la vela va pegada a la primera que haya.
       if (!pair.length) return { dirs: new Map(), grip };
       for (let i = 0; i < 6; i++)
@@ -78,7 +81,8 @@ export function createCandle(scene: THREE.Scene, cake: THREE.Object3D, model: Fi
           const over = len - l.reach * 0.93;
           if (over > 0) for (let j = 0; j < 3; j++) grip[j] -= (d[j] / len) * over;
         }
-      grip[0] = Math.max(grip[0], front);
+      grip[0] = Math.max(grip[0], gx);
+      grip[2] = Math.max(grip[2], gz);
       const dirs = new Map<number, V3>();
       pair.forEach(({ l, k: i }) => {
         const side = Math.sign(l.pivot[2] - grip[2]) || 1;

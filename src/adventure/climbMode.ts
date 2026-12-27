@@ -26,7 +26,6 @@ import { createSlope } from './slope';
 import { limbRig, type RigCtx } from './rig';
 import { createShots, crowdOf } from './shots';
 import { buildSlopeView } from './slopeView';
-import { ROOM } from '../render/Room';
 
 export interface ClimbCtx extends RigCtx {
   game: () => Game;
@@ -43,7 +42,9 @@ export interface ClimbCtx extends RigCtx {
   cine(on: boolean): void;
   /** Prendió el globo y la torta se derritió: a bajar. */
   summitDone(): void;
-  /** Llegó al bowl y salieron los del tupper: a la guerra. */
+  /** Bajó a la mesa: de ahí corre al bowl con la aventura de siempre (el modo queda vivo: `carry`, `lost`, `arrive`). */
+  onTable(o: { x: number; z: number; goal: { x: number; z: number; r: number }; covers(x: number, z: number): boolean; hill: { x: number; z: number; r: number; top: number }[] }): void;
+  /** Llegó al bowl y salieron los del tupper: a pelear. */
   arrived(): void;
   keys: Set<string>;
   edges: Set<string>;
@@ -66,35 +67,39 @@ export interface ClimbMode {
   kid?(): KidAct;
   /** Sin música (la emboscada, a oscuras). */
   quiet?(): boolean;
+  /** Cruzando la mesa a pie: los brazos que llevan la vela, la vela y el reloj; ¿perdió?; de nuevo; y llegó. */
+  hug?(): Map<number, V3>;
+  carry?(dt: number, c: THREE.Vector3, q: THREE.Quaternion): void;
+  lost?(): boolean;
+  retry?(): void;
+  arrive?(): void;
   /** Para pruebas y capturas: estado, y saltar a un momento. */
   debug(): unknown;
   cheat(what: string): void;
 }
 
-/** La torta que se derrite y la pista: la misma en la cima y en la bajada. `sole` = del piso a la planta del pie. */
-export function mountain(scene: THREE.Scene, cake: THREE.Object3D, bowlAt: THREE.Vector3, sole: number, seed: number) {
+/** La torta que se derrite y la montaña: la misma en la cima y en la bajada. */
+export function mountain(scene: THREE.Scene, cake: THREE.Object3D, bowlAt: THREE.Vector3, seed: number) {
   const tiers = cake.userData.tiers as Tier[];
   const last = tiers[tiers.length - 1];
-  const slope = createSlope({ center: [last.x, last.z], top: last.top, zBack: ROOM.table.zBack, to: [bowlAt.x, bowlAt.z], seed });
-  // Lo de la mesa que quedaría adentro de la montaña o tapando la llegada (vasos, platos) se corre.
-  const path = Array.from({ length: 60 }, (_, i) => {
-    const s = (i / 45) * slope.len;
-    const a = slope.axis(Math.min(s, slope.len));
-    const over = Math.max(0, s - slope.len);
-    return [a.x + a.tx * over, a.z + a.tz * over, slope.half(Math.min(s, slope.len))];
-  });
-  const moved = cake.parent!.children.filter((o) => {
-    const p = o.getWorldPosition(new THREE.Vector3());
-    return o !== cake && o.visible && p.y < 0.2 && path.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r + 0.09);
-  });
+  const slope = createSlope({ center: [last.x, last.z], top: last.top, to: [bowlAt.x, bowlAt.z], seed });
+  /** ¿Cae adentro de la montaña o tapando la llegada? */
+  const covers = (x: number, z: number): boolean => {
+    const [dx, dz] = [x - last.x, z - last.z];
+    const u = dx * slope.dir[0] + dz * slope.dir[1];
+    return u > -0.3 && u < slope.axis(slope.len).u + 0.45 && Math.abs(dx * slope.right[0] + dz * slope.right[1]) < 0.5;
+  };
+  // Lo de la mesa que quedaría adentro (vasos, platos) se corre.
+  const p = new THREE.Vector3();
+  const moved = cake.parent!.children.filter((o) => o !== cake && o.visible && o.getWorldPosition(p).y < 0.2 && covers(p.x, p.z));
   moved.forEach((o) => (o.visible = false));
-  const hill = buildSlopeView(scene, slope, cake, sole);
+  const hill = buildSlopeView(scene, slope, cake);
   const free = hill.dispose;
   hill.dispose = () => {
     moved.forEach((o) => (o.visible = true));
     free();
   };
-  return { slope, hill };
+  return { slope, hill, covers };
 }
 
 const CSS = `
@@ -220,7 +225,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const candle = createCandle(scene, cake, ctx.model, ctx.rootPoint);
   const down = bowlAt.clone().sub(new THREE.Vector3(tiers[last].x, 0, tiers[last].z)).setY(0).normalize();
   const aDown = Math.atan2(down.z, down.x);
-  const { slope, hill } = mountain(scene, cake, bowlAt, ctx.foot + 0.016, world.seed);
+  const { slope, hill } = mountain(scene, cake, bowlAt, world.seed);
   hill.melt(1); // se ve un cuadro (compila acá, no en la cima)
   let warm = 2;
 
@@ -869,8 +874,8 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       shots.to(eye, topC.clone().addScaledVector(down, 0.12).setY(topY * lerp(0.72, 0.5, melt)), 2.5, 24, dt, cut);
       focus = topC;
     } else {
-      const a = slope.axis(0.06);
-      shots.to(c.clone().add(new THREE.Vector3(-a.tx * 0.17, 0.1, -a.tz * 0.17)), c.clone().add(new THREE.Vector3(a.tx * 0.2, -0.03, a.tz * 0.2)), 4, 20, dt, cut);
+      const [x, z] = slope.dir;
+      shots.to(c.clone().add(new THREE.Vector3(-x * 0.17, 0.1, -z * 0.17)), c.clone().add(new THREE.Vector3(x * 0.2, -0.06, z * 0.2)), 4, 20, dt, cut);
     }
     if (shot !== 3 && shot < 10) crowd.home();
     shots.focus(focus, shot === 0 ? 7 : shot >= 10 ? 9 : 14);

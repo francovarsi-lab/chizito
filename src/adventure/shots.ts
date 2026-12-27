@@ -4,8 +4,8 @@ import { CONFIG } from '../config';
 import type { Game } from '../creature/fight/mount';
 
 export interface Shots {
-  /** `rate` por segundo; `cut` = corte seco; `roll` inclina el cuadro. */
-  to(eye: THREE.Vector3, look: THREE.Vector3, rate: number, focal: number, dt: number, cut?: boolean, roll?: number): void;
+  /** `rate` por segundo; `cut` = corte seco; `roll` inclina el cuadro; `up` = para dónde es arriba (bajando una pared, la pared). */
+  to(eye: THREE.Vector3, look: THREE.Vector3, rate: number, focal: number, dt: number, cut?: boolean, roll?: number, up?: THREE.Vector3): void;
   /** Temblor (m); se apaga solo. */
   shake(k: number): void;
   sun(p: THREE.Vector3): void;
@@ -31,7 +31,7 @@ export function createShots(g: Game): Shots {
   const done = new Set<string>();
   const r = (): number => (Math.random() - 0.5) * shk;
   return {
-    to(eye, at, rate, focal, dt, cut = false, roll = 0) {
+    to(eye, at, rate, focal, dt, cut = false, roll = 0, up) {
       const k = cut ? 1 : 1 - Math.exp(-dt * rate);
       pos.lerp(eye, k);
       look.lerp(at, k);
@@ -39,7 +39,8 @@ export function createShots(g: Game): Shots {
       cam.setFocalLength(lens);
       cam.position.copy(pos);
       if (shk > 1e-4) cam.position.add(new THREE.Vector3(r(), r(), r()));
-      cam.up.set(0, 1, 0);
+      if (up) cam.up.copy(up);
+      else cam.up.set(0, 1, 0);
       cam.lookAt(look);
       if (roll) cam.rotateZ(roll);
       cam.updateMatrixWorld();

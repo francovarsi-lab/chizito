@@ -1,21 +1,27 @@
 /**
  * LA EMBOSCADA: justo cuando llega al bowl con el fuego, aparece LA MADRE (sin rostro) a los gritos con LA TABLA y el TUPPER, los suelta
- * entre él y los suyos y se va corriendo a ver al nene. Se corta la luz, vuela la tapa y baja ALGO: sólo se ven pies y sombras (los
- * tres rivales de verdad, sin mostrarlos: la cara recién en la pelea). La tabla queda donde se pelea. Lo filma `skiMode.ts`.
+ * entre él y los suyos y se va corriendo a ver al nene. Se corta la luz, queda sólo la puerta de la cocina abierta, atrás: a CONTRALUZ,
+ * del tupper bajan los tres de a uno, cada uno a su manera (EL BROCOLOCO cae pesado, EL HUEVO rebota como gelatina, LA QUINOA se
+ * vuelca grano por grano y se levanta). Se ven pies, sombras y siluetas: la cara, recién en la pelea. Lo filma `skiMode.ts`.
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { loadBroccoliParts } from '../creature/fight/brocoli';
 import { createMatch, IDLE, stepMatch } from '../creature/fight/engine';
+import { qAxis, qMul, qRot, type Q } from '../creature/fight/quat';
 import { rivalFighter, type FighterModel } from '../creature/fight/fighter';
 import { rivalView, type FighterView } from '../creature/fight/render';
 import { BOARD, GROUND, makeBoard, preloadFightSet } from '../creature/fight/stage';
 import { createAdult, type HandPose } from './adult';
+import { glowTexture } from './candle';
 
-/** Segundos: llega · lo ven · entra la madre · baja la tabla · golpe · la madre se va · tiembla · se corta la luz · vuela la tapa · bajan. */
-export const AMB = { crowd: 1.7, mom: 3.1, over: 5.0, slam: 5.6, leave: 6.3, rattle: 7.0, dark: 7.9, pop: 8.7, feet: 9.2, who: 11.0, out: 12.6, war: 12.8, end: 14.2 };
-/** Cuándo pisa la tabla cada uno (brócoli, huevo, quinoa). */
-export const STOMP = [9.75, 10.2, 10.65];
+/**
+ * Segundos: lo ven · entra la madre · baja la tabla · golpe · se va · tiembla · se corta la luz · vuela la tapa · caen los tres (de a
+ * uno) · los tres juntos, a contraluz · él contesta · avanzan · apagan la vela · fin.
+ */
+export const AMB = { crowd: 1.2, mom: 2.7, over: 4.6, slam: 5.2, leave: 5.9, rattle: 6.6, dark: 7.5, pop: 8.4, bro: 9.3, egg: 11.1, qui: 12.9, all: 15.2, rico: 16.4, no: 18.2, out: 20.6, end: 21.6 };
+/** Los pasos con que se le vienen encima. */
+export const STEPS = [AMB.no + 0.35, AMB.no + 0.95, AMB.no + 1.55];
 const W = 0.2;
 const D = 0.115;
 const H = 0.062;
@@ -24,6 +30,8 @@ export interface Ambush {
   /** Centro de la tabla (en la mesa) y del tupper. */
   at: THREE.Vector3;
   box: THREE.Vector3;
+  /** Dónde para cada uno de los tres (mundo). */
+  spots: THREE.Vector3[];
   update(t: number, dt: number): void;
   dispose(): void;
 }
@@ -52,7 +60,7 @@ function label(): THREE.CanvasTexture {
 }
 
 /** El TUPPER: caja de plástico esmerilado con tapa verde, cuatro trabas y un colchón de hojas. El mismo en la cocina y en la emboscada. */
-export function makeTupper(keep: <T extends { dispose(): void }>(x: T) => T): { box: THREE.Group; lid: THREE.Group } {
+export function makeTupper(keep: <T extends { dispose(): void }>(x: T) => T): { box: THREE.Group; lid: THREE.Group; glow(k: number): void } {
   const box = new THREE.Group();
   const ring = new THREE.Shape();
   const rr = (s: THREE.Shape | THREE.Path, w: number, d: number, r: number): void => {
@@ -87,7 +95,17 @@ export function makeTupper(keep: <T extends { dispose(): void }>(x: T) => T): { 
   for (let i = 0; i < 26; i++) leaves.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(((i * 0.618) % 1 - 0.5) * (W - 0.045), 0.012 + 0.006 * ((i * 0.37) % 1), ((i * 0.414) % 1 - 0.5) * (D - 0.04)), new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 1.3, i * 2.1, i * 0.7)), new THREE.Vector3(1, 1, 1)));
   box.add(leaves);
   box.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
-  return { box, lid };
+  // A contraluz se enciende como un farol: el plástico y la etiqueta (el papel deja pasar la luz).
+  const paper = tag.material as THREE.MeshStandardMaterial;
+  plastic.emissive.set('#b9d6a8');
+  paper.emissive.set('#ffffff');
+  paper.emissiveMap = paper.map;
+  const glow = (k: number): void => {
+    plastic.emissiveIntensity = 0.42 * k;
+    paper.emissiveIntensity = 0.3 * k;
+  };
+  glow(0);
+  return { box, lid, glow };
 }
 
 /** Arma todo escondido. `z0` = el z de la pelea; el chizito llega por la derecha (+x). */
@@ -107,12 +125,14 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: n
   const bin: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => (bin.push(x), x);
 
-  const { box, lid } = makeTupper(keep);
+  const { box, lid, glow: lantern } = makeTupper(keep);
   group.add(box);
 
   // ── Los tres, con la guardia de la pelea (medio segundo de motor para que se acomoden) ──
-  const spots: [number, number, number][] = [[0, 0.15, 0], [-0.075, 0.115, 0.3], [0.08, 0.11, -0.3]];
-  const gang: { g: THREE.Group; v: FighterView; pose: Parameters<FighterView['apply']>[0] }[] = [];
+  const spots: [number, number, number][] = [[0, 0.155, 0], [-0.092, 0.12, 0.25], [0.095, 0.115, -0.25]];
+  const LAND = [AMB.bro, AMB.egg, AMB.qui + 0.9];
+  type Pose = Parameters<FighterView['apply']>[0];
+  const gang: { g: THREE.Group; v: FighterView; pose: Pose; step(ph: number, amp: number): Pose }[] = [];
   for (const lv of [1, 2, 3]) {
     const model = rivalFighter(lv);
     const g = new THREE.Group();
@@ -122,18 +142,48 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: n
     const m = createMatch([mine, model]);
     for (let i = 0; i < 40; i++) stepMatch(m, [IDLE, IDLE]);
     const f = m.f[1];
-    gang.push({ g, v, pose: { x: 0, y: f.y, tilt: 0, facing: -1, yaw: Math.PI / 2, roll: 0, qs: f.limbs.map((s) => [...s.q] as (typeof f.limbs)[number]['q']), broken: [], st: [...f.st], power: null, hp: f.hp } });
+    const pose: Pose = { x: 0, y: f.y, tilt: 0, facing: -1, yaw: Math.PI / 2, roll: 0, qs: f.limbs.map((s) => [...s.q] as Q), broken: [], st: [...f.st], power: null, hp: f.hp };
+    const legs = model.limbs.map((l, k) => ({ l, k })).filter(({ l }) => l.role === 'leg');
+    const low = (qs: Q[]): number => Math.min(...legs.map(({ l, k }) => l.pivot[1] + qRot(qs[k], l.dir)[1] * l.reach));
+    const low0 = low(pose.qs);
+    // Un PASO: una pierna adelante y la otra atrás, la que viaja se levanta, y el cuerpo sube y baja sobre la que apoya.
+    const step = (ph: number, amp: number): Pose => {
+      const qs = pose.qs.map((q) => [...q] as Q);
+      legs.forEach(({ l, k }, i) => {
+        const a = ph + i * Math.PI;
+        const lift = Math.max(0, Math.cos(a)) * amp * 0.9;
+        qs[k] = qMul(qAxis([1, 0, 0], -Math.sign(l.pivot[2] || (i ? 1 : -1)) * lift), qMul(qAxis([0, 0, 1], amp * Math.sin(a)), qs[k]));
+      });
+      return { ...pose, qs, y: pose.y + low0 - low(qs), roll: 0.12 * amp * Math.sin(ph * 2) };
+    };
+    gang.push({ g, v, pose, step });
     v.root.traverse((o) => void ((o as THREE.Mesh).isMesh && (o.castShadow = true)));
   }
-  // Vapor al volar la tapa.
-  const puffM = keep(new THREE.MeshStandardMaterial({ color: '#f3fff2', roughness: 1, transparent: true, opacity: 0, depthWrite: false }));
-  const puffG = keep(new THREE.IcosahedronGeometry(0.03, 2));
-  const puffs = Array.from({ length: 12 }, (_, i) => {
-    const p = new THREE.Mesh(puffG, puffM);
+  // Nube: vapor al volar la tapa y polvo en cada caída.
+  const puffM = keep(new THREE.SpriteMaterial({ map: keep(glowTexture('255,255,255', '255,255,255')), color: '#7d8a72', transparent: true, opacity: 0, depthWrite: false }));
+  const puffs = Array.from({ length: 14 }, (_, i) => {
+    const p = new THREE.Sprite(puffM);
     p.userData.d = new THREE.Vector3(Math.cos(i * 2.4) * 0.11, 0.03 + ((i * 0.37) % 1) * 0.07, Math.sin(i * 2.4) * 0.08);
     group.add(p);
     return p;
   });
+  // La QUINOA se vuelca por el borde como arena: cada grano cae, queda en el montón y el montón se levanta.
+  const NG = 420;
+  const grains = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.0021, 7, 5).scale(1, 0.72, 1)), keep(new THREE.MeshStandardMaterial({ color: '#ecd9a4', roughness: 0.6 })), NG);
+  grains.frustumCulled = false;
+  grains.castShadow = true;
+  group.add(grains);
+  const heap = Array.from({ length: NG }, (_, i) => {
+    const r = Math.sqrt(((i * 0.618) % 1) * (0.35 + (0.65 * i) / NG)) * 0.036;
+    const a = i * 2.399;
+    return { x: Math.cos(a) * r, z: Math.sin(a) * r, y: Math.max(0, 0.02 * (i / NG) * (1 - r / 0.036)), t: 0.62 * (i / NG) + 0.05 * ((i * 0.37) % 1), u: ((i * 0.41) % 1) - 0.5 };
+  });
+  // LA PUERTA DE LA COCINA quedó abierta: un resplandor detrás de ellos.
+  const glowM = keep(new THREE.MeshBasicMaterial({ map: keep(glowTexture('214,226,190', '150,170,120')), color: '#e6e2b8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.5, 1)), glowM);
+  glow.position.set(at.x - 0.62, 0.1, at.z);
+  glow.rotation.y = Math.PI / 2;
+  scene.add(glow);
 
   const boxOff = new THREE.Vector3(-0.07, GROUND, 0);
   const carry = new THREE.Vector3();
@@ -184,36 +234,113 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: n
     lid.position.set(l > 0 ? l * 0.1 : 0, H + 0.001 + (l > 0 ? l * 0.95 - l * l * 1.1 : Math.abs(Math.sin(t * 43)) * 0.006 * rattle), l > 0 ? -l * 0.34 : 0);
     lid.rotation.set(l > 0 ? -l * 7 : 0, 0, l > 0 ? l * 2 : Math.sin(t * 37) * 0.06 * rattle);
     lid.visible = l < 1.1;
-    puffM.opacity = l > 0 ? 0.5 * Math.max(0, 1 - l / 0.8) : 0;
+    // De noche el tupper no tapa la luz de atrás.
+    box.traverse((o) => void (o.castShadow = t < AMB.dark));
+    glowM.opacity = 0.62 * sm(t, AMB.dark + 0.4, AMB.dark + 1.1) * (1 - sm(t, AMB.out - 0.05, AMB.out + 0.1));
+    glow.visible = glowM.opacity > 0;
+    lantern(glowM.opacity);
+    // La última nube: la tapa o la caída de cada uno.
+    const from = [AMB.pop, ...LAND].filter((x) => x <= t).pop() ?? 99;
+    const pu = t - from;
+    const who = LAND.indexOf(from);
+    puffM.opacity = pu > 0 ? 0.5 * Math.max(0, 1 - pu / 0.8) : 0;
     puffs.forEach((p) => {
       const d = p.userData.d as THREE.Vector3;
-      const k = 1 - Math.exp(-Math.max(0, l) * 3.4);
-      p.visible = l > 0 && l < 1.1;
-      p.position.set(d.x * k * 1.3, H + d.y * k * 1.7, d.z * k * 1.3);
-      p.scale.setScalar(0.25 + 0.75 * k);
+      const k = 1 - Math.exp(-Math.max(0, pu) * (who < 0 ? 3.4 : 6));
+      p.visible = pu > 0 && pu < 1.1;
+      if (who < 0) p.position.set(d.x * k * 1.3, H + d.y * k * 1.7, d.z * k * 1.3);
+      else p.position.set(spots[who][0] + d.x * k * 0.75, 0.004 + d.y * k * 0.16, spots[who][1] + d.z * k * 0.9);
+      p.scale.setScalar(who < 0 ? 0.03 + 0.07 * k : 0.014 + 0.034 * k);
     });
-    // ── Bajan de a uno: un salto alto y PUM en la tabla; después avanzan pesados. ──
-    gang.forEach(({ g, v, pose }, i) => {
-      const land = STOMP[i];
-      const out = THREE.MathUtils.clamp((t - land + 0.45) / 0.45, 0, 1);
-      g.visible = t > land - 0.45;
-      if (!g.visible) return;
+    // ── Bajan de a uno ──
+    const march = STEPS.reduce((a, x) => a + sm(t, x - 0.42, x), 0);
+    gang.forEach(({ g, v, step }, i) => {
+      const u = t - LAND[i];
       const [sx, sz, turn] = spots[i];
-      const walk = Math.max(0, t - land - 0.5) * 0.012;
-      g.position.set(THREE.MathUtils.lerp((i === 0 ? 0 : i === 1 ? -1 : 1) * 0.05, sx, out), -GROUND + Math.sin(out * Math.PI * 0.94 + 0.19) * 0.09 * (out < 1 ? 1 : 0), THREE.MathUtils.lerp(0, sz, out) + walk);
-      g.rotation.y = turn * out;
-      const squash = Math.max(0, 1 - Math.max(0, t - land) * 5) * (out >= 1 ? 1 : 0);
-      v.apply({ ...pose, y: pose.y - 0.004 * squash + Math.sin(t * (3 + i * 0.6) + i) * 0.0009, tilt: Math.sin(t * 2 + i * 2) * 0.03 }, 0, dt);
+      g.visible = i === 2 ? u > -0.12 : u > -0.4;
+      if (!g.visible) return;
+      let y = 0;
+      let [wide, high] = [1, 1];
+      let ph = 0;
+      let amp = 0;
+      if (i === 0) {
+        // Pesado: cae de golpe, se hunde, se endereza y pisa dos veces.
+        y = u < 0 ? 0.16 * -u * (1 - u * 2.4) * 2.5 : 0;
+        const s = u > 0 ? Math.exp(-u * 7) : 0;
+        high = 1 - 0.2 * s;
+        wide = 1 + 0.13 * s;
+        const w = sm(u, 0.45, 0.75) + sm(u, 0.85, 1.15);
+        ph = w * Math.PI;
+        amp = 0.42 * Math.sin(Math.min(1, w / 2) * Math.PI);
+      } else if (i === 1) {
+        // Gelatina: rebota tres veces, cada vez más bajo, y queda temblando.
+        const hops = [0.34, 0.24, 0.16];
+        let r = u;
+        let h = 0.03;
+        if (u < 0) y = 0.3 * -u;
+        else
+          for (const d of hops) {
+            if (r < d) {
+              y = h * 4 * (r / d) * (1 - r / d);
+              break;
+            }
+            r -= d;
+            h *= 0.42;
+          }
+        const w = u > 0 ? 0.3 * Math.exp(-u * 2.1) * Math.cos(u * 27) : -0.12;
+        high = 1 - w;
+        wide = 1 + w * 0.55;
+      } else {
+        // El montón se levanta: sube de golpe, se pasa y vuelve.
+        const s = 1 - Math.exp(-Math.max(0, u + 0.12) * 5.5) * Math.cos(Math.max(0, u + 0.12) * 11);
+        high = Math.max(0.04, s);
+        wide = 1 + 0.55 * (1 - Math.min(1.15, s));
+      }
+      // Los tres pasos juntos.
+      const st = march - Math.floor(march);
+      if (march > 0) {
+        ph = (march + i * 0.0) * Math.PI;
+        amp = 0.45 * Math.sin(st * Math.PI) + 0.05;
+      }
+      g.position.set(sx, -GROUND + y, sz + march * 0.02);
+      g.rotation.y = turn * (1 - 0.5 * Math.min(1, march));
+      // El aplastón, desde el piso de la tabla.
+      g.scale.set(wide, high, wide);
+      g.position.y += GROUND * (1 - high);
+      const p = step(ph, amp);
+      v.apply({ ...p, y: p.y + Math.sin(t * (2.6 + i * 0.6) + i) * 0.0008, tilt: Math.sin(t * 1.7 + i * 2) * 0.03 }, 0, dt);
+      // A ojos cerrados; EL BROCOLOCO los abre en la oscuridad justo antes de hablarle.
+      v.face?.(0, -1, i > 0 || t < AMB.no);
     });
+    // ── Los granos ──
+    const gt = t - AMB.qui;
+    grains.visible = gt > 0 && t < LAND[2] + 0.5;
+    if (grains.visible) {
+      const melt = 1 - sm(t, LAND[2] - 0.05, LAND[2] + 0.35);
+      heap.forEach((p, i) => {
+        const k = THREE.MathUtils.clamp((gt - p.t) / 0.3, 0, 1);
+        const e = k * k;
+        tmpV.set(lerp(spots[2][0] + p.u * 0.03, spots[2][0] + p.x, k), lerp(H + 0.004, p.y + 0.0015, e), lerp(D / 2 + 0.002, spots[2][1] + p.z, k));
+        grains.setMatrixAt(i, tmpM.makeScale(k > 0 ? melt : 0, k > 0 ? melt : 0, k > 0 ? melt : 0).setPosition(tmpV));
+      });
+      grains.instanceMatrix.needsUpdate = true;
+    }
   };
+  const tmpV = new THREE.Vector3();
+  const tmpM = new THREE.Matrix4();
+  const lerp = THREE.MathUtils.lerp;
   return {
     at,
     box: at.clone().add(boxOff),
+    // (El grupo está girado: su adelante es +x.)
+    spots: spots.map(([x, z]) => new THREE.Vector3(z, 0, -x).add(at).add(boxOff)),
     update,
     dispose() {
       gang.forEach((x) => x.v.dispose());
       mom.dispose();
       group.removeFromParent();
+      glow.removeFromParent();
+      grains.dispose();
       board.removeFromParent();
       board.geometry.dispose();
       (board.material as THREE.Material).dispose();
