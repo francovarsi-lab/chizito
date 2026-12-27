@@ -1,5 +1,5 @@
-// La historia de corrido, en el navegador, en dos mitades a la vez: (A) trepar → la cima → constructor (esquíes) → bajada → emboscada →
-// constructor; (B) PELEA (3 rivales) → "Seguir" → constructor (avión) → vuelo → constructor (ruedas) → carrera → fin.
+// La historia de corrido, en el navegador, en tres partes a la vez: (A) trepar → la cima → bajada → cruce → emboscada → constructor;
+// (C) perder en la bajada y en el cruce; (B) PELEA (3 rivales) → "Seguir" → constructor (avión) → vuelo → constructor (ruedas) → carrera → fin.
 // Uso: node scripts/story-test.mjs   (con `npm run dev` corriendo). Los golpes se simulan bajándole la vida al rival.
 import { chromium } from 'playwright';
 const URL = process.env.URL ?? 'http://localhost:5173/';
@@ -27,29 +27,53 @@ const boot = async (stage) => {
     b.pieces.push(...legs.map((l, i) => ({ id: 'PIE' + i, type: 'papita', parentId: l.id, seed: 9 + i, attach: { mode: 'tail', spin: 0, ...at } })));
     P.loadText(JSON.stringify(b));
   }, at);
-  return { shoe, page, ev, until, btn, press: () => ev(() => window.__adv.btn.click()), errs, builder: () => until(() => !document.body.classList.contains('adv') && !window.__fight.isOpen(), 40) };
+  return { shoe, page, ev, until, btn, press: () => ev(() => window.__adv.btn.click()), errs, // (La cámara vuelve volando a la zona de armado: 2 s.)
+    builder: () => until(() => !document.body.classList.contains('adv') && !window.__fight.isOpen() && !window.__chizito.rig.inIntro, 40) };
 };
 
 const first = async () => {
-  const { shoe, page, ev, until, btn, press, errs, builder } = await boot(2);
+  const { page, ev, until, btn, press, errs, builder } = await boot(2);
   const cheat = (what) => ev((w) => { window.__chizito.renderFrames(4); window.__adv.climb().cheat(w); }, what);
   check('etapa 2: ¡A TREPAR!', (await btn()) === '¡A TREPAR!');
   await press();
   await until(() => !!window.__adv.climb(), 2);
   await cheat('summit');
-  check('de la cima vuelve al constructor', await builder());
-  await page.waitForTimeout(400);
-  check('etapa 3: ¡A ESQUIAR! y todavía no se puede (faltan los esquíes)', (await btn()) === '¡A ESQUIAR!' && await ev(() => { window.__adv.btn.click(); return !window.__adv.state() && !window.__adv.btn.classList.contains('ready'); }));
-  await shoe({ entryPoint: [0, 0.025, 0.0008], direction: [0, 0, -1], depth: 0.004 });
-  await page.waitForTimeout(400);
-  check('con esquíes el botón se prende', await ev(() => window.__adv.btn.classList.contains('ready')));
-  await press();
-  check('sale esquiando', await until(() => ['intro', 'run'].includes(window.__adv.climb()?.debug().mode), 2));
+  // Arriba está todo: la vela, el globo, la torta que se derrite y los esquíes. No pasa por el constructor.
+  check('de la cima baja solo, sin volver a armarse', await until(() => window.__adv.climb()?.debug().mode === 'run', 60, 60));
   await cheat('end');
+  check('llega a la mesa, deja los esquíes y cruza a pie', await until(() => window.__adv.climb()?.debug().mode === 'cross', 5, 40));
+  await page.keyboard.down('ArrowUp');
+  await page.keyboard.down('ShiftLeft');
+  check('llega al bowl antes que la mamá: la emboscada', await until(() => window.__adv.climb()?.debug().mode === 'ambush', 30, 60));
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.up('ShiftLeft');
   check('de la emboscada vuelve al constructor a armarse', await builder());
   await page.waitForTimeout(400);
   check('etapa 4: ¡A PELEAR!', (await btn()) === '¡A PELEAR!');
   check('mitad A sin errores' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
+};
+
+/** Perder en la bajada y en el cruce (por reloj y por caerse de la mesa) y volver a intentar desde ahí. */
+const losing = async () => {
+  const { ev, until, press, errs } = await boot(3);
+  const cheat = (what) => ev((w) => { window.__chizito.renderFrames(2); window.__adv.climb().cheat(w); }, what);
+  const again = () => ev(() => { const b = document.querySelector('#adv .end.on [data-a=again]'); b?.click(); return !!b; });
+  await press();
+  await until(() => window.__adv.climb()?.debug().mode === 'top', 2, 40);
+  await cheat('go');
+  await cheat('late');
+  check('se acaba el reloj bajando: llegó la mamá', await until(() => window.__adv.climb().debug().mode === 'lost', 5, 20));
+  check('y vuelve a largar desde arriba', await until(() => window.__adv.climb().debug().mode === 'run', 30, 20));
+  await cheat('end');
+  await until(() => window.__adv.climb()?.debug().mode === 'cross', 5, 40);
+  await cheat('late');
+  check('se acaba el reloj cruzando: también pierde', await until(() => window.__adv.climb().debug().mode === 'lost' || !!document.querySelector('#adv .end.on'), 5, 20));
+  check('y vuelve a cruzar', await until(() => { document.querySelector('#adv .end.on [data-a=again]')?.click(); return window.__adv.climb()?.debug().mode === 'cross'; }, 30, 20));
+  await ev(() => { window.__chizito.renderFrames(30); window.__adv.state().z = 0.5; });
+  check('se cae de la mesa cruzando: cartel de volver', await until(() => !!document.querySelector('#adv .end.on'), 60, 60));
+  await again();
+  check('y retoma el cruce, no la aventura entera', await until(() => window.__adv.climb()?.debug().mode === 'cross' && window.__adv.state()?.z < 0.3, 10, 20));
+  check('perder sin errores' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
 };
 
 const second = async () => {
@@ -78,7 +102,7 @@ const second = async () => {
   await page.waitForTimeout(400);
   check('etapa 6: ¡AL HORNO! y todavía no se puede (faltan las ruedas)', (await btn()) === '¡AL HORNO!' && await ev(() => { window.__adv.btn.click(); return !window.__adv.state() && !window.__adv.btn.classList.contains('ready'); }));
   await shoe({ entryPoint: [0, 0, 0], direction: [0, 1, 0], depth: 0.022 });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => window.__adv.btn.classList.contains('ready'), null, { timeout: 15000 });
   await press();
   check('larga la carrera', await until(() => window.__adv.climb()?.debug().ready, 2) && await ev(() => { window.__adv.climb().cheat('go'); window.__chizito.renderFrames(3); return window.__adv.climb().debug().phase === 'race'; }));
   await cheat('lose');
@@ -90,8 +114,8 @@ const second = async () => {
   check('mitad B sin errores' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
 };
 
-const part = process.argv[2]; // `A` o `B`: sólo esa mitad
-const done = await Promise.allSettled([...(part === "B" ? [] : [first()]), ...(part === "A" ? [] : [second()])]);
+const part = process.argv[2]; // `A`, `B` o `C`: sólo esa parte
+const done = await Promise.allSettled(Object.entries({ A: first, B: second, C: losing }).filter(([k]) => !part || k === part).map(([, f]) => f()));
 for (const d of done) if (d.status === 'rejected') check(String(d.reason).slice(0, 300), false);
 console.log(`historia: ${ok} OK, ${bad} fallas`);
 await browser.close();

@@ -945,6 +945,17 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     sun.intensity = day.i * i;
     scene.environmentIntensity = day.e * e;
   };
+  /** Está en la zona de armado, armando (ni en la película, ni jugando, ni en una sala). */
+  let arming = false;
+  /** Se está abriendo la pelea (tarda: apaga las luces, termina el ensayo). */
+  let toFight = false;
+  /** Deja de armar YA: la luz de siempre y la nitidez de siempre, antes de que el modo que se abre las guarde. */
+  const disarm = (): void => {
+    if (!arming) return;
+    arming = false;
+    game().stage.setSharp(false);
+    mood(null);
+  };
   const startWar = (): void => {
     const fight = window.__fight;
     if (!fight) return;
@@ -1567,8 +1578,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     }
     return go;
   };
-  /** Está en la zona de armado, armando (ni en la película, ni jugando, ni en una sala). */
-  let arming = false;
   const coachTick = (): void => {
     if (!arming) return coach.show((coachNow = null));
     // Con el botón del mouse apretado no se cambia nada (soltarlo caería sobre el velo y no sobre el chizito).
@@ -1601,12 +1610,15 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     const g = game();
     g.interaction.steer = steer;
     g.interaction.feet = level === KART ? 'wheel' : null;
-    const was = arming;
     const st = STAGES[level - 1];
-    arming = !open && !inRoom() && !(document.getElementById('cf-btn')?.hidden ?? true);
-    if (arming !== was) {
-      g.stage.setSharp(arming);
-      mood(arming ? st : null);
+    if (window.__fight) window.__fight.onOpen ??= () => (disarm(), (toFight = true));
+    const away = document.getElementById('cf-btn')?.hidden ?? true;
+    if (away) toFight = false;
+    if (open || inRoom() || toFight || away) disarm();
+    else if (!arming) {
+      arming = true;
+      g.stage.setSharp(true);
+      mood(st);
     }
     recountIf(arming);
     // El botón sale cuando ya puede salir (o si saltó el tutorial: ahí avisa lo que falta).
@@ -1672,8 +1684,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       if (open || g.rig.inIntro) return;
       const need = adventureNeeds(g, pieces);
       if (!need.model || !stageReady(STAGES[level - 1].need, need)) return;
-      mood(null);
-      g.stage.setSharp(false);
+      disarm();
       if (level === WAR) return startWar();
       model = need.model;
       for (let k = 0; k < 2; k++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
@@ -1834,7 +1845,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     state: () => s,
     mission: () => mi,
     /** Para pruebas: dónde pisa cada pie y a qué altura quedó el cuerpo. */
-    climb: () => climbM,
+    climb: () => climbM ?? cross,
     climbStart: () => openClimb(),
     debug: () => ({ foot, bodyY, roll, feet: feet.map((f) => ({ p: f.p.toArray(), planted: f.planted, swing: !!f.swing, reach: f.reach, rad: f.rad, rigid: f.rigid, ground: groundY(f.p.x, f.p.z) })) }),
     /** Para pruebas: avanza `n` pasos con una entrada fija (sin dibujar). */

@@ -41,7 +41,7 @@ function smokeAtlas(): THREE.CanvasTexture {
   return t;
 }
 
-/** Atlas 2×2: estrella irregular de impacto, chispa redonda, anillo (onda) y punto blando. */
+/** Atlas 2×2: estrella irregular de impacto, chispa (raya), anillo (onda) y punto blando. */
 function glowAtlas(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -63,12 +63,22 @@ function glowAtlas(): THREE.CanvasTexture {
     g.fill();
   });
   cell(1, (cx, cy) => {
-    const grad = g.createRadialGradient(cx, cy, 0, cx, cy, 30);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.35, 'rgba(255,230,170,0.7)');
-    grad.addColorStop(1, 'rgba(255,180,80,0)');
-    g.fillStyle = grad;
-    g.fillRect(cx - 64, cy - 64, 128, 128);
+    // Raya: cabeza gruesa a la derecha y cola fina (se orienta con la velocidad).
+    g.save();
+    g.translate(cx + 40, cy);
+    for (const [len, w, a] of [[100, 9, 0.35], [84, 5, 0.6], [56, 2.6, 1]] as const) {
+      const grad = g.createLinearGradient(-len, 0, w, 0);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, `rgba(255,255,255,${a})`);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(-len, 0);
+      g.quadraticCurveTo(-len * 0.3, -w, 0, -w);
+      g.arc(0, 0, w, -Math.PI / 2, Math.PI / 2);
+      g.quadraticCurveTo(-len * 0.3, w, -len, 0);
+      g.fill();
+    }
+    g.restore();
   });
   cell(2, (cx, cy) => {
     g.strokeStyle = 'rgba(255,255,255,0.9)';
@@ -106,6 +116,8 @@ interface P {
   spin: number;
   drag: number;
   gravity: number;
+  /** Color al que llega (se enfría); sin esto, no cambia. */
+  end?: THREE.Color;
 }
 
 const VERT = /* glsl */ `
@@ -150,7 +162,10 @@ class Pool {
     rot: new Float32Array(MAX),
   };
   readonly mat: THREE.ShaderMaterial;
+  private streaks: boolean;
+  private tint = new THREE.Color();
   constructor(map: THREE.Texture, additive: boolean) {
+    this.streaks = additive;
     const A = this.a;
     this.geo.setAttribute('position', new THREE.BufferAttribute(A.pos, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('aSize', new THREE.BufferAttribute(A.size, 1).setUsage(THREE.DynamicDrawUsage));
@@ -176,7 +191,8 @@ class Pool {
     if (this.list.length >= MAX) this.list.shift();
     this.list.push(p);
   }
-  update(dt: number, ground: number): void {
+  /** `right` / `up`: los ejes de la pantalla (las chispas son rayas y apuntan hacia donde van). */
+  update(dt: number, ground: number, right: THREE.Vector3, up: THREE.Vector3): void {
     const A = this.a;
     let n = 0;
     for (let i = this.list.length - 1; i >= 0; i--) {
@@ -195,7 +211,8 @@ class Pool {
         q.p.y = rest;
         q.v.set(q.v.x * 0.4, Math.abs(q.v.y) * 0.25, q.v.z * 0.4);
       }
-      q.rot += q.spin * dt;
+      if (this.streaks && q.cell === 1) q.rot = Math.atan2(q.v.dot(up), q.v.dot(right));
+      else q.rot += q.spin * dt;
     }
     for (const q of this.list) {
       const t = 1 - q.life / q.max;
@@ -203,7 +220,8 @@ class Pool {
       A.size[n] = q.size * (1 + q.grow * t);
       // Entra rápido y se apaga suave.
       A.alpha[n] = q.alpha * Math.min(1, t * 8) * (1 - t) ** 1.3;
-      A.color.set([q.color.r, q.color.g, q.color.b], n * 3);
+      const c = q.end ? this.tint.copy(q.color).lerp(q.end, Math.min(1, t * 1.4)) : q.color;
+      A.color.set([c.r, c.g, c.b], n * 3);
       A.cell[n] = q.cell;
       A.rot[n] = q.rot;
       n++;
@@ -239,18 +257,29 @@ export class FightFx {
       });
     }
   }
-  /** Impacto: destello en estrella (2–3 cuadros), chispas que saltan y caen, y polvo. */
-  impact(at: THREE.Vector3, power: number, blocked: boolean): void {
+  /**
+   * Impacto, en capas y en orden: mancha OSCURA + corazón blanco en el mismo cuadro (el contraste es el golpe), un estallido de color
+   * que dura un poco más, chispas en rayas que salen disparadas HACIA DONDE VA EL GOLPE (`dir` ±1; 0 = para todos lados) y frenan,
+   * enfriándose, y polvo que queda. Bloqueado: frío, y las chispas REBOTAN contra el que pegó.
+   */
+  impact(at: THREE.Vector3, power: number, blocked: boolean, dir = 0): void {
     const r = this.rnd;
-    this.glow.add({ p: at.clone(), v: new THREE.Vector3(), life: 0.06, max: 0.06, size: 0.03 * (0.6 + power * 0.6), grow: 0.6, alpha: blocked ? 0.6 : 1, color: new THREE.Color(blocked ? 0xb8e4ff : 0xfff0d0), cell: 0, rot: r() * 6.3, spin: 0, drag: 0, gravity: 0 });
-    const n = Math.round((blocked ? 5 : 12) * Math.min(2, power));
+    const still = { v: new THREE.Vector3(), spin: 0, drag: 0, gravity: 0 };
+    this.smoke.add({ ...still, p: at.clone().add(new THREE.Vector3(0, 0, -0.004)), life: 0.09, max: 0.09, size: 0.06 * (0.6 + power * 0.5), grow: 0.5, alpha: 0.9, color: new THREE.Color(blocked ? 0x06121f : 0x140603), cell: Math.floor(r() * 4), rot: r() * 6.3 });
+    this.glow.add({ ...still, p: at.clone(), life: 0.11, max: 0.11, size: 0.036 * (0.6 + power * 0.6), grow: 0.9, alpha: 0.9, color: new THREE.Color(blocked ? 0x2f8fff : 0xff8a1e), end: new THREE.Color(blocked ? 0x08306a : 0x8a1c04), cell: 0, rot: r() * 6.3 });
+    this.glow.add({ p: at.clone(), v: new THREE.Vector3(), life: 0.05, max: 0.05, size: 0.019 * (0.6 + power * 0.6), grow: 0.6, alpha: 1, color: new THREE.Color(blocked ? 0xe6f6ff : 0xfff6dc), cell: 0, rot: r() * 6.3, spin: 0, drag: 0, gravity: 0 });
+    const n = Math.round((blocked ? 8 : 16) * Math.min(2, power));
+    const go = blocked ? -dir : dir;
+    const [hot, cold] = blocked ? [0xd8f0ff, 0x1a5fc0] : [0xfff2c0, 0xc23a06];
     for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2;
-      const sp = (0.15 + r() * 0.35) * power;
-      const max = 0.25 + r() * 0.3;
-      this.glow.add({ p: at.clone(), v: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp + 0.08, (r() - 0.5) * 0.15), life: max, max, size: 0.0035 + r() * 0.003, grow: -0.5, alpha: 1, color: new THREE.Color(i % 3 ? 0xffd27a : 0xffffff), cell: 1, rot: 0, spin: 0, drag: 2, gravity: 0.9 });
+      // Cinco de cada seis van en abanico con el golpe; el resto se escapa para cualquier lado.
+      const loose = !go || i % 6 === 5;
+      const a = loose ? r() * Math.PI * 2 : (go > 0 ? 0 : Math.PI) + go * 0.18 + (r() - 0.5) * 1.3;
+      const sp = (0.45 + r() * 0.75) * (loose ? 0.55 : 1) * Math.min(1.7, power);
+      const max = 0.18 + r() * 0.3;
+      this.glow.add({ p: at.clone(), v: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp + 0.05, (r() - 0.5) * 0.25), life: max, max, size: 0.012 + r() * 0.012, grow: -0.65, alpha: 1, color: new THREE.Color(hot), end: new THREE.Color(cold), cell: 1, rot: 0, spin: 0, drag: 6.5, gravity: 0.7 });
     }
-    if (!blocked) this.puff(at, 3, 0xd9c7a8, 0.006, 0.01, 0.015);
+    if (!blocked) this.puff(at, 4, 0xb9a27e, 0.007, 0.012, 0.014, go * 1.3);
   }
   /** Cañón de confeti (el que gana): papelitos de colores que saltan y caen. */
   confetti(at: THREE.Vector3, n = 70): void {
@@ -263,15 +292,16 @@ export class FightFx {
       this.glow.add({ p: at.clone(), v: new THREE.Vector3(Math.sin(a) * sp * 0.6, -Math.cos(a) * sp, (r() - 0.5) * 0.25), life: max, max, size: 0.004 + r() * 0.003, grow: 0, alpha: 0.9, color: new THREE.Color(cols[i % cols.length]).multiplyScalar(0.7), cell: 3, rot: r() * 6, spin: (r() - 0.5) * 12, drag: 1.2, gravity: 0.35 });
     }
   }
-  /** Chispas de luz de un color (poderes): salen en todas direcciones con un empujón para arriba. */
+  /** Chispas de luz de un color (poderes): salen de golpe en todas direcciones, con un empujón para arriba, y frenan. */
   sparks(at: THREE.Vector3, n: number, color: number, speed: number, up = 0.05, size = 0.004): void {
     const r = this.rnd;
     const c = new THREE.Color(color);
+    const cold = c.clone().multiplyScalar(0.3);
     for (let i = 0; i < n; i++) {
       const a = r() * Math.PI * 2;
-      const sp = speed * (0.4 + r() * 0.8);
+      const sp = speed * 2 * (0.4 + r() * 0.8);
       const max = 0.35 + r() * 0.45;
-      this.glow.add({ p: at.clone(), v: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp * 0.7 + up, (r() - 0.5) * sp * 0.6), life: max, max, size: size * (0.6 + r() * 0.8), grow: -0.6, alpha: 1, color: i % 4 ? c : new THREE.Color(0xffffff), cell: 1, rot: 0, spin: 0, drag: 2.2, gravity: 0.25 });
+      this.glow.add({ p: at.clone(), v: new THREE.Vector3(Math.cos(a) * sp, Math.sin(a) * sp * 0.7 + up, (r() - 0.5) * sp * 0.6), life: max, max, size: size * 2.6 * (0.6 + r() * 0.8), grow: -0.6, alpha: 1, color: i % 4 ? c : new THREE.Color(0xffffff), end: cold, cell: 1, rot: 0, spin: 0, drag: 5, gravity: 0.25 });
     }
   }
   /** Onda: aro que crece (de frente a la cámara) — para bloqueos y poderes. */
@@ -290,8 +320,9 @@ export class FightFx {
       u.uGround.value = this.ground;
       u.uUpY.value = upY;
     }
-    this.smoke.update(dt, this.ground);
-    this.glow.update(dt, this.ground);
+    const [right, up] = [0, 1].map((k) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, k));
+    this.smoke.update(dt, this.ground, right, up);
+    this.glow.update(dt, this.ground, right, up);
   }
   clear(): void {
     this.smoke.clear();

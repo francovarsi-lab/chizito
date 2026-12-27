@@ -65,6 +65,8 @@ export interface FightController {
   destroy(): void;
   /** La historia (aventura): se llama UNA vez al salir; `won` = le ganó al último rival. Con esto puesto, el final dice "Seguir". */
   onClose: ((won: boolean) => void) | null;
+  /** Justo antes de empezar a abrirse (la pelea guarda y apaga las luces que encuentra: tienen que ser las de siempre). */
+  onOpen: (() => void) | null;
 }
 
 declare global {
@@ -301,8 +303,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   // Luz de impacto: la PointLight de la vela (siempre en la arena: no cambia la cantidad de luces) se prende 3 cuadros.
   let flashN = 0;
   const flashAt = new THREE.Vector3();
-  const burst = (at: THREE.Vector3, n: number, power: number): void => {
-    fxOn().impact(at, power * Math.max(0.5, n / 12), n <= 6);
+  const burst = (at: THREE.Vector3, n: number, power: number, dir = 0): void => {
+    fxOn().impact(at, power * Math.max(0.5, n / 12), n <= 6, dir);
     if (n > 6) { flashN = 3; flashAt.copy(at).add(new THREE.Vector3(0, 0.01, 0.02)); }
   };
   const ring = (at: THREE.Vector3, size: number, color: number): void => fxOn().ring(at, size, color);
@@ -841,7 +843,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const at = P3(e.at[0], e.at[1]);
         const big = e.damage >= 12 || e.heavy;
         if (big && !e.blocked) aber = 1;
-        burst(at, e.blocked ? 6 : big ? 22 : 12, big ? 1.5 : 1);
+        burst(at, e.blocked ? 6 : big ? 22 : 12, big ? 1.5 : 1, m.f[e.by].facing);
         const dir = m.f[e.by].facing;
         pow(e.at, e.blocked ? 'block' : e.kind === 'cut' ? 'cut' : big ? 'heavy' : 'light', e.blocked ? 0.45 : big ? 0.85 : 0.4 + Math.min(0.3, e.damage * 0.035), dir, big && !e.blocked);
         // La cámara acusa el golpe: empujón en su dirección, inclinación y acercamiento al punto de impacto.
@@ -1025,7 +1027,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         // Olió el olor a pata (o la nube): cara de asco unos segundos.
         if (victim === 1 && !e.blocked && (e.kind === 'olor' || e.kind === 'nube' || e.kind === 'queso')) sickUntil = performance.now() + 3500;
         if (!small && !e.blocked) aber = 1;
-        if (!small) burst(at, e.blocked ? 6 : 16, 1.2);
+        if (!small) burst(at, e.blocked ? 6 : 16, 1.2, m.f[e.by].facing);
         pow(e.at, e.blocked ? 'block' : 'power', small ? 0.3 : 1, m.f[e.by].facing, !small && !e.blocked);
         ring(at, small ? 0.006 : 0.016, e.blocked ? 0x9fe0ff : e.kind === 'queso' ? 0xff9424 : 0xffe066);
         views[victim].bump(e.blocked ? 0.15 : small ? 0.25 : 0.8);
@@ -1912,9 +1914,11 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
 
   const controller: FightController = {
     onClose: null,
+    onOpen: null,
     async open() {
       const g = game();
       if (open || g.rig.inIntro) return;
+      controller.onOpen?.();
       // Si había algo en la mano (ketchup, un palito), se suelta con Esc como en el juego.
       for (let k = 0; k < 2; k++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
       // El frente de la pelea es la CARA que marca la F en el constructor (+Z del chizito), con arriba = su eje largo (+X):
