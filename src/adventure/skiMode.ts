@@ -247,8 +247,6 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     const dir = fwd.clone().multiplyScalar(Math.cos(p.yaw)).addScaledVector(right, Math.sin(p.yaw));
     const speed = Math.hypot(p.vs, p.vw);
     const t = p.frame / 60 + mT;
-    const fear = p.tumble > 0 || p.flame < 0.35 || !!p.off || p.s - p.wave < 0.22 ? 1 : 0;
-    ctx.face()?.set(fear);
     const point = (s: number, w: number): THREE.Vector3 => {
       // Antes de la largada el eje sigue derecho para atrás.
       if (s >= 0) return hill.point(s, w);
@@ -384,7 +382,6 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     const scared = t > AMB.feet;
     ride(dt, c, dir, UP, { bank: 0.18 * Math.sin(t * 5) * (1 - k) + (scared ? Math.sin(t * 47) * 0.02 : 0), pitch: -0.32 * lookUp - 0.4 * jump - 0.1 * sm(t, AMB.feet, AMB.who), lift: t < AMB.mom ? 1 : scared ? 0.35 : 0.6, air: after > 0 && hop < 1, t });
     candle.fire(Math.max(0.001, flame), new THREE.Vector3(dir.x, 0, 0).multiplyScalar(0.9 * (1 - k)));
-    ctx.face()?.set(t > AMB.mom + 0.3 ? 1 : 0);
     amb.update(t, dt);
     const V = (o: THREE.Vector3, x: number, y: number, z: number): THREE.Vector3 => o.clone().add(new THREE.Vector3(x, y, z));
 
@@ -525,7 +522,6 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
         k.o.position.copy(k.pos);
         k.o.quaternion.copy(k.quat);
       }
-      ctx.face()?.set(0);
       crumbs.clear();
       candle.dispose();
       hill.dispose();

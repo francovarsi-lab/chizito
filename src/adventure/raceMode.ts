@@ -261,7 +261,6 @@ export function startRace(ctx: ClimbCtx): RaceMode {
     const spin = c.spin ? 1 - c.spin / RACE.spin : 0;
     lean += (c.steer * (c.drift ? 0.42 : 0.24) * Math.min(1, v) - lean) * Math.min(1, dt * 9);
     ride(dt, at(0), c.yaw + spin * Math.PI * 4 + c.drift * 0.4, { v: r.phase === 'count' ? 0 : v, lean, pitch: c.boost ? 0.22 : 0.06 + 0.1 * v, back: c.boost ? 1 : 0, wild: c.spin ? 1 : 0, t });
-    ctx.face()?.set(c.spin ? 1 : 0);
     drawRivals(dt);
     if (c.drift && c.charge % 6 < 1) chips.emit(at(0).addScaledVector(f, -0.02).setY(F + 0.006), f.clone().negate().add(UP), 1);
 
@@ -333,7 +332,6 @@ export function startRace(ctx: ClimbCtx): RaceMode {
         shots.hit();
         ctx.drama('¡TE CERRARON LA PUERTA!', 1.6);
       });
-      ctx.face()?.set(1);
       shots.to(sill.clone().add(new THREE.Vector3(0.62 + 0.2 * sm(mT, 1.4, 1.8), 0.09, 0.05)), sill.clone().add(new THREE.Vector3(0, 0.15, 0)), 4, 19, dt, shots.is(3));
       if (mT > 3.3) restart();
     }
@@ -348,7 +346,6 @@ export function startRace(ctx: ClimbCtx): RaceMode {
     shots.reset();
     view!.door(1);
     ctx.cine(false);
-    ctx.face()?.set(0);
   };
 
   return {
@@ -392,7 +389,6 @@ export function startRace(ctx: ClimbCtx): RaceMode {
         w.o.position.copy(w.pos);
         w.o.quaternion.copy(w.quat);
       }
-      ctx.face()?.set(0);
       crumbs.clear();
       chips.clear();
       ctx.cine(false);

@@ -3,7 +3,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const [out = 'docs/capturas/torta', part = 'escalada', ski = 'papita'] = process.argv.slice(2);
-const url = 'http://localhost:5173/';
+const url = process.env.URL ?? 'http://localhost:5173/';
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] });
 const [W, H] = (process.env.TAM ?? '640x360').split('x').map(Number);
@@ -55,7 +55,7 @@ if (part === 'escalada') {
   await shot('5-mira-abajo', 0.8);
   await page.keyboard.up('KeyC');
   await cheat('high');
-  await shot('6-oblea-alta', 0.8);
+  await shot('6-canela', 0.8);
   await hold(['ArrowUp'], 1);
   await shot('7-alto');
   await cheat('hang');

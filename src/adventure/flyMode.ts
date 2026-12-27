@@ -275,11 +275,9 @@ export function startFly(ctx: FlyCtx): FlyMode {
         const face = new THREE.Vector3(p.x, p.y, p.z);
         crumbs.emit(face, new THREE.Vector3(-Math.sin(p.yaw), 0.6, Math.cos(p.yaw)), 10);
         ctx.drama(({ globo: '¡BOING!', chicle: '¡PEGADO!', piso: '¡AL PISO!', mantel: '¡EL MANTEL!' } as Record<string, string>)[e.id] ?? '¡CRASH!', 0.9);
-        ctx.face()?.set(1);
       }
       if (e.type === 'back') {
         wipe();
-        ctx.face()?.set(0);
         shot = -1;
       }
       if (e.type === 'end') {
@@ -449,7 +447,6 @@ export function startFly(ctx: FlyCtx): FlyMode {
       }
       crumbs.clear();
       scene.environmentIntensity = env0;
-      ctx.face()?.set(0);
       ctx.cine(false);
       ui.classList.remove('flying');
       hud.remove();

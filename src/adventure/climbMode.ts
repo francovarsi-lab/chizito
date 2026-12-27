@@ -2,12 +2,14 @@
  * LA ESCALADA, EL RESBALÓN y LA CIMA, dibujados (motor puro: `climb.ts`; esto pone el chizito, las presas, la cámara, el HUD y las
  * escenas). Lo arma `mount.ts` al llegar a la torta con brazos; mientras dura, la aventura no avanza. La bajada está en `skiMode.ts`.
  *
- * ESCALADA: cuelga EXACTO de la punta del brazo, clavada en la presa; el aro dice a cuál va la mano y el dorado a cuál llega saltando.
- * Cámara CONTRAPICADA; C mira para abajo. Se cae en cámara lenta; contra la mesa SE PARTE.
+ * ESCALADA: cuelga EXACTO de la punta del brazo, clavada en la presa; el aro dice a cuál va la mano y las teclas aparecen SOBRE las
+ * presas (al principio y cuando duda). Cámara CONTRAPICADA; C mira para abajo. Se cae en cámara lenta; contra la mesa SE PARTE y
+ * vuelve colgado del último palito de canela.
  * EL RESBALÓN (al 75 %, una vez): la mano que patina · la cámara CAE sola hasta la mesa (lo que sería la caída) y vuelve · la cara ·
- * cae de verdad · queda colgado de UNA mano · zoom al bowl, que lo mira · se levanta.
+ * cae de verdad · queda colgado de UNA mano · zoom al bowl, que lo mira · de un salto vuelve al mismo lugar. No le toca la cara.
  * LA CIMA: apenas la mano toca el borde, corte. Asoma, abraza la vela, tironea, la levanta. Los chizitos hablan de a uno: estamos
- * salvados. Después ven el globo. BOLA DE FUEGO: el nene grita, llora y se va corriendo; se derrite SÓLO el costado que él no mira.
+ * salvados. Mientras festeja aparece el globo, nadie lo ve. BOLA DE FUEGO: el nene grita, llora y se va corriendo; se derrite SÓLO el
+ * costado que él no mira. Y ahí mismo, arriba de la torta, encuentra con qué bajar (`skiMode.ts`).
  * ESPACIO saltea las escenas.
  */
 import * as THREE from 'three';
@@ -16,10 +18,9 @@ import { keyHints } from '../ui/keyHints';
 import type { V3 } from '../creature/types';
 import { ownMeshes } from '../creature/resolve';
 import { Crumbs } from '../fx/Crumbs';
-import type { WorriedFace } from './face';
 import type { KidMood } from './kid';
 import { createCandle, glowTexture } from './candle';
-import { CLIMB, createClimb, createWorld, respawnClimb, SLIP, stepClimb, tierAt, type ClimbState, type Drop, type DropKind, type Tier } from './climb';
+import { best, CLIMB, createClimb, createWorld, respawnClimb, SLIP, stepClimb, tierAt, type ClimbState, type Drop, type DropKind, type Tier } from './climb';
 import { buildHolds } from './holdsView';
 import { createSlope } from './slope';
 import { limbRig, type RigCtx } from './rig';
@@ -40,14 +41,13 @@ export interface ClimbCtx extends RigCtx {
   drama(text: string, secs?: number): void;
   /** Franjas de cine (escena sin control). */
   cine(on: boolean): void;
-  /** Prendió el globo y la torta se derrite: a ponerse los ESQUÍES. */
+  /** Prendió el globo y la torta se derritió: a bajar. */
   summitDone(): void;
   /** Llegó al bowl y salieron los del tupper: a la guerra. */
   arrived(): void;
   keys: Set<string>;
   edges: Set<string>;
-  /** La cara de ketchup preocupada (miedo) y cómo se parte una pieza contra la mesa (los dos, de `mount.ts`). */
-  face: () => WorriedFace | null;
+  /** Cómo se parte una pieza contra la mesa (de `mount.ts`). */
   breakGeo: (g: THREE.BufferGeometry) => THREE.BufferGeometry[];
   /** La cabeza del nene (mundo), para filmarlo. */
   kidHead(): THREE.Vector3;
@@ -110,11 +110,11 @@ const CSS = `
 #adv .height{position:absolute;left:58px;top:50%;transform:translateY(-50%);height:210px;width:6px;border-radius:3px;background:rgba(255,255,255,.35);display:none}
 #adv.climbing .height{display:block}
 #adv .height i{position:absolute;left:-5px;width:16px;height:16px;border-radius:50%;background:#f6cb43;box-shadow:0 0 0 2px #fff;transform:translateY(50%)}
-#adv .height s{position:absolute;left:-4px;width:14px;height:3px;background:#fff}
 #adv .grabp{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:400 clamp(64px,7.4vw,112px)/1 var(--display);color:#fff;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #e0262b;display:none;text-align:center}
 #adv .grabp small{display:block;font:800 26px/1.5 var(--text);color:#ffd23f;-webkit-text-stroke-width:.26em;text-shadow:none}
 #adv .grabp.on{display:block;animation:advGrab .18s infinite alternate}
-#adv .leapk{position:absolute;transform:translate(-50%,-50%);display:none;font:800 15px/1 var(--text);color:#3a2410;background:#ffd23f;border-radius:9px;padding:7px 12px;box-shadow:0 4px 0 #a3410f;white-space:nowrap;animation:advLeap .3s infinite alternate}
+#adv .keycap{position:absolute;transform:translate(-50%,-50%);display:none;font:800 18px/1 var(--text);color:#0d1024;background:#fff;border-radius:9px;padding:8px 13px;box-shadow:0 4px 0 #0d1024;white-space:nowrap;animation:advLeap .3s infinite alternate}
+#adv .keycap.sp{font-size:14px;background:#ffd23f}
 @keyframes advLeap{to{transform:translate(-50%,-62%)}}
 @keyframes advGrab{to{transform:translate(-50%,-50%) scale(1.1)}}
 `;
@@ -136,21 +136,21 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   st.textContent = CSS;
   document.head.appendChild(st);
   const hud = document.createElement('div');
-  hud.innerHTML = `<div class="grip"><i></i><b>AGARRE</b></div><div class="height"><i></i></div><div class="bwarn">!</div><div class="leapk">ESPACIO</div><div class="grabp">¡AGARRATE!<small>ESPACIO ¡AHORA!</small></div>`;
+  hud.innerHTML = `<div class="grip"><i></i><b>AGARRE</b></div><div class="height"><i></i></div><div class="bwarn">!</div><div class="keycap">↑</div><div class="keycap sp">ESPACIO</div><div class="grabp">¡AGARRATE!<small>ESPACIO ¡AHORA!</small></div>`;
   const els = Array.from(hud.children) as HTMLElement[];
   ui.append(...els);
-  const [gripEl, heightEl, bwarn, leapEl, grabEl] = els;
+  const [gripEl, heightEl, bwarn, upEl, spaceEl, grabEl] = els;
   const gripBar = gripEl.querySelector('i') as HTMLElement;
   const heightDot = heightEl.querySelector('i') as HTMLElement;
   const showHud = (on: boolean): void => {
     gripEl.style.display = heightEl.style.display = on ? '' : 'none';
     if (on) return;
-    bwarn.style.display = leapEl.style.display = 'none';
+    bwarn.style.display = upEl.style.display = spaceEl.style.display = 'none';
     grabEl.classList.remove('on');
   };
   const keysEl = ui.querySelector('.keys') as HTMLElement;
   const keysOld = keysEl.innerHTML;
-  keysEl.innerHTML = keyHints('↑ ← → agarrar · ESPACIO saltar · C mirar abajo · ESC salir');
+  keysEl.innerHTML = keyHints('↑ ← → trepar · ESPACIO salto largo · C mirar abajo · ESC salir');
   ui.classList.add('climbing');
 
   const cake = scene.getObjectByName('torta')!;
@@ -164,12 +164,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const holds = buildHolds(scene, world);
   const crowd = crowdOf(scene);
   const bowlAt = crowd.at;
-  // Obleas en la barra del costado: dónde se descansa.
-  for (const k of world.shelves) {
-    const m = document.createElement('s');
-    m.style.bottom = `${(k.h / topY) * 100}%`;
-    heightEl.appendChild(m);
-  }
 
   // ── Cosas de la escena (todas se crean ya y se dibujan desde el primer cuadro: compilan acá, no en la cima). ──
   const added: THREE.Object3D[] = [];
@@ -256,13 +250,16 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   let mode: 'climb' | 'summit' | 'done' = 'climb';
   let acc = 0;
   let sT = 0;
-  const told = { ledge: 0, drop: 0, jump: 0 };
+  const told = { rest: 0, drop: 0 };
+  /** Cuadros sin tocar nada colgado: a los que duda se le muestran las teclas sobre las presas. */
+  let idle = 0;
+  let moves = 0;
+  /** El próximo cuadro de la escalada entra con corte (viene de una escena). */
+  let cutIn = false;
   /** Mirar para abajo un momento (patinó, le pegó algo): segundos que quedan. */
   let peek = 0;
   let crumbT = 0;
   let edgeA = s.a;
-  /** Trepándose a la oblea (segundos que quedan). */
-  let mantle = 0;
   /** Dónde se lo ve: sigue a la cuenta exacta sin saltos. */
   const shown = new THREE.Vector3().copy(p0);
   let sway = 0;
@@ -274,7 +271,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const input = (): { lr: number; down: boolean; up: boolean; jump: boolean; look: boolean } => {
     const h = (...c: string[]): boolean => c.some((k) => ctx.keys.has(k));
     const r = { lr: (h('ArrowLeft', 'KeyA') ? 1 : 0) - (h('ArrowRight', 'KeyD') ? 1 : 0), down: h('ArrowDown', 'KeyS'), up: h('ArrowUp', 'KeyW'), jump: ctx.edges.has('Space'), look: h('KeyC') };
-    ctx.edges.clear();
     return r;
   };
 
@@ -285,11 +281,12 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
         audio('mano', 0.55);
         if (Math.random() < 0.5) crumbs.emit(shown, UP.clone().negate(), 1);
       }
+      if (e.type === 'reach' || e.type === 'jump') moves++;
       if (e.type === 'jump') audio('salto', 0.7);
       if (e.type === 'bounce') {
         audio('boing', 0.9);
         shots.shake(0.006);
-        holds.boing(s.jumpFrom);
+        if (s.mv) holds.boing(s.mv.from);
       }
       if (e.type === 'catchJump') {
         audio('mano', 1);
@@ -298,20 +295,8 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       }
       if (e.type === 'loose') audio('crunch', 0.5);
       if (e.type === 'gone') audio('drop', 0.4);
-      if (e.type === 'ledge') {
-        audio('drop', 0.4);
-        mantle = 0.4;
-        if (!told.ledge++) ctx.say('¡RESPIRÁ!', 1.1);
-      }
-      if (e.type === 'crack') {
-        audio('crack', 0.9);
-        shots.shake(0.012);
-        ctx.say(s.cracks[e.i] >= CLIMB.cracks - 1 ? '¡SE ROMPE!<small>una caída más y se parte</small>' : '¡CRAC!', 1.2);
-      }
-      if (e.type === 'break') {
-        audio('rompe', 0.9);
-        shots.shake(0.02);
-      }
+      if (e.type === 'rest' && !told.rest++) ctx.say('¡RESPIRÁ!<small>en la canela se descansa</small>', 1.6);
+      if (e.type === 'land') audio('drop', 0.6);
       if (e.type === 'hang') {
         audio('escalada-resbala', 0.9);
         audio('miedo', 0.9);
@@ -347,11 +332,10 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       }
       if (e.type === 'resolve') {
         ctx.cine(false);
-        ctx.face()?.set(0);
         crowd.home();
         showHud(true);
         shots.reset();
-        shown.copy(wallPos(s.a, s.h)).y += ctx.foot;
+        cutIn = true;
       }
       if (e.type === 'summit') {
         mode = 'summit';
@@ -416,19 +400,20 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     if (s.phase === 'slip') return drawSlip(dt);
     const hang = s.phase === 'hang';
     const falling = s.phase === 'fall';
-    const air = s.phase === 'jump';
+    const mv = s.mv;
+    const air = !!mv?.air;
+    const table = s.on < 0 && !mv && !falling;
     const now = performance.now() / 1000;
-    const fear = hang || falling ? 1 : !s.ledge && s.grip < 0.25 ? 0.6 : 0;
+    const fear = hang || falling ? 1 : !table && s.grip < 0.25 ? 0.6 : 0;
     // Colgando gira para mirar abajo (con miedo); cayendo, de espaldas al vacío.
     const turn = hang ? 0.4 : falling ? 1 : 0;
     const heading = faceIn(s.a) + Math.PI * turn;
-    const mv = s.mv;
     const u = mv ? mv.t / mv.n : 1;
-    const e = u * u * (3 - 2 * u);
+    const e = air ? 1 - (1 - u) ** 2 : u * u * (3 - 2 * u);
     // Se hamaca hacia la mano que tira: el peso va siempre del otro lado.
-    sway += ((s.ledge && !mv ? 0 : s.hand * (0.2 - 0.3 * Math.sin(Math.PI * Math.min(1, u)))) - sway) * Math.min(1, dt * 9);
-    const swing = hang ? Math.sin(now * 3.2) * 0.4 : falling ? Math.sin(now * 2) * 0.6 : sway + (s.ledge || mv ? 0 : Math.sin(now * 1.9) * 0.05);
-    const q = broke ? ctx.standing(heading, Math.PI / 2, 0) : ctx.standing(heading, swing + fear * Math.sin(now * 55) * 0.04, falling ? -0.6 : air ? 0.05 : s.ledge ? 0.04 : 0.12);
+    sway += ((table ? 0 : s.hand * (0.2 - 0.3 * Math.sin(Math.PI * Math.min(1, u)))) - sway) * Math.min(1, dt * 9);
+    const swing = hang ? Math.sin(now * 3.2) * 0.4 : falling ? Math.sin(now * 2) * 0.6 : sway + (table || mv ? 0 : Math.sin(now * 1.9) * 0.05);
+    const q = broke ? ctx.standing(heading, Math.PI / 2, 0) : ctx.standing(heading, swing + fear * Math.sin(now * 55) * 0.04, falling ? -0.6 : air ? 0.05 : table ? 0.04 : 0.12);
     const grabK = armOf(s.hand);
     const oldK = armOf(-s.hand);
     const dirFor = (k: number): V3 => [HANG[0], HANG[1], k >= 0 ? sideOf[k] * 0.12 : 0];
@@ -437,36 +422,34 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     let c: THREE.Vector3;
     if (mv) {
       c = (mv.from >= 0 ? hangOn(oldK, mv.from) : stand(mv.a0, mv.h0)).lerp(hangOn(grabK, mv.to), e);
-      c.addScaledVector(outward(s.a), 0.006 * Math.sin(u * Math.PI));
-    } else if (s.on >= 0 && !air && !falling) c = hangOn(grabK, s.on);
+      c.addScaledVector(outward(s.a), (air ? 0.02 : 0.006) * Math.sin(u * Math.PI));
+    } else if (s.on >= 0 && !falling) c = hangOn(grabK, s.on);
     else {
-      c = wallPos(s.a, s.h, air ? 0.006 : falling ? 0.022 : 0);
+      c = wallPos(s.a, s.h, falling ? 0.022 : 0);
       c.y += ctx.foot;
     }
     if (broke) c.set(c.x, 0.012, c.z).addScaledVector(outward(s.a), 0.04);
-    mantle = Math.max(0, mantle - dt);
-    shown.lerp(c, 1 - Math.exp(-dt * (mantle > 0 ? 9 : 26)));
+    if (cutIn) shown.copy(c);
+    shown.lerp(c, 1 - Math.exp(-dt * 26));
     c = shown.clone();
     place(c, q);
-    ctx.face()?.set(fear);
     once('miedo', fear > 0 && !hang && !falling, () => audio('miedo', 0.5));
     poseLimbs(dt, (k, side, role) => {
       if (role === 'head') return null;
       if (role === 'arm') {
         if (hang) return k === grabK ? dirFor(k) : [0.5, Math.sin(now * 9 + k) * 0.6, side];
         if (falling) return [0.3 * Math.sin(now * 8 + k), 1, side * 0.7];
-        if (air) return [0.35, 1, side * 0.35];
+        // De un salto: los dos brazos al frente y la mano llega recién al final.
+        if (air && (k !== grabK || u < 0.45)) return [0.35, 1, side * 0.3];
         if (mv && k === grabK) return aimAt(k, c, q, holds.at(mv.to, s.a));
         if (mv && k === oldK && mv.from >= 0 && u < 0.6) return aimAt(k, c, q, holds.at(mv.from, s.a));
         if (s.on >= 0 && k === grabK) return aimAt(k, c, q, holds.at(s.on, s.a));
         // La libre: lista para la que sigue.
-        if (s.ledge) return [0.5, 0.25, side * 0.7];
-        const next = s.target >= 0 ? s.target : s.leap;
-        return next >= 0 ? aimAt(k, c, q, holds.at(next, s.a)) : [0.45, 0.3, side * 0.7];
+        return s.target >= 0 && !s.far ? aimAt(k, c, q, holds.at(s.target, s.a)) : [0.45, 0.3, side * 0.7];
       }
       if (hang || falling) return [0.45 * Math.sin(now * 11 + k * 2), -1, side * 0.5];
-      if (s.ledge && !mv) return [0.06, -1, side * 0.18];
-      if (air) return s.vy > 0 ? [-0.1, -1, side * 0.15] : [0.5, -0.8, side * 0.45];
+      if (table) return [0.06, -1, side * 0.18];
+      if (air) return u < 0.5 ? [-0.2, -1, side * 0.15] : [0.5, -0.8, side * 0.45];
       // Colgado, los pies empujan la pared: se turnan con las manos.
       return side === s.hand ? [0.55, -0.8, side * 0.3] : [0.25 + 0.4 * e, -1, side * 0.2];
     }, 20);
@@ -502,8 +485,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (b.t > 2.4) {
         unsmash();
         respawnClimb(s, world);
-        ctx.face()?.set(0);
-        shown.copy(stand(s.a, s.h));
+        cutIn = true;
         ctx.say('¡DE NUEVO!', 1.2);
       }
     } else if (hang || falling || look || peek > 0) {
@@ -514,10 +496,11 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       shots.focus(head, 14);
     } else {
       // CONTRAPICADO: abajo y afuera; entran las presas que siguen (y lo que cae). Se va un poco para el lado al que apunta.
-      const lead = s.leap >= 0 && s.target < 0 ? 0.02 : 0;
+      const lead = s.far ? 0.02 : 0;
       const from = c.clone().addScaledVector(o, 0.19 + lead).addScaledVector(side, 0.05).add(new THREE.Vector3(0, -0.075, 0));
       from.y = Math.max(0.015, from.y);
-      shots.to(from, c.clone().add(new THREE.Vector3(0, 0.05 + lead, 0)), 3.2, 20, dt);
+      shots.to(from, c.clone().add(new THREE.Vector3(0, 0.05 + lead, 0)), 3.2, 20, dt, cutIn);
+      cutIn = false;
       shots.focus(head, 12);
     }
     shots.sun(c);
@@ -558,10 +541,15 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       el.style.top = `${THREE.MathUtils.clamp(((1 - p.y) / 2) * innerHeight + dy, 90, innerHeight - 120)}px`;
     };
     pin(bwarn, warnAt);
-    const canLeap = s.phase === 'climb' && !mv && s.target < 0 && s.leap >= 0;
-    pin(leapEl, canLeap ? holds.at(s.leap, s.a) : hang ? c : null, canLeap ? -52 : -110);
+    // Las teclas, sobre las presas a las que llevan: al principio y cuando se queda pensando.
+    idle = mv || hang || falling ? 0 : idle + dt;
+    const teach = s.phase === 'climb' && !mv && (moves < 5 ? idle > 0.15 : idle > 2.2);
+    const near = teach ? best(s, world, 0, 1, CLIMB.reach) : -1;
+    const far = teach ? best(s, world, 0, 1, CLIMB.leap, 0, 0.9) : -1;
+    pin(upEl, near >= 0 ? holds.at(near, s.a) : null, -34);
+    pin(spaceEl, far >= 0 && far !== near ? holds.at(far, s.a) : hang ? c : null, hang ? -110 : -34);
     gripBar.style.height = `${Math.round(s.grip * 100)}%`;
-    gripEl.classList.toggle('low', (s.grip < 0.3 && !s.ledge) || hang);
+    gripEl.classList.toggle('low', (s.grip < 0.3 && !table) || hang);
     heightDot.style.bottom = `${(s.h / topY) * 100}%`;
     grabEl.classList.toggle('on', falling && s.grabAt >= 0);
   };
@@ -578,43 +566,44 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   const drawSlip = (dt: number): void => {
     ctx.cine(true);
     const t = s.t / 60;
-    const o = outward(s.a);
+    // Cae (y vuelve) entre la presa que se le escapa y la que lo ataja.
+    const a1 = world.holds[s.slipOn].a;
+    const a2 = a1 + wrap(world.holds[s.slipBy].a - a1) * (sm(t, T1, T2) * (1 - sm(t, T3 + 0.2, T4 - 0.1)));
+    const o = outward(a2);
     const side = new THREE.Vector3(-o.z, 0, o.x);
     const now = performance.now() / 1000;
-    // La mano que aguanta (una sola) y el borde de la oblea donde se agarra.
+    // La mano que aguanta (una sola) y la presa que lo ataja.
     const main = armOf(s.hand || 1);
     const sd = main >= 0 ? sideOf[main] : 1;
-    const edge = wallPos(s.a, s.slipTo, 0.017);
+    const edge = holds.at(s.slipBy);
     const hanging = t >= T2;
     const tau = t - T2;
     const up = hanging ? sm(t, T3, T4 - 0.15) : 0;
     // Se abre como una puerta (se le ve la cara), cae de espaldas y al final vuelve a mirar la pared.
     const turn = t < T1 ? 0.85 * ease((t - S1.face) / 0.3) : hanging ? 0.85 * (1 - sm(t, T3, T3 + 0.6)) : 1;
-    const heading = faceIn(s.a) + Math.PI * turn * sd;
+    const heading = faceIn(a2) + Math.PI * turn * sd;
     const swing = hanging ? 0.95 * Math.exp(-tau * 0.75) * Math.cos(tau * 4.6) * (1 - up) : t < T1 ? 0.25 * turn : 0.35 * Math.sin(now * 3);
     const q = ctx.standing(heading, swing, hanging ? -0.22 * (1 - up) : t < T1 ? 0.1 : -0.75);
-    const c = wallPos(s.a, s.h, t < T1 ? 0.014 * turn : 0.03);
+    const c = wallPos(a2, s.h, t < T1 ? 0.014 * turn : 0.03);
     c.y += ctx.foot;
     const upDir: V3 = [0.12, 1, sd * 0.08];
     if (hanging && main >= 0) {
-      // Cuelga EXACTO de la punta de esa mano: el cuerpo se hamaca alrededor del borde.
-      const hangC = hangAt(main, edge, q, upDir).addScaledVector(o, 0.004);
-      c.lerpVectors(hangC, wallPos(s.a, s.slipTo).add(new THREE.Vector3(0, ctx.foot, 0)), up);
+      // Cuelga EXACTO de la punta de esa mano: el cuerpo se hamaca alrededor de la presa. Y de un salto vuelve a la de arriba.
+      const back = hangAt(main, holds.at(s.slipOn), q, [HANG[0], HANG[1], sd * 0.12]);
+      c.lerpVectors(hangAt(main, edge, q, upDir).addScaledVector(o, 0.004), back, up).addScaledVector(o, 0.03 * Math.sin(up * Math.PI));
     }
     place(c, q);
     poseLimbs(dt, (k, sk, role) => {
       if (role === 'head') return null;
       const isMain = k === main;
       if (role === 'arm') {
-        if (hanging) return isMain || (t > T3 && up < 0.9) ? (up > 0.02 ? aimAt(k, c, q, edge.clone().addScaledVector(side, isMain ? 0 : 0.02 * sk)) : upDir) : [0.7, 0.3 + 0.5 * Math.sin(now * (tau < 2 ? 11 : 3) + k), sk * 0.9];
+        if (hanging) return up > 0.5 && isMain ? aimAt(k, c, q, holds.at(s.slipOn)) : isMain || up > 0.02 ? upDir : [0.7, 0.3 + 0.5 * Math.sin(now * (tau < 2 ? 11 : 3) + k), sk * 0.9];
         if (t < T1) return isMain ? [0.3, 1, sk * 0.15] : t < S1.face ? [0.35, 1 - t * 0.3, sk * 0.3] : [0.5 + 0.4 * Math.sin(now * 13), 0.5, sk];
         return [0.7 + 0.3 * Math.sin(now * 12 + k), 0.9, sk * 0.7];
       }
       if (hanging) return [0.35 * Math.sin(now * (tau < 2.4 ? 9 : 2.5) + k * 2) * (1 - up), -1, sk * 0.3];
       return t < T1 ? [0.25 + 0.4 * Math.sin(now * 15 + k * 2), -1, sk * 0.3] : [0.8 * Math.sin(now * 10 + k * 3), -0.5, sk * 0.6];
     }, 16);
-    // El susto entra de golpe; se le va recién cuando decide no caerse.
-    ctx.face()?.set(t < S1.face ? 0 : t < S2.face ? Math.min(1, (t - S1.face) * 8) : 1 - sm(t, S2.face + 0.3, S2.face + 0.9));
     const head = c.clone().add(new THREE.Vector3(0, ctx.tall * 0.2, 0));
     const hand = main >= 0 ? tipOf(main, c, q) : head;
     crumbT -= dt;
@@ -672,7 +661,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     else if (shot === 3) {
       // Vértigo: la cámara baja con él mientras el lente se abre.
       const k = (t - T1) / 0.68;
-      shots.to(V(0.03, 0.012, 0.19 - 0.06 * k, wallPos(s.a, s.slipFrom, 0.03)), c, 20, lerp(38, 15, ease(k)), dt, true, 0.35 * k);
+      shots.to(V(0.03, 0.012, 0.19 - 0.06 * k, wallPos(a1, s.slipFrom, 0.03)), c, 20, lerp(38, 15, ease(k)), dt, true, 0.35 * k);
     } else if (shot === 4) shots.to(V(0.13, 0.05, -0.05, edge), c, 9, 22, dt, cut, -0.12);
     else if (shot === 5) shots.to(V(0.085 - 0.012 * tau, 0.045 * sd, 0.068 - 0.006 * tau, edge), c.clone().lerp(edge, 0.35), 6, 24, dt, cut, 0.1 * Math.exp(-tau));
     else if (shot === 6) {
@@ -684,7 +673,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       shots.to(far.lerp(near, k * k), look, 9, lerp(26, 38, k), dt, true);
       focus = look;
     } else if (shot === 7) shots.to(V(0.19 - 0.03 * (t - S2.face), 0.02, -0.03, head), head, 6, 40, dt, cut, 0.03 * sd);
-    else shots.to(V(0.24, 0.1 * sd, -0.05, edge), c.clone().lerp(edge, 0.5), 5, 24, dt, cut);
+    else shots.to(V(0.24, 0.1 * sd, 0.02, edge), c.clone().add(new THREE.Vector3(0, 0.03, 0)), 5, 22, dt, cut);
     if (shot === 6) crowd.jump(now, 0.008);
     else crowd.home();
     shots.focus(focus, shot === 0 ? 9 : 14);
@@ -693,14 +682,13 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   };
 
   // ═════════ LA CIMA ═════════
-  /** Segundos: asoma · camina · abraza la vela · tironea · la arranca · el bowl habla · el globo · fuego · el nene · se derrite · mira. */
-  const SUM = { walk: 3.2, grab: 4.5, tug: 5.3, pop: 6.9, bowl: 8.7, balloon: 17.3, fire: 20.6, kid: 21.7, run: 23.3, melt: 25.5, look: 29.3, go: 31.2 };
+  /** Segundos: asoma · camina · abraza la vela · tironea · la arranca · el bowl habla · festeja (y el globo) · fuego · el nene · se derrite · mira. */
+  const SUM = { walk: 3.2, grab: 4.5, tug: 5.3, pop: 6.9, bowl: 8.7, balloon: 15.4, fire: 19.2, kid: 20.3, run: 21.9, melt: 24.1, look: 27.9, go: 29.4 };
   /** Los del bowl, de a uno (sin tocarles la cara): cuándo y qué dicen. */
   const TALK: [number, string][] = [
     [1.9, '—Es… ¿es FUEGO?'],
     [3.5, '—Lo consiguió.'],
     [5.0, '—Finalmente… ¡estamos salvados!'],
-    [6.9, '—Che… ¿y ese globo?'],
   ];
   const topC = new THREE.Vector3(tiers[last].x, topY, tiers[last].z);
   /** El hueco entre dos rodajas de banana del borde más cercano a ese ángulo (para asomar y para que no tapen la cámara). */
@@ -738,10 +726,13 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     const heading = face + wrap(toTable - face) * sm(sT, SUM.pop + 0.4, SUM.pop + 1.3);
     // Mientras se derrite, baja con lo que tiene abajo hasta el arranque de la pista.
     if (melt > 0) c.lerp(hill.point(0.06, 0).add(new THREE.Vector3(0, ctx.foot, 0)), melt);
+    // Festeja a los saltitos, de espaldas al globo que se acerca.
+    const party = sm(sT, SUM.balloon, SUM.balloon + 0.4) * (1 - sm(sT, SUM.fire - 0.1, SUM.fire));
+    c.y += party * Math.abs(Math.sin(sT * 7)) * 0.014;
     const wave = sT > SUM.bowl - 0.3 && sT < SUM.balloon ? Math.sin(sT * 4) : 0;
     const spy = sT < 2.2 ? Math.sin(sm(sT, 1.5, 2.2) * Math.PI * 2) * 0.35 : 0;
     const boom = sm(sT, SUM.fire, SUM.fire + 0.12) * (1 - sm(sT, SUM.fire + 0.9, SUM.fire + 1.6));
-    const q = ctx.standing(heading + spy, wave * 0.14 + boom * Math.sin(sT * 34) * 0.1, sT < SUM.walk ? 0.12 : -0.2 * tug - 0.35 * back - 0.45 * boom);
+    const q = ctx.standing(heading + spy, wave * 0.14 + party * Math.sin(sT * 7) * 0.22 + boom * Math.sin(sT * 34) * 0.1, sT < SUM.walk ? 0.12 : -0.2 * tug - 0.35 * back - 0.45 * boom);
     place(c, q);
     if (carried) candle.hold(c, q, pose.grip, lerp(gripFrac, 0.3, lift));
     else candle.stand(home, new THREE.Quaternion().setFromAxisAngle(side, -0.14 * tug));
@@ -764,7 +755,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       if (sT < SUM.grab) return [0.55 * Math.sin(now * 9 + (sd > 0 ? 0 : Math.PI)), -1, sd * 0.2];
       return [0.05 + 0.35 * tug + 0.3 * boom, -1, sd * (0.25 + 0.2 * tug + 0.25 * boom)];
     }, sT < SUM.walk ? 11 : 13);
-    ctx.face()?.set(sT > SUM.balloon + 1.6 && sT < SUM.look ? 1 : 0);
     // El globo del techo baja derivando hasta la llama.
     const bk = sm(sT, SUM.balloon - 0.6, SUM.fire);
     const dSide = new THREE.Vector3(-down.z, 0, down.x);
@@ -821,9 +811,9 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
         ctx.subtitle(line, 1.35);
       });
     });
-    once('globo', sT > SUM.balloon + 1.7, () => {
-      ctx.drama('¡EL GLOBO NO!', 1.3);
-      audio('miedo', 0.8);
+    once('fiesta', sT > SUM.balloon + 0.15, () => {
+      audio('logro', 0.8);
+      ctx.subtitle('—¡Sííí! ¡Lo logramos!', 1.6);
     });
     once('fuego', sT > SUM.fire + 0.05, () => ctx.drama('¡PUUUM!', 0.85));
     once('grita', sT > SUM.kid + 0.1, () => {
@@ -881,7 +871,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
     } else {
       const a = slope.axis(0.06);
       shots.to(c.clone().add(new THREE.Vector3(-a.tx * 0.17, 0.1, -a.tz * 0.17)), c.clone().add(new THREE.Vector3(a.tx * 0.2, -0.03, a.tz * 0.2)), 4, 20, dt, cut);
-      once('vamos', true, () => ctx.subtitle('¿Y ahora cómo bajo?', 1.5));
     }
     if (shot !== 3 && shot < 10) crowd.home();
     shots.focus(focus, shot === 0 ? 7 : shot >= 10 ? 9 : 14);
@@ -891,7 +880,7 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
   };
   const kidEye = new THREE.Vector3();
 
-  /** De la cima se vuelve al constructor: para bajar hay que ponerse los ESQUÍES. */
+  /** A bajar, sin volver al armado: con qué, lo encuentra ahí arriba. */
   const toSkis = (): void => {
     if (mode === 'done') return;
     mode = 'done';
@@ -917,6 +906,8 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       while (acc >= CLIMB.dt && n < 6) {
         acc -= CLIMB.dt;
         n++;
+        // Lo apretado se gasta recién cuando el motor lo lee: en un cuadro sin paso (monitor de más de 60 Hz) antes se perdía.
+        ctx.edges.clear();
         step(n === 1 ? inp : { ...inp, jump: false });
         if ((mode as string) === 'done') return;
       }
@@ -937,7 +928,6 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       Object.values(dropLook).forEach((d) => (d.geo.dispose(), d.mat.dispose()));
       unsmash();
       crumbs.clear();
-      ctx.face()?.set(0);
       candle.dispose();
       hill.dispose();
       holds.dispose();
@@ -950,18 +940,24 @@ export function startClimb(ctx: ClimbCtx): ClimbMode {
       keysEl.innerHTML = keysOld;
       st.remove();
     },
-    debug: () => ({ mode, climb: { a: s.a, h: s.h, grip: s.grip, phase: s.phase, t: s.t, ledge: s.ledge, wait: s.wait, mv: !!s.mv, target: s.target, leap: s.leap, on: s.on }, main: world.main, holds: world.holds, sT, topY }),
+    debug: () => ({ mode, climb: { a: s.a, h: s.h, grip: s.grip, phase: s.phase, t: s.t, wait: s.wait, mv: !!s.mv, target: s.target, far: s.far, on: s.on }, main: world.main, holds: world.holds, sT, topY }),
     cheat(what) {
-      const stand = (i: number): void => void Object.assign(s, { slipped: true, phase: 'climb', on: -1, shelf: i, ledge: true, mv: null, h: world.shelves[i].h, a: world.shelves[i].a, grip: 1 });
+      const put = (h: number): number => {
+        const on = world.main.find((i) => world.holds[i].h >= h && !/banana|arandano/.test(world.holds[i].kind))!;
+        Object.assign(s, { slipped: true, phase: 'climb', on, mv: null, wait: 0, grip: 1, a: world.holds[on].a, h: world.holds[on].h - CLIMB.hand });
+        cutIn = true;
+        return on;
+      };
       if (what === 'slip') {
-        const on = world.main.find((i) => world.holds[i].h >= CLIMB.slipAt * topY + 0.001)!;
-        Object.assign(s, { slipped: false, phase: 'climb', on, ledge: false, shelf: -1, mv: null, grip: 1, a: world.holds[on].a, h: world.holds[on].h - CLIMB.hand });
+        const to = put(CLIMB.slipAt * topY);
+        Object.assign(s, { slipped: false, mv: { t: CLIMB.moveFrames - 1, n: CLIMB.moveFrames, a0: s.a, h0: s.h, to, from: to, air: false } });
       }
-      if (what === 'high') stand(world.shelves.length - 1);
+      if (what === 'high') put(0.87 * topY);
       if (what === 'summit') {
-        const on = world.main[world.main.length - 1];
-        const from = world.main[world.main.length - 2];
-        Object.assign(s, { slipped: true, phase: 'climb', ledge: false, shelf: -1, on: from, grip: 1, a: world.holds[from].a, h: world.holds[from].h - CLIMB.hand, mv: { t: 0, n: CLIMB.moveFrames, a0: world.holds[from].a, h0: world.holds[from].h - CLIMB.hand, to: on, from } });
+        const main = world.main;
+        const from = main[main.length - 2];
+        put(world.holds[from].h - 1e-6);
+        Object.assign(s, { on: from, a: world.holds[from].a, h: world.holds[from].h - CLIMB.hand, mv: { t: 0, n: CLIMB.moveFrames, a0: world.holds[from].a, h0: world.holds[from].h - CLIMB.hand, to: main[main.length - 1], from, air: false } });
       }
       const at = (SUM as Record<string, number>)[what];
       if (at && mode === 'summit') sT = at - 0.02;

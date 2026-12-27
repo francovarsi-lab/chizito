@@ -123,7 +123,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 /* Lo escrito se lee una vez y molesta después: las teclas quedan chiquitas y tenues; la misión, a los 8 s, se va. */
 #adv.on .keys{animation:advHush .8s 11s forwards;transform-origin:0 100%}@keyframes advHush{to{opacity:.4;scale:.76}}
 #adv.on .goal{animation:advGone .8s 8s forwards}@keyframes advGone{to{opacity:0}}
-#adv .skip{position:absolute;right:22px;bottom:0;height:9vh;display:none;align-items:center;gap:8px;border:0;background:none;color:#fff;opacity:.75;cursor:pointer;pointer-events:auto;font:800 14px/1 var(--text)}#adv.film .skip{display:flex}#adv .skip:hover{opacity:1}
+#adv .skip{position:absolute;right:22px;bottom:0;height:9vh;display:none;align-items:center;gap:8px;border:0;background:none;color:#fff;opacity:.75;cursor:pointer;pointer-events:auto;font:800 14px/1 var(--text)}#adv.film .skip,#adv.climbing.cine .skip{display:flex}#adv .skip:hover{opacity:1}
 #adv .skip kbd{padding:5px 8px 4px;border-radius:7px;background:#fff;color:#0d1024;font:800 12px/1 var(--text)}
 #adv-mission{position:fixed;left:22px;top:22px;z-index:31;display:flex;gap:8px;font:800 14px/1 var(--text)}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
@@ -282,7 +282,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   const bubble = $('.bubble');
   const sub = $('.sub');
   const dramaEl = $('.drama') as HTMLElement;
-  $('.skip').addEventListener('click', () => film?.skip());
+  $('.skip').addEventListener('click', () => (film ? film.skip() : edges.add('Space')));
   let dramaT = 0;
   const actEl = $('.act');
 
@@ -881,7 +881,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   /** Deja todo como estaba: piezas juntas y lo empujado en su lugar. */
   /** LA ESCALADA (y la cima y el esquí): mientras dura, la aventura no avanza (`climbMode.ts`). */
   let climbM: ClimbMode | null = null;
-  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, arrived: () => next(WAR), summitDone: () => openClimb('ski'), keys, edges, face: () => face, breakGeo: (geo) => breakGeometry(geo), kidHead: () => kid!.head(new THREE.Vector3()) });
+  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, arrived: () => next(WAR), summitDone: () => openClimb('ski'), keys, edges, breakGeo: (geo) => breakGeometry(geo), kidHead: () => kid!.head(new THREE.Vector3()) });
   const openClimb = (stage: 'climb' | 'ski' = 'climb'): void => {
     arrive = null;
     climbM?.dispose();
@@ -1140,7 +1140,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     // ── Caída de la mesa: CÁMARA SÚPER LENTA (~6,5 s hasta el piso), boca arriba y pataleando; contra el piso se rompe. ──
     if (fall) {
       fall.real += dt;
-      face?.set(Math.min(1, fall.real / 0.45));
+      face?.set(thrown ? 1 : Math.min(1, fall.real / 0.45));
       const kk = dt * (fall.broke ? 0.4 : fall.scale);
       fall.t += kk;
       if (!fall.broke) {
@@ -1190,6 +1190,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     } else if (s.phase === 'caught' && (k.phase === 'toss' || (k.phase === 'grab' && k.t > ADV.kid.grab * 0.68))) {
       // Agarrado de la punta, colgando de los dedos del nene y pataleando (se balancea con la mano).
       const now = performance.now() / 1000;
+      face?.set(1);
       g.pivot.position.copy(heldAt());
       g.pivot.quaternion.copy(standing(heading + Math.sin(now * 3) * 0.5, Math.sin(now * 7) * 0.22, Math.sin(now * 5) * 0.15));
       g.pivot.scale.set(1, 1, 1);
