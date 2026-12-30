@@ -326,7 +326,7 @@ export const POWERS = {
   arbolitos: { name: '¡LLUVIA DE ARBOLITOS!', wind: 20, go: 14, n: 10, speed: 0.55, spread: 0.45, dmg: 1.5, r: 0.0075, life: 200, rain: 0.05, fall: 0.07, sway: 0.02 },
   // RAÍCES: el brócoli clava las zanahorias en la tabla y bajo el rival se agrieta la madera; a los `delay` cuadros brotan raíces:
   // si sigue parado ahí (sin saltar) le pegan y lo ATAN `hold` cuadros: no camina ni salta (sí pega y se cubre). Se ve venir: hay que moverse o saltar.
-  raices: { name: '¡RAÍCES!', wind: 24, go: 30, delay: 40, show: 60, r: 0.018, dmg: 6, stun: 12, hold: 150 },
+  raices: { name: '¡TE PLANTÓ!', wind: 24, go: 30, delay: 40, show: 60, r: 0.018, dmg: 6, stun: 12, hold: 150 },
   // Las que no pegan quedan en la tabla: pisarlas saca `trapDmg` y frena (`trapStun`); duran `trapLife` cuadros (tope `maxTraps`).
   cascaras: { name: '¡CASCARITAS!', wind: 20, go: 16, n: 8, speed: 0.42, spread: 0.8, dmg: 1.5, r: 0.0075, life: 160, trapDmg: 2.5, trapStun: 10, trapR: 0.005, trapLife: 720, maxTraps: 8 },
   // Barra llena: una OLA gigante de granos (alto `h`, más alta que el chizito) que nace de la quinoa y barre la tabla; sólo se

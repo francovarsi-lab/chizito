@@ -3,7 +3,8 @@ import levels from './levels.json';
 
 /**
  * Sonidos del juego. Para cada id busca public/assets/sounds/<id>.(ogg|mp3|wav); si no existe, usa un
- * placeholder sintetizado con Web Audio. Todo muy suave: es feedback, no protagonismo.
+ * placeholder sintetizado con Web Audio. LA MÚSICA MANDA (Franco): va por su propio camino, siempre a pleno y por encima de los
+ * efectos; nada la baja, la filtra ni la corta. Sólo el botón CENSURAR.
  *
  *  pick   — agarrar un snack (toque seco y suave)
  *  drop   — devolverlo (todavía más leve)
@@ -35,25 +36,17 @@ const EXTENSIONS: [string, number[]][] = [
   ['wav', [0x52, 0x49, 0x46, 0x46]], // RIFF
 ];
 
-/** La música va casi a la par de los efectos (Franco: "los efectos se escuchan mucho más que la música, no tiene que ser así"). */
-const MUSIC = 0.8;
-const SFX_GAIN = 1;
-/** Los que corren la música al sonar. */
-const LOUD = /^(golpe|bloqueo|escudo|guardia|barrida|ko|round|pelea|combo|remate|retumbe|hinchada|japish|tuki|pimba|soplamoco|risa|rugido|poder|.*frase|nene|caida|globo|derrite|rompe|logro|madre|padre|tio|tabla)/;
+/** La canción que tiene que sonar y, si no es desde el principio, desde qué segundo. */
+type Want = { song: SoundId; from?: () => number };
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private musicBus: GainNode | null = null;
-  /** Filtro de la música (KO: suena como debajo del agua) y oído para seguirle el bajo. */
-  private muffler: BiquadFilterNode | null = null;
-  private ear: AnalyserNode | null = null;
-  private readonly bins = new Uint8Array(512);
-  private bassAvg = 0.4;
+  private musicBus: DynamicsCompressorNode | null = null;
   private files = new Map<SoundId, AudioBuffer>();
   private noise: AudioBuffer | null = null;
   private lastCrunch = 0;
-  private music: { stop: () => void; out: GainNode; t0?: number } | null = null;
+  private music: { stop: (fade: number) => void; out: GainNode; want: Want; t0?: number } | null = null;
   /** Censura: la música queda en silencio (sigue corriendo, así vuelve donde iba). */
   private musicHush = false;
   volume = 1;
@@ -80,9 +73,9 @@ export class AudioManager {
   }
 
   /**
-   * Dos canales APARTE: efectos y música. Antes compartían el compresor y la canción aplastaba todo lo demás. Los efectos pasan por un
-   * cuartito (eco corto: un golpe seco de sintetizador suena a juguete; con sala suena a algo que está ahí) y la música baja un
-   * instante con cada golpe fuerte (`duck`).
+   * Dos caminos APARTE hasta el parlante: los efectos nunca pueden mover a la música. Los efectos pasan por un cuartito (eco corto: un
+   * golpe seco de sintetizador suena a juguete; con sala suena a algo que está ahí). La música pasa por un nivelador: las partes
+   * bajas de una canción (la entrada del huevo) suenan casi tan fuerte como el estribillo.
    */
   private graph(ctx: AudioContext): void {
     this.ctx = ctx;
@@ -98,7 +91,7 @@ export class AudioManager {
     limiter.release.value = 0.12;
     limiter.connect(ctx.destination);
     this.master = ctx.createGain();
-    this.master.gain.value = this.volume * SFX_GAIN;
+    this.master.gain.value = this.volume;
     this.master.connect(limiter);
     const room = ctx.createConvolver();
     const ir = ctx.createBuffer(2, Math.round(len * 0.32), len);
@@ -110,32 +103,20 @@ export class AudioManager {
     const wet = ctx.createGain();
     wet.gain.value = 0.28;
     this.master.connect(room).connect(wet).connect(limiter);
-    this.musicBus = ctx.createGain();
-    this.muffler = ctx.createBiquadFilter();
-    this.muffler.type = 'lowpass';
-    this.muffler.frequency.value = 20000;
-    this.musicBus.connect(this.muffler).connect(limiter);
-    this.ear = ctx.createAnalyser();
-    this.ear.fftSize = 1024;
-    this.ear.smoothingTimeConstant = 0.5;
-    this.musicBus.connect(this.ear);
-  }
-
-  /** La música se corre un instante para que el golpe se escuche. */
-  private duck(k: number): void {
-    const g = this.musicBus?.gain;
-    if (!g || !this.music) return;
-    const t = this.ctx!.currentTime;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(this.lift * (1 - 0.22 * k), t + 0.02);
-    g.linearRampToValueAtTime(this.lift, t + 0.35);
-  }
-  private lift = 1;
-  /** La canción al frente: la presentación de cada rival ES la canción. */
-  swell(on: boolean): void {
-    this.lift = on ? 1.45 : 1;
-    if (this.ctx) this.musicBus?.gain.setTargetAtTime(this.lift, this.ctx.currentTime, 0.15);
+    const top = ctx.createDynamicsCompressor(); // tope: que la música sola no sature
+    top.threshold.value = -5;
+    top.knee.value = 0;
+    top.ratio.value = 20;
+    top.attack.value = 0.001;
+    top.release.value = 0.1;
+    top.connect(ctx.destination);
+    this.musicBus = ctx.createDynamicsCompressor();
+    this.musicBus.threshold.value = -30;
+    this.musicBus.knee.value = 10;
+    this.musicBus.ratio.value = 4;
+    this.musicBus.attack.value = 0.03;
+    this.musicBus.release.value = 0.4;
+    this.musicBus.connect(top);
   }
 
   /** Los efectos se cargan al primer gesto; las CANCIONES no (decodificadas ocupan ~50 MB cada una): ver `loadSong`. */
@@ -169,7 +150,6 @@ export class AudioManager {
     };
     return one(song).then(() => (this.files.has(song) ? undefined : one('musica-pelea')));
   }
-  private musicReq = 0;
 
   /** Duración (s) del archivo propio de un sonido, o null si no hay archivo (suena el sintetizado). */
   duration(id: SoundId): number | null {
@@ -188,7 +168,7 @@ export class AudioManager {
     const t = this.ctx.currentTime;
     m.out.gain.cancelScheduledValues(t);
     m.out.gain.setValueAtTime(m.out.gain.value, t);
-    m.out.gain.linearRampToValueAtTime(on ? 0 : MUSIC, t + 0.35);
+    m.out.gain.linearRampToValueAtTime(on ? 0 : 1, t + 0.35);
   }
 
   /** Cada sonido sale por su perilla (`levels.json`, medido con `scripts/audio-probe.mjs --write`): ninguno queda mudo ni tapa al resto. */
@@ -215,7 +195,6 @@ export class AudioManager {
       this.tone({ f0: 1000, f1: 1000, dur: Math.min(2.6, file?.duration ?? 1.1), gain: 0.16, type: 'sine', attack: 0.01 });
       return;
     }
-    if (LOUD.test(id)) this.duck(intensity);
     if (file) {
       const src = this.ctx.createBufferSource();
       src.buffer = file;
@@ -590,66 +569,54 @@ export class AudioManager {
   }
 
   /**
-   * Música de la pelea: `assets/sounds/musica-pelea.(ogg|mp3|wav)` en loop si está; si no, una base sintetizada (bombo, caja,
-   * platillo y un bajo en menor a 132 BPM) hasta que esté la de verdad. Entra y sale con fundido; pedir la que ya suena no hace nada. `from` = desde qué segundo
-   * (se pregunta al arrancar, que puede tardar lo que tarde la bajada); con `from` entra de una, sin fundido.
+   * Pone una canción en loop, siempre a pleno; pedir la que ya suena no hace nada. La que estaba sigue hasta que la nueva termina de
+   * bajar: nunca hay silencio. Si no hay archivo, `musica-pelea`, y si tampoco, una base sintetizada (bombo, caja, platillo y bajo a
+   * 132 BPM). `from` = desde qué segundo (se pregunta al arrancar): la empieza de nuevo aunque sea la misma, y entra de una.
    */
-  musicOn(on: boolean, song: SoundId = 'musica-pelea', from?: () => number): void {
-    if (on && this.want?.song === song) return;
-    this.want = on ? { song, from } : null;
+  musicOn(song: SoundId, from?: () => number): void {
+    if (this.want?.song === song && !from) return;
+    this.want = { song, from };
     this.request();
   }
   /** Lo que tiene que estar sonando (si todavía no hubo un gesto, arranca con el primero). */
-  private want: { song: SoundId; from?: () => number } | null = null;
+  private want: Want | null = null;
   private request(): void {
-    const req = ++this.musicReq;
-    this.music?.stop();
-    this.music = null;
     const { want } = this;
     if (!want || this.ctx?.state !== 'running') return;
-    // La canción se baja recién ahora (unos cientos de ms); si mientras tanto se apagó o se pidió otra, no arranca.
     void this.loadSong(want.song).then(() => {
-      if (req === this.musicReq) this.startMusic(want.song, want.from);
+      if (want !== this.want) return; // mientras bajaba se pidió otra
+      this.music?.stop(want.from ? 0.4 : 1.2);
+      this.startMusic(want);
     });
   }
   /** Baja la canción de antemano (así arranca en el momento). */
   prepare(song: SoundId): Promise<void> {
     return this.ctx ? this.loadSong(song) : Promise.resolve();
   }
-  /** La música se tapa (KO en cámara lenta) o vuelve a sonar abierta. */
-  muffle(on: boolean): void {
-    if (this.ctx) this.muffler?.frequency.setTargetAtTime(on ? 320 : 20000, this.ctx.currentTime, on ? 0.05 : 0.35);
-  }
-  /** Golpe del bajo de la canción que suena, 0..1 (cuánto se despega de su propio promedio): las luces laten con esto. */
-  beat(): number {
-    if (!this.ear || !this.music) return 0;
-    this.ear.getByteFrequencyData(this.bins);
-    const bass = (this.bins[1] + this.bins[2] + this.bins[3]) / 765; // 43–150 Hz
-    this.bassAvg += (bass - this.bassAvg) * 0.02;
-    return Math.max(0, Math.min(1, (bass - this.bassAvg) * 5));
-  }
   /** ¿Suena? (los navegadores no dejan hasta el primer gesto). */
   get running(): boolean {
     return this.ctx?.state === 'running';
   }
-  /** Por qué segundo va la canción (lo que se ESCUCHA: descuenta la demora de la salida), o null si no suena ninguna. */
+  /** Por qué segundo va la canción PEDIDA (lo que se ESCUCHA: descuenta la demora de la salida), o null si todavía no arrancó. */
   songTime(): number | null {
-    return this.music?.t0 === undefined ? null : this.ctx!.currentTime - this.music.t0 - (this.ctx!.outputLatency || 0);
+    const m = this.music;
+    return !m || m.want !== this.want || m.t0 === undefined ? null : this.ctx!.currentTime - m.t0 - (this.ctx!.outputLatency || 0);
   }
 
-  private startMusic(song: SoundId, from?: () => number): void {
+  private startMusic(want: Want): void {
+    const { song, from } = want;
     const ctx = this.ctx!;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0, ctx.currentTime);
-    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : MUSIC, ctx.currentTime + (from ? 0.15 : 1.2));
+    out.gain.linearRampToValueAtTime(this.musicHush ? 0 : 1, ctx.currentTime + (from ? 0.15 : 0.6));
     const trim = ctx.createGain(); // las canciones no vienen todas igual de fuertes
     trim.gain.value = 10 ** (((levels as Record<string, number>)[song] ?? 0) / 20);
     out.connect(trim).connect(this.musicBus!);
-    const fadeOut = (): number => {
+    const fadeOut = (fade: number): number => {
       out.gain.cancelScheduledValues(ctx.currentTime);
       out.gain.setValueAtTime(out.gain.value, ctx.currentTime);
-      out.gain.linearRampToValueAtTime(0, ctx.currentTime + 2.2); // fundido cruzado con la canción que entra
-      return ctx.currentTime + 2.3;
+      out.gain.linearRampToValueAtTime(0, ctx.currentTime + fade); // fundido cruzado con la canción que entra
+      return ctx.currentTime + fade + 0.1;
     };
     // Una canción por villano (`musica-brocoloco`, …); si no está, la de la pelea; si tampoco, la base sintetizada.
     const file = this.files.get(song) ?? this.files.get('musica-pelea');
@@ -660,7 +627,7 @@ export class AudioManager {
       src.connect(out);
       const at = from?.() ?? 0;
       src.start(0, at);
-      this.music = { stop: () => src.stop(fadeOut()), out, t0: ctx.currentTime - at };
+      this.music = { stop: (fade) => src.stop(fadeOut(fade)), out, want, t0: ctx.currentTime - at };
       return;
     }
     const eighth = 60 / 132 / 2;
@@ -706,11 +673,12 @@ export class AudioManager {
       }
     }, 60);
     this.music = {
-      stop: () => {
+      stop: (fade) => {
         window.clearInterval(timer);
-        fadeOut();
+        fadeOut(fade);
       },
       out,
+      want,
     };
   }
 

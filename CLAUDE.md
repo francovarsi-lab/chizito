@@ -2,7 +2,7 @@
 
 Dos partes en la misma mesa 3D: el CONSTRUCTOR (clavar palitos y snacks en un chizito, eligiendo punto y ángulo;
 divertido, satisfactorio y fotográficamente real; sin stats ni economía) y la PELEA (botón PELEAR: la criatura armada
-pelea contra el brócoli con física propia; ver "Pelea"). Rama actual: `claude/kind-volta-c99xof` (junta constructor,
+pelea contra el brócoli con física propia; ver "Pelea"). Rama actual: `claude/ecstatic-feynman-82d6mr` (junta constructor,
 intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP.md`.
 
 ## Forma de trabajo del usuario (Franco) — vale para TODO el proyecto, siempre
@@ -18,7 +18,7 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
   Meshy (30).
 - Sonidos: los va a grabar él; dejar ids de sonido listos para reemplazar por archivos.
 - SIEMPRE, al terminar cada tanda, pasarle el LINK PARA JUGAR (y para pasarle a sus amigos). El link fijo de la rama es
-  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-kind-volta-c99xof-el-mejor-lugar`):
+  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-ecstatic-feynman-82d6mr-el-mejor-lugar`):
   siempre muestra el último deploy de la rama. Vercel: proyecto `chizito`, equipo `team_JOLVbkkbKQEXlwexy9OhUAzu`; la protección
   "Vercel Authentication" está APAGADA (2026-11-21, pedido del usuario) para que cualquiera abra el link sin pedir permiso.
 
@@ -134,9 +134,8 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
   Trackball con cuaterniones, inercia y amortiguación. La cámara NUNCA rota.
 - Clic en el vaso de palitos: palito en la mano (suministro infinito). Sobre el chizito: anillo sutil en el punto de
   entrada + palito fantasma perpendicular (normal suavizada con 4 rayos vecinos, el chizito es grumoso).
-- CLAVAR ES UN SOLO GESTO (2026-12-24, "eliminemos el 2do click que establece el ángulo, donde se pone se empieza a clavar"): APRETAR
-  sobre el chizito clava ahí mismo, perpendicular (INSERTING, 2 cm/s proporcional al largo): un toque la deja firme, MANTENER la
-  hunde y ARRASTRAR mientras entra la inclina. Soltar = PLACED; volver a mantener = más adentro. No hay más paso de ángulo.
+- CLAVAR ES UN TOQUE (2026-12-29, "no hay que mantener para apretar, hay que tocar una sola vez"): un clic la clava SOLA a su profundidad
+  (`STAB` 11 mm), perpendicular. Ningún cartel dice "mantené". Mantener la hunde más y ARRASTRAR mientras entra la inclina (sin anunciarlo). Soltar = PLACED; volver a mantener = más adentro. No hay más paso de ángulo.
   **Shift + mantener clic izquierdo = sacar** (único gesto para sacar); si sale del todo vuelve a la mano.
   Atraviesa el chizito (y lo que haya en el camino); siempre queda afuera el 20 % del largo (≈ 7 mm). Prueba:
   `node scripts/clavar-test.mjs`.
@@ -242,10 +241,11 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
 ## Intro
 - Al abrir, el título "CUMPLEAÑITO" (`ui/Title.ts` + CSS `#title`): la guirnalda SOLA contra la pared amarilla, sin la mesa detrás (Franco,
   2026-12-26): letras de cartulina recortada (Chango), dos hilos con broches de madera y el sol de la ventana. Sin contornos.
-- LA HISTORIETA (`adventure/comic.ts`, después del título; "hagamos un storytelling antes… diálogos, viñetas"): para qué nace un chizito y
-  qué le pasa si nadie lo come (el tacho). Clic = siguiente, ESPACIO saltea. Las viñetas (`public/assets/comic/1…6.jpg`) son fotos de los
-  modelos del juego con tinta y trama: `node scripts/comic-shots.mjs` y `python3 scripts/comic-ink.py`.
-- LA PELÍCULA (`adventure/prologue.ts`, 24 planos, después de la historieta; ESPACIO la saltea): los chizitos esperan en el bowl; en la
+- EL GUION SE CORRIGE ANTES DE PROGRAMAR (2026-12-29, "antes de crear todo eso, poneme el diálogo en texto"): https://claude.ai/artifact/WihCrRh5iJZZGwsnmGRXuk. Franco rechazó
+  el título (guirnaldas, broches, letra), la película, el resbalón, la cima, los esquíes de la nada, la bajada, la emboscada, la caja del kiosco y
+  la carrera: lo de abajo describe lo que HOY hay en el juego y se rehace recién con el guion aprobado. No inventar escenas sin preguntarle.
+- EL ESTILO CÓMIC EN BLANCO Y NEGRO ES SÓLO PARA EL K.O. (`fight/ink.ts`). La historieta de la intro se sacó entera.
+- LA PELÍCULA (`adventure/prologue.ts`, 24 planos, después del título; ESPACIO la saltea): los chizitos esperan en el bowl; en la
   COCINA (`adventure/kitchen.ts`, decorado aparte en z = 24, se arma con el título en pantalla y se tira al terminar) el tío nostálgico y
   los padres jipis DISCUTEN (cumpleaños SANO; lo que sobra, a la basura: ése es el destino); pasan las horas y nadie los toca; el padre
   tuesta café ("crudos, no los quiere nadie; tostados, todos") → "¿de dónde sacamos fuego?" → la vela → "Voy yo".
@@ -488,9 +488,14 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - GOLPES QUE SE SIENTEN (2026-12-26, "mucha más dinámica visual, efectos, golpes, sonidos"): estallido de historieta pegado al golpe
   (`pow` → `hud.impact`, un color por tipo: liviano, pesado, corte, bloqueo, poder), líneas de velocidad en los fuertes, cinta de
   estela que mira a la cámara (`trackTrails`/`drawTrails`; se congela con el golpe), patadón de cámara (`punch`), polvo al caminar, caer y
-  dar pasitos, barra de vida que se sacude y viñeta roja con menos de 25 %. KO: viñeta de manga, música apagada bajo el agua
-  (`audio.muffle`) y sonido `remate`. Las luces laten con la música (`audio.beat` → `set.pulse`). Capturas: `node scripts/fight-look.mjs
-  <dir> [nivel] [tecla|KO] [cuadros]` (SWING=4 para el golpe en el aire, SINHUD=1 para ver sólo lo 3D).
+  dar pasitos, barra de vida que se sacude y viñeta roja con menos de 25 %. K.O.: el cuadro del golpe se congela 1,1 s
+  dibujado en TINTA (`ink.ts`: blanco y negro, trama de puntos, líneas hacia el golpe) y suena `remate`. Las luces NO laten ("¿por qué hay un
+  tintineo extraño de luces?"). La estrella es `.boom` (se llamaba `.pow` y chocaba con la barra de poder: la dejaba con alto 0). Capturas: `node scripts/fight-look.mjs
+  <dir> [nivel] [tecla|KO] [cuadros]` (SWING=4 el golpe en el aire, SINHUD=1 sólo lo 3D, MIN=8 un golpe fuerte, NOINK=1 K.O. sin tinta).
+- EFFEKSEER (2026-12-29, "instalá Effekseer y dale un uso correcto"; `fight/efk.ts`, runtime oficial 1.70 y efecto CC-0 `ToonHit` en
+  `public/assets/effekseer/`): UN solo uso, el estallido de los golpes FUERTES que entran (ahí no sale la estrella `.boom`; en el K.O. tampoco,
+  tapaba el dibujo). Se dibuja con un gancho transparente dentro de la escena, así pasa por el posprocesado. OJO: el gancho NO puede tener
+  `colorWrite: false` (Effekseer no toca esa máscara y no se ve nada). Baja al abrir la pelea; si falla, queda la estrella.
 - SONIDOS: ids listos para que el usuario grabe los suyos (`public/assets/sounds/<id>.ogg|mp3|wav`; si no hay archivo, suena
   un sintetizado de verdad: golpe con cuerpo + crujido, campana, bronces, voces con formantes, vapor; con compresor): `golpe`, `golpe-pesado`, `bloqueo`, `zumbido` (golpe pesado que arranca), `pifio`, `escudo` (se rompe),
   `ko`, `round`, `pelea`, `combo` (sale una combinación), `japish` (el grito ¡JAPISH!, en golpes fuertes y combinaciones),
@@ -643,7 +648,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - DEFENSA QUE SE LEE: cubriéndose, además de agacharse y la cara de fuerza, el dibujo se ABRE hacia la cámara (+0,5 rad de giro):
   de perfil no se entendía.
 - SHOW DE PODERES: cargando, aura de chispas del color del poder que sube y ondas; al soltar, estallido de chispas, onda doble,
-  destello y aberración; contra un poder del rival, un aviso de qué hacer ("¡SALTÁ!", "¡CUBRITE!"…). CALESITA DEL DOLOR: remolino
+  destello y aberración. CALESITA DEL DOLOR: remolino
   dorado mientras gira y cada golpe es una explosión dorada y rosa con confeti, golpe de cámara y la hinchada salta. La
   avalancha (tsunami) es una ola de granos que levanta polvo. Dientes en DOS filas con `userData.ty` (se movían aparte de la boca).
 - BLOQUEO VISIBLE PARA TODOS (2026-11-22, "al bloquear NUNCA parece que bloquea"): con la guardia (o aguantando un golpe,
@@ -651,8 +656,8 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   (`face(…, effort)`: ojos apretados, cejas abajo, boca cerrada y ancha, temblando). Los rivales recogen los brazos JUNTOS delante
   de la cara y el pecho (con los brazos largos del huevo uno quedaba arriba de la cabeza y el otro en el piso); tu chizito sigue
   con la diagonal.
-- CONSEJO POR RIVAL al empezar cada nivel (`RIVAL_TIP`): raíces (salí o saltá), cáscaras (no las pises), quinoa (lo rápido se
-  hunde: cargá; si se frena a reagruparse, pegale). Contra la quinoa: "¡SE HUNDE! cargá el golpe" las dos primeras veces y "¡SE REARMA!" cuando junta granos.
+- SIN CONSEJOS EN PANTALLA (2026-12-29, "sacame todo eso"): ni consejo por rival, ni qué hacer contra cada poder, ni "¡GUARDIA ROTA!", ni "¡SE
+  HUNDE!". Tampoco chispas en el cuerpo del Brocoloco en la presentación. RAÍCES se llama "¡TE PLANTÓ!" (provisorio: lo decide en el guion).
 - NIVELES PROGRESIVOS: la quinoa recibe ×0,72; bot medio 79 % / 29 % / 5 %, el que juega bien 100 % / 73 % / 45 % (la quinoa, jefe final).
 - QUINOA MASA CON INERCIA (sólo dibujo): se inclina hacia donde camina con un resorte (al frenar se bambolea) y rebota en cada paso.
 - PRIMERA PERSONA ESTABILIZADA (2026-11-22, "se mueve demasiado, no se ve nada"): ojo en la cara de ketchup, pero mira al rival
@@ -682,7 +687,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   ABERRACIÓN CROMÁTICA de impacto (`Stage.aberration`, en 0 no hace nada; en la pelea golpe pesado o poder = 1 y se apaga en ~0,3 s).
 - HUD v3 (2026-11-20): vida con segmentos (dorada tu chizito, verde el rival), PODER azul eléctrico → magenta llena, etiqueta en
   Bungee con contorno (antes blanco sobre amarillo no se leía). Sin tira de teclas: botón CONTROLES abajo al centro = pausa con la
-  lista (queda el mapita del chizito). Botón CENSURAR (abajo a la derecha, ícono de parlante tachado; se recuerda en el navegador):
+  lista (queda el mapita del chizito). Botón CENSURAR (abajo a la derecha, ícono de parlante tachado; NO se recuerda: dejaba el juego mudo sin que se supiera por qué):
   la voz de los villanos (`*-frase*`, `risa`, `rugido`) suena como el pitido de la tele y sus subtítulos salen `#@$%&*!`.
   Retratos: encuadran la CARA (ojos/boca de los rivales; los trazos de ketchup de tu chizito). Rival con cara de ASCO al oler el
   olor a pata (`face(…, sick)`); la boca de los rivales se estira poco y los dientes nunca (`mouthStretch`: en el huevo, estirados,
@@ -755,11 +760,13 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 
 ## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04/05) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`; lo que sigue, en `docs/ROADMAP.md`
 - EL JUEGO ARRANCA POR LA AVENTURA. ETAPAS (`STAGES` en mount.ts, `?mision=1…6`), y ANTES DE CADA UNA SE REARMA EL CHIZITO en la zona de
-  armado (pedido central de Franco: "el objetivo es tener que armar y rearmar para diferentes objetivos"): 1 ¡A CORRER! (cara + al menos dos
+  armado (pedido central de Franco: "el objetivo es tener que armar y rearmar para diferentes objetivos"): 1 ¡A CORRER! (cara + 2
   piernas; cruzar la mesa hasta la torta) → 2 ¡A TREPAR! (brazos, SÓLO de palitos; escalada, resbalón, cima, bola de fuego) y, sin volver a
   armar, 3 ¡A BAJAR! (los esquíes están arriba de la torta; bajada, cruce de la mesa con reloj y EMBOSCADA; `?mision=3` entra directo) →
   4 ¡A PELEAR! (los tres rivales) → 5 ¡A VOLAR! (qué papel hace de avión) → 6 ¡AL HORNO! (una rueda en cada pie; carrera). En todas SE PUEDE
-  PERDER. PELEAR sigue directo. CADA ARMADO SE DISTINGUE: color, ícono, frase ("AHORA ARMALO PARA…") y LUZ propia (`light` + `mood`).
+  PERDER. PELEAR sigue directo. CADA ARMADO SE DISTINGUE: color, frase ("ARMÁ EL CHIZITO PARA CAMINAR / TREPAR / PELEAR…") y luz propia.
+  SIN íconos, sin lista de requisitos, sin oscurecer la pantalla y sin ofrecer "otra pierna". En el de pelear, cada recipiente lleva su etiqueta con lo
+  que pega o aguanta y lo que pesa (`adventure/stats.ts`, con los números de `tuning.ts`).
   Historia entera en el navegador: `node scripts/story-test.mjs [A|B|C]` (sin letra, las tres a la vez; C = perder).
   OJO: la luz y la nitidez del armado se sacan con `disarm()` ANTES de abrir cualquier modo (la pelea avisa con `onOpen`): cada modo guarda y
   apaga las luces que encuentra; por no hacerlo, la pelea quedó de día una tanda entera.
@@ -770,7 +777,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   `coachStep` mirando la construcción. Las ayudas viejas arrancan apagadas (H las prende); en juego las teclas se achican a los 11 s y la
   misión se va a los 8. Prueba con el mouse de verdad: `node scripts/coach-test.mjs`.
   En una SALA contra un amigo no hay etapas ni tutorial (`inRoom`): le tapaba PELEAR al invitado (lo cuida `versus-test.mjs`). Con `?dev` tampoco hay tutorial (tapaba el panel).
-- LO QUE VA EN LOS PIES (`PieceDefinition.wheel`, `InteractionController.feet`): papita, nacho, palito de la selva y aceituna van de RUEDA (el
+- LO QUE VA EN LOS PIES (`PieceDefinition.wheel`, `InteractionController.feet`): papita, nacho y palito de la selva van de RUEDA (la ACEITUNA NO: pedido de Franco; el
   número es cuánto entra la pierna: hasta el eje). Se montan en la punta (`mount: 'tail'`). Los esquíes ya no se arman: aparecen en la cima.
 - EL FRENTE ES EL FRENTE: la cara son sólo los trazos del lado de adelante (`Construction.faceStrokes()`); lo que se dibuje atrás no gira
   nada. CLAVAR ya no es automático: al apretar entra `STAB` (3,2 mm) y para hundir hay que mantener.
@@ -819,7 +826,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - ESCONDERSE: E cerca de algo alto (≥ 3 cm, no trepable, r ≤ 30 cm, a 12 cm del borde): VA SOLO rodeando la cosa (`goCover`,
   0,34 m/s, se lo puede ver mientras va) hasta el lado CONTRARIO al nene y queda de espaldas (`coverSpot`); la
   cámara pasa ADELANTE del chizito, baja y al costado de la cosa (se lo ve de espaldas a ella y al nene comiendo asomado por el
-  borde; la mirada va a la bisectriz entre los dos, 22 mm, banda nítida amplia); ← → espía por el otro lado; ↑, E o saltar sale
+  borde; la mirada va a la bisectriz entre los dos, 22 mm, banda nítida amplia); ← → ESPÍA por ese lado y el chizito SE MUEVE: se corre 3 cm, se gira y se asoma (`peekK`); ↑, E o saltar sale
   MIRANDO HACIA DONDE IBA (`coverFrom`; la cámara no se movió). CARTEL DE LA E (`.act`): dice qué hace la E ahí (ESCONDERTE DETRÁS,
   SALIR). METERSE ABAJO
   DE UN VASO se SACÓ entero (2026-12-24, Franco: "un movimiento de mierda con brazos a 4 cm… eliminalo"): no volver a ponerlo.
@@ -875,7 +882,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - LA CARRERA (2026-12-26; `race.ts` puro, `raceMode.ts`, `raceView.ts`; `node scripts/race-test.mjs`; capturas `node scripts/race-shots.mjs <dir>
   <rueda> largada|carrera|gana|pierde|arma`): tres vueltas por una pista de papel en el PISO, por abajo de la mesa, contra los tres rivales
   sobre rodajas. Acelera solo; ← → doblan, ESPACIO mantenido DERRAPA y al soltarlo da TURBO (con turbo, tocar a otro lo hace trompo), ↓
-  frena. Manchas de aceite que empujan, charcos de ketchup, ladrillitos y brócolis que se le caen al nene. ACEITUNA agarra, PAPITA corre y
+  frena. Manchas de aceite que empujan, charcos de ketchup, ladrillitos y brócolis que se le caen al nene. PAPITA corre y
   patina, NACHO arranca (y salta: es un triángulo), PALITO DE LA SELVA no se inmuta (`WHEELS`). El que llega primero CIERRA LA PUERTA; cada
   derrota afloja a los rivales. La cocina detrás de la puerta NO está modelada: es un shader que traza una caja (piso, azulejos, horno).
 - EL VUELO (2026-12-24, `fly.ts` puro, `flyMode.ts`, `flyView.ts`; `node scripts/fly-test.mjs`): avión plegado con el papel del PALITO DE LA
@@ -888,7 +895,8 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   DERECHA y el cartel de misión es bajo y a dos columnas: abajo tapaban espaditas y aceitunas, y el cartel las papitas, en una
   notebook de 1366×650. Si se agrega algo fijo, medir con esa ventana que no tape ningún recipiente.
 - SONIDO (2026-12-27, "la música no se escucha… los efectos se escuchan mucho más"): efectos y música van por CANALES APARTE
-  (`AudioManager.graph`). LA MÚSICA MANDA (0,8; con un golpe fuerte baja sólo 22 %) y suena desde el PRIMER CLIC (antes no deja el navegador).
+  (`AudioManager.graph`). LA MÚSICA VA SIEMPRE A PLENO Y ARRIBA DE LOS EFECTOS (2026-12-29): nada la baja, la filtra ni la corta (ni golpes, ni poderes, ni
+  K.O., ni escenas); al cambiar de canción, la vieja sigue hasta que la nueva bajó. Suena desde el PRIMER CLIC (antes no deja el navegador).
   Canciones propias del camino, sintetizadas (`python3 scripts/make-music.py`): `musica-cumple` (inicio y armado), `musica-mesa`, `musica-torta`.
   Efectos y voces: `python3 scripts/make-sfx.py [id…]`, después `node scripts/audio-probe.mjs --write` mide y nivela. Cualquiera se pisa
   grabando `<id>.wav/.ogg/.mp3`.

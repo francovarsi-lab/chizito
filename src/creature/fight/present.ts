@@ -124,9 +124,7 @@ export class Presentation {
     this.cues = SONG_CUES[level];
     c.stage.scene.add(this.candle);
     c.hud.present(1);
-    c.audio.swell(true);
-    c.audio.musicOn(false);
-    c.audio.musicOn(true, this.cues.song, () => this.t);
+    c.audio.musicOn(this.cues.song, () => this.t);
   }
 
   private get take(): Take {
@@ -224,13 +222,11 @@ export class Presentation {
       audio.play('golpe-pesado', 1);
       audio.play('hinchada-uh', 1);
       const c = this.along(1, 0.5);
-      fx.sparks(c, 60, cue.color, 0.45, 0.1, 0.006);
       fx.ring(c, 0.06, cue.color);
       fx.puff(new THREE.Vector3(m.f[1].x, GROUND + 0.003, this.c.z0), 16, 0xd9c7a8, 0.007, 0.05, 0.02);
       set.cheer(1);
     });
-    this.once('poder', this.start('poder'), () => { this.shake = 0.003; fx.ring(this.along(1, 0.5), 0.05, cue.color); audio.play('zumbido', 0.8); });
-    if ((take.shot === 'poder' || take.shot === 'fuerza') && Math.random() < dt * 40) fx.sparks(this.along(1, Math.random()), 2, cue.color, 0.06, 0.16, 0.003);
+    this.once('poder', this.start('poder'), () => { this.shake = 0.003; audio.play('zumbido', 0.8); });
     // «amarillo» y «grasoso»: le duele (en las otras canciones el plano es más corto).
     const ofMira = this.dur(this.cues.takes.find((q) => q.shot === 'mira')!) / 2.5;
     [1.24, 2.02].forEach((at, j) => this.once(`ofensa${j}`, this.start('mira') + at * ofMira, () => { views[0].bump(0.5); views[0].hurt(0, 0.0014); audio.play('chizito-voz', 0.5); }));

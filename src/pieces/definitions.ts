@@ -67,7 +67,6 @@ export const PAPITA: PieceDefinition = {
 
 export const ACEITUNA: PieceDefinition = {
   type: 'aceituna',
-  wheel: 0.0075,
   displayName: 'Aceituna',
   dimensions: { length: ACEITUNA_LENGTH, thickness: ACEITUNA_DIAMETER },
   frame: 'tip',

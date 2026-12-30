@@ -29,6 +29,7 @@ import { CONFIG } from '../config';
 import { ADV, coverSpot, createAdventure, gaitOf, groundAt, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
 import { worriedFace, type WorriedFace } from './face';
 import { buildBlob } from './blob';
+import { pieceStats } from './stats';
 import { Coach, type CoachStep, type Hole } from './coach';
 import { KETCHUP_BOWL } from '../interaction/InteractionController';
 import { tailFrame } from '../interaction/attach';
@@ -37,7 +38,6 @@ import { buildKid, loadKid, type KidMood, type KidView } from './kid';
 import { startClimb, type ClimbCtx, type ClimbMode } from './climbMode';
 import { startSki } from './skiMode';
 import type { SoundId } from '../audio/AudioManager';
-import { preloadComic, startComic, type Comic } from './comic';
 import { prepareSet, startPrologue, type FilmSet, type Prologue } from './prologue';
 import type { IntroShot } from '../render/CameraRig';
 import type { PaperId } from './fly';
@@ -55,22 +55,20 @@ type Part = 'leg' | 'arm' | 'wheel';
 interface Stage {
   go: string;
   need: Part;
-  /** Cartel del tutorial (`coach.ts`): PARA QUÉ se arma esta vez y qué ponerle, en las menos palabras posibles. */
-  goal: string;
-  card: string;
-  icon: string;
+  /** «ARMÁ EL CHIZITO…»: para qué se arma esta vez. */
+  para: string;
   /** Color y luz de esta etapa: que cada armado se vea distinto (color del cartel, sol, cuánto sol y cuánta luz de ambiente). */
   color: string;
   light: [string, number, number];
 }
 const STAGES: Stage[] = [
-  { go: '¡A CORRER!', need: 'leg', goal: 'ARMALO PARA LLEGAR A LA TORTA', card: 'PONELE PIERNAS', icon: '🏃', color: '#ff5a3d', light: ['#ffffff', 1, 1] },
-  { go: '¡A TREPAR!', need: 'arm', goal: 'AHORA ARMALO PARA TREPAR', card: 'PONELE BRAZOS', icon: '🧗', color: '#12a594', light: ['#ffcf94', 1.05, 0.86] },
+  { go: '¡A CORRER!', need: 'leg', para: 'PARA CAMINAR', color: '#ff5a3d', light: ['#ffffff', 1, 1] },
+  { go: '¡A TREPAR!', need: 'arm', para: 'PARA TREPAR', color: '#12a594', light: ['#ffcf94', 1.05, 0.86] },
   // La bajada no se arma acá: los esquíes están arriba de la torta. Queda como etapa para entrar directo (`?mision=3`).
-  { go: '¡A BAJAR!', need: 'arm', goal: 'PARA BAJAR', card: 'PONELE BRAZOS', icon: '🎿', color: '#ffb020', light: ['#ffcf94', 1.05, 0.86] },
-  { go: '¡A PELEAR!', need: 'arm', goal: 'LO SANO CONTRA LO RICO', card: 'ARMALO PARA PELEAR', icon: '🥊', color: '#7b2ff2', light: ['#a9b8ff', 0.5, 0.46] },
-  { go: '¡A VOLAR!', need: 'arm', goal: 'AHORA ARMALO PARA VOLAR', card: 'ELEGÍ TU AVIÓN', icon: '✈️', color: '#2f7fe0', light: ['#fff1d8', 1.1, 1] },
-  { go: '¡AL HORNO!', need: 'wheel', goal: 'AHORA ARMALO PARA CORRER SOBRE RUEDAS', card: 'PONELE RUEDAS', icon: '🛞', color: '#e2231a', light: ['#ffd9b0', 0.9, 0.8] },
+  { go: '¡A BAJAR!', need: 'arm', para: 'PARA BAJAR', color: '#ffb020', light: ['#ffcf94', 1.05, 0.86] },
+  { go: '¡A PELEAR!', need: 'arm', para: 'PARA PELEAR', color: '#7b2ff2', light: ['#ffffff', 1, 1] },
+  { go: '¡A VOLAR!', need: 'arm', para: 'PARA VOLAR', color: '#2f7fe0', light: ['#fff1d8', 1.1, 1] },
+  { go: '¡AL HORNO!', need: 'wheel', para: 'PARA RODAR', color: '#e2231a', light: ['#ffd9b0', 0.9, 0.8] },
 ];
 const [RUN, CLIMB, SKI, WAR, FLY, KART] = [1, 2, 3, 4, 5, 6];
 const PAPER_TEXT: Record<PaperId, [string, string]> = { selva: ['PALITO DE LA SELVA', 'rápido'], servilleta: ['SERVILLETA', 'flota'] };
@@ -128,7 +126,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv-mission{position:fixed;left:22px;top:22px;z-index:31;display:flex;gap:8px;font:800 14px/1 var(--text)}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
 #adv-mission span{padding:9px 12px 8px;border-radius:12px;background:#fff8ee;color:#e8352b;box-shadow:inset 0 0 0 2px #e8352b}
-#adv-mission span.ok{background:#3fb950;color:#fff;box-shadow:none}#adv-mission span.to{background:var(--c);color:#fff;box-shadow:none}
+#adv-mission span.to{background:var(--c);color:#fff;box-shadow:none}
 #adv-btn.ready{animation:adv-pulse 1.1s ease-in-out infinite}@keyframes adv-pulse{50%{transform:translateY(-3px) scale(1.07);filter:brightness(1.12)}}
 `;
 
@@ -249,9 +247,8 @@ interface Foot {
   swing: { from: THREE.Vector3; to: THREE.Vector3; u: number; dur: number } | null;
 }
 
-export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film(): Prologue | null; comic(): Comic | null; song(): SoundId | null; prologue(done: (from: IntroShot) => void): void; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; debug(): unknown; step(n: number, inp: AdvInput): void; climb(): ClimbMode | null; climbStart(): void } {
+export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film(): Prologue | null; song(): SoundId; prologue(done: (from: IntroShot) => void): void; open(): void; close(): void; state(): AdvState | null; mission(): Mission | null; debug(): unknown; step(n: number, inp: AdvInput): void; climb(): ClimbMode | null; climbStart(): void } {
   requestIdleCallback(() => void loadKid()); // así ya está cuando se sale a correr
-  if (game().rig.inIntro) preloadComic();
   if (game().rig.inIntro) requestIdleCallback(() => void (filmSet ??= prepareSet(game())), { timeout: 1500 });
   const st = document.createElement('style');
   st.textContent = css;
@@ -319,12 +316,13 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   let acc = 0;
   let bigT = 0;
   let subT = 0;
+  /** Espiando: −1…1 (de qué lado se asoma, suavizado) y cuánto se corrió el dibujo. */
+  let peekK = 0;
+  const peekOff = new THREE.Vector3();
   let told = { up: 0, cover: 0 };
   /** LA PELÍCULA del principio (`prologue.ts`), con su decorado armado mientras se ve el título. */
   let film: Prologue | null = null;
   let filmSet: FilmSet | null = null;
-  /** LA HISTORIETA, antes de la película (`comic.ts`). */
-  let comic: Comic | null = null;
   /** Lo tiraron (el nene): la caída arranca de su mano. */
   let thrown = false;
   /**
@@ -499,14 +497,14 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     const S = s!;
     const sp = Math.hypot(S.vx, S.vz);
     const air = !S.grounded || S.vy > 0;
-    const crouch = S.cover >= 0 ? 0.45 : S.squat > 0 ? 1 - S.squat / ADV.squat[S.legs] : S.land > 0 ? S.land / ADV.landFrames : 0;
+    const crouch = S.cover >= 0 ? 0.45 - 0.25 * Math.abs(peekK) : S.squat > 0 ? 1 - S.squat / ADV.squat[S.legs] : S.land > 0 ? S.land / ADV.landFrames : 0;
     // Estirar y aplastar (se conserva el volumen): al despegar se estira, al caer y agachado se aplasta.
     const want = S.vy > 0 ? 1 + 0.14 * Math.min(1, S.vy / ADV.gait[2].jump) : 1 - 0.12 * crouch;
     stretch += (want - stretch) * Math.min(1, dt * 18);
     scaleV.set(stretch, 1 / Math.sqrt(stretch), 1 / Math.sqrt(stretch));
     const vel = new THREE.Vector3(S.vx, 0, S.vz);
-    const px = S.x;
-    const pz = S.z;
+    const px = S.x + peekOff.x;
+    const pz = S.z + peekOff.z;
     const c = new THREE.Vector3(px, bodyY, pz);
     let q = standing(heading, roll, pitch);
     const swingDur = S.running ? 0.15 : THREE.MathUtils.clamp(0.13 - (sp - 0.17) * 0.2, 0.1, 0.15);
@@ -1014,6 +1012,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     s = createAdventure(mi!, model!.limbs.filter((l) => l.role === 'leg' && !l.rigid).length, gaitOf(model!));
     acc = 0;
     told = { up: 0, cover: 0 };
+    peekK = 0;
+    peekOff.set(0, 0, 0);
     arrive = null;
     grabFrom = null;
     prevKid = '';
@@ -1094,6 +1094,16 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     tiltF += (wantTilt - tiltF) * (1 - Math.exp(-dt * 11));
     bank += (THREE.MathUtils.clamp((sp * turning) / 9.8, -0.14, 0.14) - bank) * (1 - Math.exp(-dt * 9));
     let pitch = tiltF;
+    // ESPIAR (← →): se corre hacia ese borde de la cosa, gira para mirar por ahí y se asoma estirado; al cambiar de lado cruza entero.
+    peekK += ((s.cover >= 0 ? s.peek : 0) - peekK) * (1 - Math.exp(-dt * 7));
+    if (s.cover >= 0) {
+      const p = mi.plats[s.cover];
+      const u = new THREE.Vector3(s.x - p.x, 0, s.z - p.z).normalize();
+      peekOff.set(-u.z, 0, u.x).multiplyScalar(peekK * Math.min(0.03, p.r * 0.55));
+      const a = 1.15 * peekK;
+      heading = Math.atan2(u.x * Math.cos(a) - u.z * Math.sin(a), -(u.z * Math.cos(a) + u.x * Math.sin(a)));
+      pitch += 0.3 * Math.abs(peekK) + 0.03 * Math.sin(eatT * 2.4);
+    } else peekOff.multiplyScalar(Math.exp(-dt * 10));
     if (s.climb >= 0) {
       const p = mi.plats[s.climb];
       heading = Math.atan2(p.x - s.x, -(p.z - s.z));
@@ -1462,10 +1472,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   };
 
   const onKey = (down: boolean) => (e: KeyboardEvent): void => {
-    if ((!open && !film && !comic) || (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+    if ((!open && !film) || (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (comic) return void (down && !e.repeat && (/^(Space|Enter|Escape)$/.test(e.code) ? comic.skip() : comic.next()));
     if (film) return void (down && !e.repeat && /^(Space|Enter|Escape)$/.test(e.code) && film.skip());
     if (!down) return void keys.delete(e.code);
     if (e.code === 'Escape') return controller.close();
@@ -1500,6 +1509,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   /** En una sala contra un amigo sólo existe la pelea: ni etapas ni tutorial (le tapaba PELEAR al invitado). */
   const inRoom = (): boolean => document.getElementById('cf-room')?.hidden === false;
   let coachNow: CoachStep | null = null;
+  const stats = pieceStats();
   coach.onCard = () => game().audio.play('drop', 0.8);
   coach.onAction = (a) => {
     const g = game();
@@ -1543,10 +1553,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     if (!needs.face) return { ...bowl('KETCHUP', KETCHUP_BOWL), card: { id: 'face', text: 'HACELE UNA CARA' } };
     const b = btn.getBoundingClientRect();
     const go: CoachStep = { id: 'go', label: '¡DALE!', holes: [{ x: b.x + b.width / 2, y: b.y + b.height / 2, rx: b.width / 2 + 16, ry: b.height / 2 + 16 }] };
-    const trail = STAGES.map((x, i) => (i + 1 === SKI ? '' : i + 1 === level ? `<b>${x.icon}</b>` : `<span${i + 1 < level ? ' class="did"' : ''}>${x.icon}</span>`)).join('');
-    const look = { id: `stage${level}`, text: st.card, goal: st.goal, color: st.color, trail };
-    if (level === FLY) return { ...go, card: { ...look, buttons: Object.entries(PAPER_TEXT).map(([k, [n, d]]) => [k, n, d]) } };
-    const card = look;
+    const card = { id: `stage${level}`, text: st.para, goal: 'ARMÁ EL CHIZITO', color: st.color };
+    if (level === FLY) return { ...go, card: { ...card, buttons: Object.entries(PAPER_TEXT).map(([k, [n, d]]) => [k, n, d]) } };
     if (level === WAR) return { id: 'war', card };
     // Piernas y brazos: palitos (pedido de Franco: "por ahora que sean sólo palitos").
     const rods = ['palito'];
@@ -1557,22 +1565,17 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       if (!held || !RODS.has(held)) return { ...bowl(rodLabel, ...rods), card };
       const has = new Set(needs.model?.limbs.filter((l) => l.role === role).map((l) => l.side));
       const side = has.has('L') ? -1 : 1; // izquierda = +Y del chizito
-      return { id: role + side, label: 'MANTENÉ', press: true, holes: [role === 'leg' ? bodyHole(-0.95, -0.3, side, 26) : bodyHole(-0.1, 0.5, side, 26)] };
+      return { id: role + side, label: 'TOCÁ', holes: [role === 'leg' ? bodyHole(-0.95, -0.3, side, 26) : bodyHole(-0.1, 0.5, side, 26)] };
     };
     if (needs.legs < 2) return limbStep('leg');
     if (st.need === 'arm' && needs.arms < 2) return limbStep('arm');
     if (st.need === 'wheel' && !stageReady(st.need, needs)) {
-      if (!held || !pieces.get(held).wheel) return { ...bowl('ELEGÍ', 'papita', 'nacho', 'palito-selva', 'aceituna'), card };
+      if (!held || !pieces.get(held).wheel) return { ...bowl('ELEGÍ', 'papita', 'nacho', 'palito-selva'), card };
       const at = needs.tips.map((id) => {
         const o = g.construction.nodes.get(id)!.object;
         return holeOf([new THREE.Vector3().setFromMatrixPosition(tailFrame(o)).applyMatrix4(o.matrixWorld)], 74);
       });
-      return { id: 'feet', label: 'MANTENÉ', press: true, holes: at };
-    }
-    // Ya puede salir, pero se lo INVITA a sumar otra: 3 piernas, 3 brazos, los que quiera.
-    if (level === RUN || level === CLIMB) {
-      if (held && RODS.has(held)) return { id: 'more', label: 'MANTENÉ', press: true, holes: [level === RUN ? bodyHole(-0.95, -0.3, 0, 26) : bodyHole(-0.1, 0.5, 0, 26)] };
-      return { ...go, id: 'go+', card, holes: [{ ...bowl('', ...rods).holes![0], label: level === RUN ? '¿OTRA PIERNA?' : '¿OTRO BRAZO?' }, ...go.holes!] };
+      return { id: 'feet', label: 'TOCÁ', holes: at };
     }
     return go;
   };
@@ -1624,10 +1627,16 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     btn.hidden = !arming || !(stageReady(st.need, needs) || skipped === level);
     coachTick();
     card.hidden = !arming || coach.open;
+    stats(arming && level === WAR && !coach.open ? (key) => {
+      const o = g.picker.bowls.get(key);
+      if (!o) return null;
+      const h = holeOf(boxPts(o), 0);
+      return { x: h.x, y: h.y + h.ry };
+    } : null);
     if (!arming) return;
-    const pill = (ok: boolean, text: string): string => `<span class="${ok ? 'ok' : ''}">${text}</span>`;
-    const two = (n: number, name: string): string => pill(n >= 2, n >= 2 ? `${n} ${name}` : `AL MENOS 2 ${name}`);
-    const html = [`<span class="to" style="--c:${st.color}">${st.goal}</span>`, pill(needs.face, needs.face ? 'CARA' : 'FALTA LA CARA'), two(needs.legs, 'PIERNAS'), st.need === 'arm' ? two(needs.arms, 'BRAZOS') : '', st.need === 'wheel' ? pill(needs.wheels > 0 && !needs.tips.length, 'UNA RUEDA EN CADA PIE') : ''].join('');
+    // Al lado de para qué se arma, sólo lo que FALTA.
+    const missing = (ok: boolean, text: string): string => (ok ? '' : `<span>${text}</span>`);
+    const html = [`<span class="to" style="--c:${st.color}">ARMÁ EL CHIZITO ${st.para}</span>`, missing(needs.face, 'LA CARA'), missing(needs.legs >= 2, '2 PIERNAS'), missing(st.need !== 'arm' || needs.arms >= 2, '2 BRAZOS'), missing(st.need !== 'wheel' || (needs.wheels > 0 && !needs.tips.length), 'UNA RUEDA EN CADA PIE')].join('');
     // Se compara con lo último que se puso: el navegador reescribe el HTML y siempre daría distinto.
     if (cardHtml !== html) card.innerHTML = cardHtml = html;
     btn.textContent = st.go;
@@ -1648,34 +1657,29 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   const controller = {
     btn,
     film: () => film,
-    comic: () => comic,
     /** Qué canción va ahora (la pelea pone las suyas); en la emboscada, silencio. */
-    song: () => (!open ? 'musica-cumple' : climbM ? (climbM.quiet?.() ? null : 'musica-torta') : 'musica-mesa'),
-    /** La historieta y la película del principio; `done` recibe desde dónde sigue la cámara. */
+    song: () => (!open ? 'musica-cumple' : climbM ? 'musica-torta' : 'musica-mesa'),
+    /** La película del principio; `done` recibe desde dónde sigue la cámara. */
     prologue(done: (from: IntroShot) => void): void {
       const g = game();
       const stage = g.stage;
       const render = stage.render.bind(stage);
-      comic = startComic((id) => g.audio.play(id as SoundId), () => {
-        comic = null;
-        filmSet ??= prepareSet(g);
-        document.body.classList.add('adv');
-        ui.classList.add('on', 'cine', 'film');
-        film = startPrologue(g, filmSet, { root: ui, subtitle }, (from) => {
-          film = filmSet = null;
-          delete (stage as { render?: unknown }).render;
-          document.body.classList.remove('adv');
-          sub.classList.remove('on');
-          ui.classList.remove('cine', 'film');
-          window.setTimeout(() => open || ui.classList.remove('on'), 700); // lo que tarda en irse el negro
-          done(from);
-        });
+      filmSet ??= prepareSet(g);
+      document.body.classList.add('adv');
+      ui.classList.add('on', 'cine', 'film');
+      film = startPrologue(g, filmSet, { root: ui, subtitle }, (from) => {
+        film = filmSet = null;
+        delete (stage as { render?: unknown }).render;
+        document.body.classList.remove('adv');
+        sub.classList.remove('on');
+        ui.classList.remove('cine', 'film');
+        window.setTimeout(() => open || ui.classList.remove('on'), 700); // lo que tarda en irse el negro
+        done(from);
       });
       stage.render = (dt: number) => {
-        comic?.update(dt);
         film?.update(dt);
         tickText(dt);
-        if (!comic?.covers) render(dt);
+        render(dt);
       };
     },
     open(): void {

@@ -29,6 +29,8 @@ import { enterFightSet, GROUND, prewarmFight, type FightSet } from './stage';
 import { AI_LEVELS, FIGHT, POWERS } from './tuning';
 import { hashMatch, Lockstep, newRoom, openLink, packMatch, unpackMatch, type Link, type NetMsg } from './net';
 import { makeCandle, Presentation, SONG_CUES } from './present';
+import { inkFrame } from './ink';
+import { Efk } from './efk';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Quad } from '../zones';
 
@@ -175,6 +177,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   let chips: Crumbs | null = null;
   // Efectos de golpe en 3D (G3, fx.ts): se crean al abrir la pelea.
   let pfx: FightFx | null = null;
+  /** Effekseer: el estallido de los golpes fuertes (null mientras baja, o si no se pudo). */
+  let efk: Efk | null = null;
+  let efkReady: Promise<void> | null = null;
+  const loadEfk = (): Promise<void> => (efkReady ??= Efk.load(game().stage.renderer, game().stage.camera).then((e) => void (efk = e), (err) => console.warn('[pelea] sin Effekseer', err)));
   const stars: THREE.Mesh[] = [];
   const starGeo = new THREE.OctahedronGeometry(0.0022, 0);
   const starMat = new THREE.MeshBasicMaterial({ color: 0xffd23f });
@@ -732,11 +738,12 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     // Del tamaño de la escena, no de la pantalla: 1 = 3 cm de mesa.
     const q = project(at[0] + 0.03, at[1]);
     const k = q ? Math.min(2, Math.hypot(q[0] - p[0], q[1] - p[1]) / 150) : 1;
-    hud.impact(p[0], p[1], size * k, dir, POW[kind]);
+    if (size) hud.impact(p[0], p[1], size * k, dir, POW[kind]); // 0: el estallido ya lo dibuja Effekseer
     if (big) hud.lines(p[0], p[1]);
   };
   const fx = (dt: number): void => {
     if (pfx) pfx.update(dt, game().stage.camera, game().stage.renderer);
+    efk?.update(dt);
     if (!present && (flashN > 0 || flashN === 0)) {
       set?.candle(flashN > 0 ? flashAt : null, flashN > 0 ? 0.035 * (flashN / 3) : 0);
       if (flashN >= 0) flashN--;
@@ -825,7 +832,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const final = m.wins[0] === FIGHT.roundsToWin - 1 && m.wins[1] === FIGHT.roundsToWin - 1;
         hud.announce(final ? 'ROUND FINAL' : `ROUND ${e.round}`, '', false, 1.5);
         g.audio.play('round', 1);
-        g.audio.muffle(false);
         // Los escudos rotos quedan rotos toda la pelea (se rearman sólo en una pelea nueva).
         if (e.round === 1) views.forEach((v) => v.reattach());
         set?.candles(false);
@@ -842,10 +848,14 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const victim = (1 - e.by) as 0 | 1;
         const at = P3(e.at[0], e.at[1]);
         const big = e.damage >= 12 || e.heavy;
-        if (big && !e.blocked) aber = 1;
+        const strong = big && !e.blocked;
+        if (strong) {
+          aber = 1;
+          if (m.f[victim].hp > 0) efk?.play(game().stage.scene, at.clone().setZ(at.z + 0.022), e.damage >= 10 ? 0.0072 : 0.0056); // adelante de los cuerpos
+        }
         burst(at, e.blocked ? 6 : big ? 22 : 12, big ? 1.5 : 1, m.f[e.by].facing);
         const dir = m.f[e.by].facing;
-        pow(e.at, e.blocked ? 'block' : e.kind === 'cut' ? 'cut' : big ? 'heavy' : 'light', e.blocked ? 0.45 : big ? 0.85 : 0.4 + Math.min(0.3, e.damage * 0.035), dir, big && !e.blocked);
+        pow(e.at, e.blocked ? 'block' : e.kind === 'cut' ? 'cut' : big ? 'heavy' : 'light', strong && efk ? 0 : e.blocked ? 0.45 : big ? 0.85 : 0.4 + Math.min(0.3, e.damage * 0.035), dir, strong);
         // La cámara acusa el golpe: empujón en su dirección, inclinación y acercamiento al punto de impacto.
         punch(dir, e.blocked ? 0.25 : big ? 1 : 0.2 + e.damage * 0.04, e.at[0]);
         if (e.shieldPiece && !e.blocked) {
@@ -947,8 +957,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         break;
       case 'absorb':
         views[e.who].bump(0.35);
-        // Las dos primeras veces se explica por qué no le hizo nada.
-        if (e.who !== me() && absorbTips++ < 2) hud.popup(m.f[e.who].x, m.f[e.who].y + 0.07, '¡SE HUNDE!', 'cargá el golpe: mantené Q / W', 'hint');
         break;
       case 'parry': {
         const f = m.f[e.who];
@@ -959,7 +967,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       }
       case 'guardBreak': {
         const f = m.f[e.who];
-        hud.popup(f.x, f.y + 0.05, '¡GUARDIA ROTA!', '', 'shout');
         pow([f.x + f.facing * 0.012, f.y + 0.025], 'block', 1.1, -f.facing, true);
         punch(-f.facing, 0.8, f.x);
         g.audio.play('guardia-rota', 1);
@@ -999,9 +1006,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
           fxOn().impact(c, 1.4, false);
           hud.flash(0.3);
           aber = Math.max(aber, 0.7);
-          // Qué hacer contra cada poder del rival (se entiende en el momento, no hay que adivinar).
-          const DO: Record<string, string> = { raices: '¡SALÍ DE LA GRIETA O SALTÁ!', avalancha: '¡SALTÁ!', rodada: '¡SALTÁ O CUBRITE!', cascaras: '¡CUBRITE Y NO PISES LAS CÁSCARAS!', rearme: '¡PEGALE AHORA QUE SE ESTÁ ARMANDO!', arbolitos: '¡CORRETE O CUBRITE!' };
-          if (e.who !== me() && DO[e.kind]) hud.popup(m.f[me()].x, m.f[me()].y + 0.09, DO[e.kind], '', 'hint');
         }
         shake = Math.max(shake, 0.004);
         const front = P3(f.x + f.facing * 0.03, f.y + 0.022);
@@ -1078,13 +1082,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         hud.flash(0.7);
         shake = 0.009;
         aber = 1.6;
-        hud.manga();
+        koInk = { at: [m.f[e.who].x, m.f[e.who].y + 0.022], left: KO_INK + 0.13, on: false };
         punch(-m.f[e.who].facing, 1.6, m.f[e.who].x);
-        pow([m.f[e.who].x, m.f[e.who].y + 0.022], 'heavy', 1.15, -m.f[e.who].facing, true);
         sparks(P3(m.f[e.who].x, m.f[e.who].y + 0.03), 60, 0xffd23f, 0.5, 0.12, 0.006);
         views[e.who].hurt(1, 0.003);
-        // La música se hunde mientras dura la cámara lenta.
-        g.audio.muffle(true);
         g.audio.play('remate', 1);
         g.audio.play('ko', 1);
         g.audio.play(e.who === me() ? 'hinchada-uh' : 'hinchada-eh', 1);
@@ -1448,8 +1449,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   const theSong = (): SoundId => (vs ? 'musica-pelea' : rival().song);
   const playSong = (): void => {
     game().audio.censor = censored;
-    const want = theSong();
-    game().audio.musicOn(true, want);
+    game().audio.musicOn(theSong());
   };
   let sickUntil = 0;
   const endPresent = (): void => {
@@ -1457,7 +1457,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const { pending } = present;
     present.dispose();
     present = null;
-    game().audio.swell(false);
     hud.tips();
     for (const e of pending) onEvent(e);
     // De la última toma a la de pelea, en movimiento (no de golpe).
@@ -1465,12 +1464,15 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     camInit = true;
   };
 
+  /** Segundos que dura el cuadro de historieta del K.O. (sale 0,13 s después del golpe: antes el destello deja todo blanco). */
+  const KO_INK = 1.1;
+  let koInk: { at: [number, number]; left: number; on: boolean } | null = null;
   const update = (dt: number): void => {
     if (!m || !views) return;
     const raw = dt;
     if (present && !paused) {
       if (present.step(raw)) endPresent();
-    } else if (!paused) {
+    } else if (!paused && !(koInk?.on && !vs)) {
       const scale = m.phase === 'ko' ? 0.3 : 1;
       acc += dt * scale;
       let n = 0;
@@ -1494,7 +1496,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       v.apply({ ...p, yaw, y: p.y + GROUND }, z0, raw);
     });
     set?.update(raw);
-    if (!present) set?.pulse(game().audio.beat());
     // El foco de cara apunta a la altura de la cara (un tercio del centro a la coronilla), no a la punta de la cabeza.
     if (set) views.forEach((v, i) => set!.track(i as 0 | 1, v.head().lerp(new THREE.Vector3(m!.f[i].x, m!.f[i].y + GROUND, z0), 0.65), m!.f[i].facing));
     // Con los luchadores ya posados en este cuadro (si no, la foto sale del lugar donde estaban antes).
@@ -1518,6 +1519,17 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     fx(raw);
     drawTrails();
     hud.update(m, raw, project);
+    // K.O.: la pelea queda congelada un segundo, dibujada como historieta (contra un amigo sigue atrás: van sincronizados).
+    if (koInk && (koInk.left -= raw) <= KO_INK) {
+      if (!koInk.on) {
+        koInk.on = true;
+        const st = game().stage;
+        const p = project(koInk.at[0], koInk.at[1]);
+        st.composer.render(0);
+        hud.manga(inkFrame(st.renderer.domElement, p ? [p[0] / innerWidth, p[1] / innerHeight] : [0.5, 0.5]));
+      }
+      if (koInk.left <= 0) hud.manga(koInk = null);
+    }
     perf(raw);
   };
 
@@ -1550,6 +1562,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       viewLevel = level;
     }
     m = createMatch(me() === 0 ? [model, bro] : [bro, model]);
+    hud.manga(koInk = null);
     lg.length = 0;
     // La corrida sigue si es el rival siguiente al que acaba de ganar; arranca de nuevo con el primero; si no, no cuenta.
     const s0 = seed;
@@ -1564,8 +1577,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
     ai = newAi(seed++, level);
     hud.me = me();
-    hud.show(!vs ? [model.name, bro.name] : me() === 0 ? ['TU CHIZITO', 'TU AMIGO'] : ['TU AMIGO', 'TU CHIZITO'], [...(vs ? [] : [RIVAL_TIP[level - 1] ?? '']).filter(Boolean), ...warnings(m.f[me()])]);
-    absorbTips = 0;
+    hud.show(!vs ? [model.name, bro.name] : me() === 0 ? ['TU CHIZITO', 'TU AMIGO'] : ['TU AMIGO', 'TU CHIZITO'], warnings(m.f[me()]));
     // Cuántas extremidades hay en cada cuadrante del chizito (lo que maneja cada botón).
     const f0 = m.f[me()];
     const count = (q: Quad): number => (q[1] === 'A' ? f0.arms : [...f0.legs, ...f0.pegs]).filter((k) => model!.limbs[k].side === q[0]).length;
@@ -1589,13 +1601,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     camInit = false;
   };
 
-  /** Lo que hay que saber de cada rival (se dice al empezar: cada uno se pelea distinto). */
-  const RIVAL_TIP = [
-    'EL BROCOLOCO: si la tabla se agrieta bajo tus pies, salí o saltá (↑): brotan raíces',
-    'HUEVO RE DURO: es gelatina (los golpes seguidos rebotan) y tira cáscaras que quedan en la tabla: no las pises',
-    'MONSTRUO DE QUINOA: los golpes rápidos se HUNDEN en sus granos. Mantené Q / W para cargarlos y reventarlo. Si se frena a juntar sus granos, se cura: ¡pegale ahí!',
-  ];
-  let absorbTips = 0;
   let healTipAt = 0;
   const warnings = (f: Match['f'][number]): string[] => {
     const md = f.model;
@@ -1788,22 +1793,11 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   hud.onControls = () => {
     if (!paused) pause(true, true);
   };
-  // Censura: se recuerda en este navegador.
+  // Censura: NO se recuerda al volver a abrir (quedaba muda la música sin que se supiera por qué).
   let censored = false;
-  try {
-    censored = localStorage.getItem('chizito-censura') === '1';
-  } catch {
-    /* sin almacenamiento */
-  }
-  hud.setCensor(censored);
   hud.onCensor = (on) => {
     censored = on;
     game().audio.censor = on;
-    try {
-      localStorage.setItem('chizito-censura', on ? '1' : '0');
-    } catch {
-      /* sin almacenamiento */
-    }
   };
   hud.onMenu = (a) => {
     if (a === 'resume') pause(false);
@@ -1898,6 +1892,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       props.add(waveMesh(POWERS.avalancha.h));
       props.traverse((o) => o.position.set(0, GROUND + 0.02, 0));
       await prewarmFight(g.stage, g.pivot.position.z, [bro, egg, quinoa, props], [g.pivot]);
+      await idle();
+      await loadEfk();
     })().catch((err) => console.warn('[pelea] no se pudo dejar lista de antemano', err)));
   const hurryUp = (): void => {
     hurry = true;
@@ -1919,6 +1915,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       const g = game();
       if (open || g.rig.inIntro) return;
       controller.onOpen?.();
+      void loadEfk();
       // Si había algo en la mano (ketchup, un palito), se suelta con Esc como en el juego.
       for (let k = 0; k < 2; k++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
       // El frente de la pelea es la CARA que marca la F en el constructor (+Z del chizito), con arriba = su eje largo (+X):
@@ -1984,13 +1981,12 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       const won = !vs && level === AI_LEVELS.length && m?.phase === 'over' && m.winner === me();
       paused = false;
       keys.clear();
+      hud.manga(koInk = null);
       hud.hide();
       black.style.opacity = '0';
       present?.dispose();
       present = null;
-      game().audio.muffle(false);
       const g = game();
-      g.audio.swell(false);
       g.audio.censor = false; // la censura es de la pelea: afuera la música sigue
       // Volver a armar: la próxima pelea empieza otra vez por el primer rival (antes seguía el nivel en el que se salió).
       level = startLevel;

@@ -236,8 +236,7 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
       d: 1.2,
       set: 'cocina',
       draw(u, _t, dt, cut) {
-        // Silencio: el cuchillo queda en el aire y la canción se tapa hasta que tengan la idea.
-        if (cut) g.audio.muffle(true);
+        // Silencio: el cuchillo queda en el aire.
         act.chop = false;
         act.uncle = 1;
         const p = kitchen.chopAt;
@@ -426,7 +425,6 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
       say: [[0.15, 'chizito-voz', '—¡Tenemos que TOSTARNOS!'], [0.75, 'chizito-voz', '']],
       draw(u, t, dt, cut) {
         day(1, 0.3);
-        if (cut) g.audio.muffle(false);
         shots.to(crowd.at.clone().add(V(-0.05 - 0.04 * u, 0.2 - 0.05 * u, 0.16)), crowd.at.clone().add(V(0.02 + 0.03 * u, 0.045, 0)), 4, 30, dt, cut);
         shots.focus(crowd.at, 6);
         crowd.jump(t, 0.024 * (1 - sm(u, 0.75, 0.95)));
@@ -502,7 +500,6 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
   const finish = (): void => {
     if (over_) return;
     over_ = true;
-    g.audio.muffle(false);
     const from: IntroShot = { position: V(0, 0.13, 0.5), target: V(0, 0.08, -0.06), focalLength: 30 };
     crowd.home();
     crowdGroup.visible = false;

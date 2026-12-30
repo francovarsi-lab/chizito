@@ -50,12 +50,12 @@ export enum InteractionState {
 /** Recipiente de los sobrecitos de ketchup (no es una pieza: activa el modo DRAWING). */
 export const KETCHUP_BOWL = 'ketchup';
 
-/** Velocidades del clavado (m/s): la punta que prende, mantener para hundir, y sacar. */
-const STAB_SPEED = 0.07;
+/** Velocidades del clavado (m/s): el toque que la clava, mantener para hundirla más, y sacar. */
+const STAB_SPEED = 0.09;
 const PUSH_SPEED = 0.03;
 const PULL_SPEED = 0.03;
-/** Lo que entra sola con un toque: apenas PRENDE la punta (m). Lo demás lo empuja el jugador manteniendo (antes entraba sola el 40 %). */
-const STAB = 0.0032;
+/** Lo que entra sola con UN toque (m): queda clavada firme, hasta el medio del chizito. Nadie tiene que mantener nada (Franco). */
+const STAB = 0.011;
 /** La masa se resiste: entra a los tirones (cruje, cede, cruje…), no como en manteca. Tirones por segundo. */
 const GRIND_HZ = 6;
 /** Píxeles de arrastre que no inclinan nada (un clic nunca es perfectamente quieto). */
@@ -535,7 +535,7 @@ export class InteractionController {
       this.unwraps.push({ obj: w.object, setProgress: w.setProgress, t: 0, curiosity: def.curiosity });
     }
     if (def.holdHint) overlay.hint(`holding-${type}`, def.holdHint);
-    else overlay.hint('holding', 'apretá sobre el chizito y se clava ahí · mantené para hundirlo más · Esc lo devuelve');
+    else overlay.hint('holding', 'tocá el chizito y se clava ahí · Esc lo devuelve');
   }
 
   private returnToBowl(): void {
@@ -614,7 +614,7 @@ export class InteractionController {
     setHighlight(node.object, true);
     this.state = InteractionState.SELECTED_PLACED_PIECE;
     if (def.frame === 'free') this.d.overlay.flash('Supr borra este ketchup · Esc lo suelta', 2600);
-    else this.d.overlay.hint('selected', 'mantené para hundirla · Shift + mantener para sacarla · Supr la quita · Esc la suelta', 6500);
+    else this.d.overlay.hint('selected', 'Ctrl + rueda: más adentro o más afuera · Supr la quita · Esc la suelta', 6500);
   }
 
   /** Parte la pieza en la mano: suma un mordisco y regenera su forma (determinista por semilla). */
@@ -927,7 +927,7 @@ export class InteractionController {
     if (a && a.aim.depth > 0) {
       this.state = a.selected ? InteractionState.SELECTED_PLACED_PIECE : InteractionState.PLACED;
       if (this.state === InteractionState.PLACED) {
-        this.d.overlay.hint('placed', 'mantené apretado sobre la pieza para hundirla más · Shift + mantener la saca · Supr la quita', 5000);
+        this.d.overlay.hint('placed', 'Ctrl + rueda: más adentro o más afuera · Supr la quita', 5000);
       }
     } else {
       this.backToHand();
@@ -977,7 +977,7 @@ export class InteractionController {
     this.sachet = s;
     this.state = InteractionState.DRAWING;
     this.emit('pick', null);
-    this.d.overlay.hint('drawing', 'mantené apretado y pasá por las piezas para ponerles ketchup · Shift + mantener borra · Esc lo deja', 6500);
+    this.d.overlay.hint('drawing', 'arrastrá sobre el chizito para dibujar · con Shift, borra · Esc lo deja', 6500);
   }
 
   get drawing(): boolean {
@@ -1060,7 +1060,7 @@ export class InteractionController {
   private beginStroke(hit: SurfaceHit): void {
     // Tope de trazos (el 31 no arranca): se avisa una vez por pasada.
     if (this.strokeCount() >= MAX_STROKES) {
-      if (!this.strokeLimitWarned) this.d.overlay.flash(`ya hay ${MAX_STROKES} trazos de ketchup (el máximo) · Shift + mantener borra`, 2600);
+      if (!this.strokeLimitWarned) this.d.overlay.flash(`ya hay ${MAX_STROKES} trazos de ketchup (el máximo) · con Shift se borran`, 2600);
       this.strokeLimitWarned = true;
       return;
     }

@@ -14,8 +14,8 @@ export interface Hole {
 export interface CoachStep {
   /** Cambia de paso cuando cambia (el cartel sale una vez por `card.id`). */
   id: string;
-  /** Cartel que tapa la vista: `id` propio, para qué (`goal`), qué hacer, color, el camino de etapas y botones [acción, texto, letra chica]. Sin botones: DALE. */
-  card?: { id: string; text: string; goal?: string; color?: string; trail?: string; buttons?: [string, string, string?][] };
+  /** Cartel que tapa la vista: `id` propio, para qué (`goal`), qué hacer, color y botones [acción, texto, letra chica]. Sin botones: DALE. */
+  card?: { id: string; text: string; goal?: string; color?: string; buttons?: [string, string, string?][] };
   /** Lo único que se puede tocar, y qué hacer (una o dos palabras). */
   holes?: Hole[];
   label?: string;
@@ -38,10 +38,9 @@ const css = `
 #coach.press .hand{animation:coach-press 1.9s ease-in-out infinite}
 @keyframes coach-press{0%{transform:translate(16px,24px) rotate(-14deg)}22%,82%{transform:translate(0,0) rotate(-14deg) scale(.86)}100%{transform:translate(16px,24px) rotate(-14deg)}}
 #coach .label{position:absolute;pointer-events:none;transform:translate(-50%,0);white-space:nowrap;font:400 clamp(30px,3.6vw,52px)/1 var(--display);color:#ffd23f;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024}
-#coach .card{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(circle at 50% 46%,color-mix(in srgb,var(--c,#2f7fe0) 78%,transparent),color-mix(in srgb,var(--c,#2f7fe0) 26%,rgba(10,12,34,.93)) 72%);cursor:pointer;text-align:center}
+#coach .card{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:color-mix(in srgb,var(--c,#2f7fe0) 82%,transparent);cursor:pointer;text-align:center}
 #coach.carded .card{display:flex}#coach.carded .ring,#coach.carded .hand,#coach.carded .label,#coach.carded .foot{display:none}
-#coach .card i{font-style:normal;display:flex;align-items:center;gap:22px;font-size:30px;line-height:1;animation:coach-in .4s cubic-bezier(.2,1.6,.4,1) both}#coach .card i:empty,#coach .card p:empty{display:none}
-#coach .card i span{opacity:.45;filter:grayscale(1)}#coach .card i span.did{opacity:.9;filter:none}#coach .card i b{font-size:clamp(64px,8vw,112px);font-weight:400}
+#coach .card p:empty{display:none}
 #coach .card p{margin:0 0 -8px;padding:9px 20px 8px;border-radius:12px;background:#0d1024;font:800 clamp(18px,2vw,28px)/1 var(--text);letter-spacing:.04em;animation:coach-in .4s .03s both}
 #coach .tag{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:none;font:400 clamp(20px,2.1vw,30px)/1 var(--display);color:#fff;-webkit-text-stroke:.2em #0d1024;paint-order:stroke fill}
 #coach .card h2{margin:0;max-width:92vw;font:400 clamp(50px,8vw,124px)/.95 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .09em 0 #0d1024;animation:coach-in .42s .06s cubic-bezier(.2,1.6,.4,1) both}
@@ -69,7 +68,7 @@ export class Coach {
     st.textContent = css;
     document.head.append(st);
     this.el.id = 'coach';
-    this.el.innerHTML = `<div class="dim"></div><div class="rings"></div><div class="hand">${HAND}</div><div class="label"></div><div class="foot"></div><div class="card" role="dialog"><i></i><p></p><h2></h2><div class="btns"></div></div><button class="skip" data-a="skip">SALTAR</button>`;
+    this.el.innerHTML = `<div class="dim"></div><div class="rings"></div><div class="hand">${HAND}</div><div class="label"></div><div class="foot"></div><div class="card" role="dialog"><p></p><h2></h2><div class="btns"></div></div><button class="skip" data-a="skip">SALTAR</button>`;
     document.body.append(this.el);
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
@@ -114,7 +113,6 @@ export class Coach {
       if (this.cardId !== s.card!.id) this.onCard();
       this.cardId = s.card!.id;
       q('.card').style.setProperty('--c', s.card!.color ?? '#2f7fe0');
-      q('.card i').innerHTML = s.card!.trail ?? '';
       q('.card p').textContent = s.card!.goal ?? '';
       q('.card h2').textContent = s.card!.text;
       q('.card .btns').innerHTML = (s.card!.buttons ?? [['ok', 'DALE']]).map(([a, t, sm]) => `<button data-a="${a}">${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('');

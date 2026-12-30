@@ -26,8 +26,6 @@ export interface FightSet {
   lights(k: number): void;
   /** Sólo el contraluz, 0..1 (la silueta del rival antes de que se prendan los focos). */
   rim(k: number): void;
-  /** Late con el bajo de la canción, 0..1: contraluz, haz, resplandores y lucecitas. */
-  pulse(k: number): void;
   /** Vela de la presentación: posición y brillo (0 = apagada). */
   candle(at: THREE.Vector3 | null, k: number): void;
   /** El público (los restos de la fiesta sobre la tabla) salta con un golpe fuerte (0..1). */
@@ -86,8 +84,6 @@ interface Arena {
   level(k: number): void;
   /** Sólo el contraluz (silueta). */
   rim(k: number): void;
-  /** Late con el bajo de la canción, 0..1. */
-  pulse(k: number): void;
   /** La vela de la presentación: dónde está y cuánto alumbra (0 = apagada). */
   candle(at: THREE.Vector3 | null, k: number): void;
   cheer(k: number): void;
@@ -250,8 +246,6 @@ function getArena(z0: number): Arena {
   let hop = 0;
 
   let now = 0;
-  /** Nivel de las luces del show (`level`). */
-  let lv = 1;
   let sweepAt = -9;
   const aimRel = keyAim.clone().sub(keyPos);
   const zAxis = new THREE.Vector3(0, 0, 1);
@@ -286,20 +280,12 @@ function getArena(z0: number): Arena {
       faceInit[0] = faceInit[1] = false;
     },
     level(k) {
-      lv = k;
       showLights.forEach((l, i) => (l.intensity = baseI[i] * k));
       beamMat.uniforms.uOpacity.value = 0.1 * k;
       dustMat.opacity = 0.75 * k;
     },
     rim(k) {
       rim.intensity = baseI[1] * k;
-    },
-    pulse(k) {
-      if (!lv) return;
-      rim.intensity = baseI[1] * lv * (0.85 + 1.1 * k);
-      glowA.intensity = baseI[3] * lv * (0.7 + 1.6 * k);
-      glowB.intensity = baseI[4] * lv * (0.7 + 1.6 * k);
-      beamMat.uniforms.uOpacity.value = 0.1 * lv * (0.9 + 0.7 * k);
     },
     candle(at, k) {
       if (at) candle.position.copy(at);
@@ -541,10 +527,6 @@ export function enterFightSet(s: Stage, z0: number, fighters: THREE.Object3D[], 
     rim(k) {
       arena.rim(k);
       if (bulbs) bulbs.level = k * 0.5;
-    },
-    pulse(k) {
-      arena.pulse(k);
-      if (bulbs && bulbs.level > 0.5) bulbs.level = 0.75 + 0.55 * k;
     },
     lights(k) {
       arena.level(k);

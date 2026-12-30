@@ -66,8 +66,6 @@ export interface ClimbMode {
   update(dt: number): void;
   dispose(): void;
   kid?(): KidAct;
-  /** Sin música (la emboscada, a oscuras). */
-  quiet?(): boolean;
   /** Cruzando la mesa a pie: los brazos que llevan la vela, la vela y el reloj; ¿perdió?; de nuevo; y llegó. */
   hug?(): Map<number, V3>;
   carry?(dt: number, c: THREE.Vector3, q: THREE.Quaternion): void;

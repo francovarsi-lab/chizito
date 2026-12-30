@@ -67,7 +67,7 @@ const css = `
 #cfh .combo.show{opacity:1;animation:cfh-pop .22s cubic-bezier(.2,1.6,.4,1)}
 @keyframes cfh-pop{from{scale:1.6}to{scale:1}}
 #cfh .ann{position:absolute;left:0;right:0;top:34%;text-align:center;pointer-events:none}
-#cfh .ann h1{display:inline-block;margin:0;font:400 min(15vh,140px)/1 var(--display);letter-spacing:.02em;
+#cfh .ann h1{display:inline-block;padding:.08em .22em .3em;margin:0 0 -.22em;font:400 min(15vh,140px)/1 var(--display);letter-spacing:.02em;
   background:linear-gradient(#fffbe0 10%,var(--gold) 45%,var(--amber) 80%);-webkit-background-clip:text;background-clip:text;color:transparent;
   -webkit-text-stroke:3px var(--ink);filter:drop-shadow(0 7px 0 var(--ink)) drop-shadow(0 0 28px rgba(255,180,40,.55));transform:skewX(-8deg)}
 #cfh .ann h1.red{background-image:linear-gradient(#fff 5%,#ff8a8a 40%,#e0102c 85%)}
@@ -123,13 +123,13 @@ const css = `
 #cfh .card button:hover,#cfh .card button.sel{filter:brightness(1.12);transform:translateY(-2px)}
 #cfh .card .grid{display:grid;grid-template-columns:auto auto;gap:6px 14px;text-align:left;margin:16px auto 0;font:700 14px/1.3 var(--text);color:#e8eaff}
 #cfh .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-#cfh .pow{position:absolute;width:0;height:0;z-index:1;pointer-events:none;animation:cfh-pow .24s linear both}#cfh .pow svg{position:absolute;left:-150px;top:-150px;width:300px;height:300px;overflow:visible}
-@keyframes cfh-pow{0%{transform:scale(.35);opacity:1}22%{transform:scale(1.18)}45%{transform:scale(1)}72%{transform:scale(1.04);opacity:1}100%{transform:scale(1.25);opacity:0}}
+#cfh .boom{position:absolute;width:0;height:0;z-index:1;pointer-events:none;animation:cfh-boom .24s linear both}#cfh .boom svg{position:absolute;left:-150px;top:-150px;width:300px;height:300px;overflow:visible}
+@keyframes cfh-boom{0%{transform:scale(.35);opacity:1}22%{transform:scale(1.18)}45%{transform:scale(1)}72%{transform:scale(1.04);opacity:1}100%{transform:scale(1.25);opacity:0}}
 #cfh .lines{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0}#cfh .lines.on{animation:cfh-lines .3s steps(4) both}@keyframes cfh-lines{0%{opacity:.85}60%{opacity:.6}100%{opacity:0}}
-#cfh .manga{position:absolute;inset:0;pointer-events:none;display:none}#cfh .manga.on{display:block;animation:cfh-manga .26s steps(1) both}@keyframes cfh-manga{0%{backdrop-filter:grayscale(1) contrast(5) invert(1)}45%{backdrop-filter:grayscale(1) contrast(5)}100%{backdrop-filter:none}}
+#cfh .manga{position:absolute;inset:0;pointer-events:none;display:none;z-index:4}#cfh .ann{z-index:5}#cfh .manga.on{display:block;animation:cfh-manga .16s ease-out}#cfh.ink .ann{top:4%}#cfh .manga canvas{display:block;width:100%;height:100%;object-fit:cover}@keyframes cfh-manga{from{transform:scale(1.12)}}
 #cfh .bar.hit{animation:cfh-bar .28s linear}@keyframes cfh-bar{0%{translate:0 0;filter:brightness(2.2)}20%{translate:-9px 4px}40%{translate:8px -3px}60%{translate:-5px 2px}80%{translate:3px 0;filter:none}100%{translate:0 0}}
 #cfh .danger{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 22vh 2vh rgba(255,20,40,.75);transition:opacity .4s}#cfh.low .danger{opacity:1;animation:cfh-danger .75s ease-in-out infinite}@keyframes cfh-danger{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){#cfh .manga,#cfh .lines{display:none!important}}
+@media (prefers-reduced-motion:reduce){#cfh .manga{animation:none!important}#cfh .lines{display:none!important}}
 `;
 
 export type MenuAction = 'resume' | 'again' | 'next' | 'exit';
@@ -287,7 +287,7 @@ export class FightHud {
       return `<path d="M${150 + Math.cos(a) * d} ${150 + Math.sin(a) * d}l${Math.cos(a) * l} ${Math.sin(a) * l}" stroke="${core}" stroke-width="${3 + r() * 5}" stroke-linecap="round"/>`;
     }).join('');
     const el = document.createElement('div');
-    el.className = 'pow';
+    el.className = 'boom';
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
     el.style.scale = String(size);
@@ -315,12 +315,12 @@ export class FightHud {
     el.classList.add('on');
   }
 
-  /** Cuadro de manga del golpe que noquea: negativo y blanco y negro, un instante. */
-  manga(): void {
+  /** El cuadro de historieta del golpe que noquea (`ink.ts`), a pantalla completa; `null` lo saca. */
+  manga(frame: HTMLCanvasElement | null): void {
     const el = this.root.querySelector<HTMLElement>('.manga')!;
-    el.classList.remove('on');
-    void el.offsetWidth;
-    el.classList.add('on');
+    el.classList.toggle('on', !!frame);
+    this.root.classList.toggle('ink', !!frame);
+    el.replaceChildren(...(frame ? [frame] : []));
   }
 
   /**
@@ -418,7 +418,7 @@ export class FightHud {
   showMenu(title: string, sub: string, buttons: { a: MenuAction; label: string; alt?: boolean }[], withKeys = false): void {
     const card = this.menu.querySelector('.card') as HTMLElement;
     const grid = withKeys
-      ? `<div class="grid"><span><kbd>Q</kbd> <kbd>W</kbd></span><span>brazos izquierdos / derechos (como armaste el chizito, de frente): cada toque usa el siguiente de ese lado</span><span><kbd>A</kbd> <kbd>S</kbd></span><span>piernas izquierdas / derechas (la parte de abajo del chizito)</span><span><kbd>Q</kbd> mantener</span><span>GOLPE CARGADO: el brazo tiembla atrás y pega hasta 1,6 veces; la carga completa rompe la guardia. Tocar y soltar = golpe RÁPIDO</span><span><kbd>↓</kbd>+<kbd>Q</kbd></span><span>GANCHO: levanta al rival y lo podés seguir en el aire (3 golpes)</span><span><kbd>↓</kbd>+<kbd>A</kbd></span><span>BARRIDA: lo tira al piso</span><span><kbd>→</kbd><kbd>→</kbd></span><span>PASITO (hacia atrás, esquiva)</span><span><kbd>D</kbd></span><span>guardia (mantener): los brazos tapan. Apretada justo antes del golpe = BLOQUEADO (no recibís nada y el otro queda abierto). 4 bloqueos seguidos rompen la guardia</span><span><kbd>E</kbd></span><span>PODER: con media barra, OLOR A PATA (marea y lo deja quieto, no saca vida: pegale); con la barra llena, la CALESITA DEL DOLOR (tres vueltas que pegan). Justo después de acertar sale como remate. La barra se llena pegando y recibiendo</span><span><kbd>V</kbd></span><span>cámara: lateral, aérea o primera persona</span><span><kbd>Esc</kbd></span><span>pausa</span><span><kbd>←</kbd><kbd>→</kbd></span><span>moverse</span><span><kbd>↑</kbd></span><span>saltar (brazo en el aire = en picada)</span><span><kbd>↓</kbd></span><span>agacharse</span><span><kbd>Q</kbd> <kbd>W</kbd></span><span>UNO-DOS: si la piña acierta, otra enseguida (con 3 brazos, RÁFAGA)</span><span><kbd>Q</kbd> <kbd>A</kbd></span><span>PIÑA Y PATADA: si la piña acierta, patada parado en la otra pierna</span><span><kbd>D</kbd> → <kbd>Q</kbd></span><span>CONTRA: bloqueá y soltá una piña enseguida</span><span>cabeza</span><span>lo que tenga arriba pesa y protege</span></div>`
+      ? `<div class="grid"><span><kbd>Q</kbd> <kbd>W</kbd></span><span>brazos izquierdos / derechos (como armaste el chizito, de frente): cada toque usa el siguiente de ese lado</span><span><kbd>A</kbd> <kbd>S</kbd></span><span>piernas izquierdas / derechas (la parte de abajo del chizito)</span><span><kbd>Q</kbd> mantener</span><span>GOLPE CARGADO: el brazo tiembla atrás y pega hasta 1,6 veces. Tocar y soltar = golpe RÁPIDO</span><span><kbd>↓</kbd>+<kbd>Q</kbd></span><span>GANCHO: levanta al rival y lo podés seguir en el aire (3 golpes)</span><span><kbd>↓</kbd>+<kbd>A</kbd></span><span>BARRIDA: lo tira al piso</span><span><kbd>→</kbd><kbd>→</kbd></span><span>PASITO (hacia atrás, esquiva)</span><span><kbd>D</kbd></span><span>guardia (mantener): los brazos tapan. Apretada justo antes del golpe = BLOQUEADO (no recibís nada y el otro queda abierto). 4 bloqueos seguidos rompen la guardia</span><span><kbd>E</kbd></span><span>PODER: con media barra, OLOR A PATA (marea y lo deja quieto, no saca vida: pegale); con la barra llena, la CALESITA DEL DOLOR (tres vueltas que pegan). Justo después de acertar sale como remate. La barra se llena pegando y recibiendo</span><span><kbd>V</kbd></span><span>cámara: lateral, aérea o primera persona</span><span><kbd>Esc</kbd></span><span>pausa</span><span><kbd>←</kbd><kbd>→</kbd></span><span>moverse</span><span><kbd>↑</kbd></span><span>saltar (brazo en el aire = en picada)</span><span><kbd>↓</kbd></span><span>agacharse</span><span><kbd>Q</kbd> <kbd>W</kbd></span><span>UNO-DOS: si la piña acierta, otra enseguida (con 3 brazos, RÁFAGA)</span><span><kbd>Q</kbd> <kbd>A</kbd></span><span>PIÑA Y PATADA: si la piña acierta, patada parado en la otra pierna</span><span><kbd>D</kbd> → <kbd>Q</kbd></span><span>CONTRA: bloqueá y soltá una piña enseguida</span><span>cabeza</span><span>lo que tenga arriba pesa y protege</span></div>`
       : '';
     card.innerHTML = `<h2>${title}</h2><p>${sub}</p>${buttons.map((b, i) => `<button data-a="${b.a}" class="${b.alt ? 'alt' : ''}${i === 0 ? ' sel' : ''}">${b.label}</button>`).join('')}${grid}`;
     this.menuSel = 0;

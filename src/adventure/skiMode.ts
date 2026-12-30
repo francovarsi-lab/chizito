@@ -578,7 +578,6 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
       showClock(0.35 + 0.65 * (1 - (Math.hypot(goal.x - c.x, goal.z - c.z) - goal.r) / far));
     },
     lost: () => mode === 'lost',
-    quiet: () => mode === 'ambush' && mT > AMB.slam,
     retry: cross,
     arrive: () => startAmbush(),
     kid: () => ({ mood: 'cry', away: Infinity }),

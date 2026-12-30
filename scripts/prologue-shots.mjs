@@ -15,7 +15,7 @@ const run = (n, dt = 1 / 30) => page.evaluate(([n, dt]) => void window.__chizito
 await run(2);
 await page.screenshot({ path: `${out}/00-titulo.png` });
 await page.evaluate(() => window.__chizito.startGame());
-await page.waitForFunction(() => (window.__adv.comic()?.skip(), window.__adv.film()), null, { timeout: 60000 });
+await page.waitForFunction(() => window.__adv.film(), null, { timeout: 60000 });
 await page.waitForTimeout(4000); // se bajan los grandes
 const cuts = await page.evaluate(() => window.__adv.film().cuts);
 let times;

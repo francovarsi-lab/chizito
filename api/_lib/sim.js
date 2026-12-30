@@ -502,7 +502,7 @@ const POWERS = {
 		sway: .02
 	},
 	raices: {
-		name: "¡RAÍCES!",
+		name: "¡TE PLANTÓ!",
 		wind: 24,
 		go: 30,
 		delay: 40,

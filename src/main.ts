@@ -177,12 +177,11 @@ async function main() {
   });
 
   const timer = new THREE.Timer();
-  let song: (() => SoundId | null) | null = null;
+  let song: (() => SoundId) | null = null;
   void adventure.then((a) => (song = a.song)).catch(() => undefined);
   const frame = (dt: number) => {
     if (!window.__fight?.isOpen()) {
-      const now = song ? song() : 'musica-cumple';
-      audio.musicOn(now !== null, now ?? undefined);
+      audio.musicOn(song ? song() : 'musica-cumple');
     }
     rig.update(dt);
     if (rig.moved && photo) photo.layout();

@@ -43,26 +43,26 @@ check('con un trazo aparece ¡LISTO!', c.foot.includes('LISTO'));
 await shot('3-dibujar');
 await page.click('#coach .foot button', { timeout: 3000 });
 c = await wait((c) => c.card);
-check(`cartel: "${c.card}"`, c.card.includes('PIERNAS'));
+check(`cartel: "${c.card}"`, c.card === 'PARA CAMINAR');
 await page.mouse.click(500, 280);
 for (let leg = 1; leg <= 2; leg++) {
   c = await wait((c) => !c.card && c.label === 'PALITO');
   check(`pierna ${leg}: señala sólo los palitos`, c.label === 'PALITO' && c.rings.length === 1);
   if (leg === 1) await shot('4-palito');
   await page.mouse.click(c.rings[0][0], c.rings[0][1]);
-  c = await wait((c) => c.label === 'MANTENÉ');
+  c = await wait((c) => c.label === 'TOCÁ');
   if (leg === 1) await shot('5-clavar');
   await page.mouse.move(c.rings[0][0], c.rings[0][1]); await frames(12);
-  await page.mouse.down(); await frames(26); await page.mouse.up(); await frames(4);
+  await page.mouse.down(); await page.mouse.up(); await frames(26); // un toque alcanza
 }
 c = await wait((c) => c.label === '¡DALE!');
-check('queda armado, señala ¡A CORRER! e invita a otra pierna', c.label === '¡DALE!' && c.rings.length === 2 && await page.evaluate(() => document.querySelector('#coach .tag').textContent === '¿OTRA PIERNA?'));
+check('queda armado y lo único que queda es ¡A CORRER!', c.label === '¡DALE!' && c.rings.length === 1);
 await shot('6-correr');
-await page.mouse.click(c.rings[1][0], c.rings[1][1]);
+await page.mouse.click(c.rings[0][0], c.rings[0][1]);
 await frames(4);
 check('sale a correr', await page.evaluate(() => !!window.__adv.state()));
 // Etapa 6: RUEDAS en los pies, también con el mouse. `picks` = cuál de lo señalado va en cada pie.
-for (const [stage, word, n, picks, title, mode] of [[6, 'RUEDAS', 4, [3, 1], 'AL HORNO', ['race']]]) {
+for (const [stage, word, n, picks, title, mode] of [[6, 'RODAR', 3, [2, 1], 'AL HORNO', ['race']]]) {
   await page.goto(`${URL}?capture&seed=3&calidad=5&mision=${stage}`);
   await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 120000 });
   await page.evaluate(async () => {
@@ -82,10 +82,10 @@ for (const [stage, word, n, picks, title, mode] of [[6, 'RUEDAS', 4, [3, 1], 'AL
     check(`${word} ${foot + 1}: ${n} para elegir`, c.rings.length === n);
     if (!foot) await shot(`${stage}-a-elegir`);
     await page.mouse.click(...c.rings[picks[foot]].slice(0, 2));
-    c = await wait((c) => c.label === 'MANTENÉ');
+    c = await wait((c) => c.label === 'TOCÁ');
     await page.mouse.move(c.rings[0][0], c.rings[0][1]); await frames(16);
     await shot(`${stage}-b-pie${foot + 1}`);
-    await page.mouse.down(); await frames(30); await page.mouse.up(); await frames(6);
+    await page.mouse.down(); await page.mouse.up(); await frames(30);
   }
   c = await wait((c) => c.label === '¡DALE!');
   check(`con los dos puestos señala ¡${title}!`, c.label === '¡DALE!');

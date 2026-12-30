@@ -1,11 +1,11 @@
-# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-26)
+# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-30)
 
 ## PROMPT PARA PEGAR EN EL CHAT NUEVO
-> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/kind-volta-c99xof` (sigue a `claude/elegant-bardeen-1njw8w`; nunca main, sin pull
+> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/ecstatic-feynman-82d6mr` (sigue a `claude/kind-volta-c99xof`; nunca main, sin pull
 > requests). Antes de tocar nada leé enteros `CLAUDE.md`, `docs/creature/RESUMEN_NUEVA_CONVERSACION.md` (este archivo),
 > `docs/ROADMAP.md` y `docs/RANKING.md`. Forma de trabajo: un commit y un push por tanda, firmados por Franco
 > Varsi; reportes cortos (qué cambió, qué mirar, qué quedó sin probar) y SIEMPRE el link para jugar:
-> https://chizito-git-claude-kind-volta-c99xof-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
+> https://chizito-git-claude-ecstatic-feynman-82d6mr-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
 > Fluidez primero (60 fps). La dificultad de la pelea está FIJADA (`docs/creature/BALANCE.md`): no cambiarla sin avisar. Lo que
 > sigue está en `docs/ROADMAP.md` (hay decisiones de Franco pendientes al final). Antes de
 > mostrarle algo, mirá las capturas vos (`node scripts/adventure-shots.mjs <dir>` con `npx vite --port 5173`) y no le mandes
@@ -18,6 +18,13 @@
 - DESCARTADO, no volver a poner: barra de aire, "NIVEL N", "¡MAREADO!", "trastabilla"/"se está estabilizando"/"atajada"
   (se dice ¡BLOQUEADO!), pasteles, granitos flotando en la quinoa, la bola de quinoa, "arboletes" (son ARBOLITOS), la mano que
   barre de costado en la aventura, el viento, el alero y meterse abajo de un vaso, la historia de "se cortó la luz" (la fiesta está iluminada: no tiene sentido).
+
+## Hecho el 2026-12-29 y 30 (donde contradiga lo de abajo, vale esto)
+- GUION EN TEXTO para corregir juntos ANTES de rehacer nada de la historia: https://claude.ai/artifact/WihCrRh5iJZZGwsnmGRXuk
+- Clavar con un toque; carteles "ARMÁ EL CHIZITO PARA…"; estadísticas en los recipientes para pelear; sin íconos, sin lista, sin oscurecer.
+- Música siempre a pleno y arriba de los efectos. Volvió la barra de poder. Se fueron consejos, "guardia rota", chispas y titileo.
+- K.O. en tinta blanco y negro (lo único con estilo cómic; la historieta de la intro se sacó). Effekseer en los golpes fuertes.
+- DESCARTADO: la perilla, el disfraz, la caja del kiosco, aceitunas de rueda, esquíes que aparecen de la nada, contar que van a la basura.
 
 ## Hecho el 2026-12-25 y 26 (detalle en CLAUDE.md; donde contradiga lo de abajo, vale esto)
 - Bugs: sin titileo, las piernas de chupetín caminan, el frente es siempre el frente, clavar a mano, copo de avena sin daño, mucho más liviano.

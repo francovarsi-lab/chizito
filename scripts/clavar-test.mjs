@@ -1,4 +1,4 @@
-// Clavar en UN gesto (con `npx vite --port 5173`): un toque apenas la prende, mantener la hunde a los tirones, arrastrar la inclina, y en la
+// Clavar de UN toque (con `npx vite --port 5173`): un clic la deja firme, mantener la hunde más, arrastrar la inclina, y en la
 // misión 1 toda vara termina siendo pierna aunque se la ponga arriba. Uso: node scripts/clavar-test.mjs [dir]
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -49,11 +49,11 @@ const shot = async (n) => fs.writeFileSync(`${out}/${n}.png`, Buffer.from((await
 await boot('&mision2');
 await nail('palito', await at(0.1, 1));
 let P = await pieces();
-ok(P.length === 1 && P[0].depth > 0.002 && P[0].depth < 0.006, `un toque apenas prende la punta (${JSON.stringify(P)})`);
+ok(P.length === 1 && P[0].depth > 0.0105 && P[0].depth < 0.0125, `un toque la deja firme (${JSON.stringify(P)})`);
 ok(await state() === 'PLACED', `queda clavado (${await state()})`);
 await nail('palito', await at(0.1, -1), 60);
 P = await pieces();
-ok(P[1]?.depth > P[0].depth + 0.008, `mantener lo hunde más (${P[1]?.depth} > ${P[0].depth})`);
+ok(P[1]?.depth > P[0].depth + 0.004, `mantener lo hunde más (${P[1]?.depth} > ${P[0].depth})`);
 await nail('palito', await at(-0.45, -0.5));
 await nail('palito', await at(-0.45, 0.5));
 P = await pieces();
@@ -86,7 +86,7 @@ await nail('palito', await at(0, -0.7));
 P = await pieces();
 ok(P.length === 2 && P.every((x) => x.along < -0.25), `misión 1: las varas van a las piernas (${P.map((x) => x.along.toFixed(2))})`);
 await page.waitForTimeout(400);
-ok((await page.textContent('#adv-mission')).includes('2/2'), 'misión 1: el cartel cuenta las dos piernas');
+ok(!(await page.textContent('#adv-mission')).includes('PIERNAS'), 'misión 1: con dos piernas, el cartel ya no las pide');
 await shot('3-mision-1');
 console.log(`clavar: ${pass} OK, ${fail} fallas`);
 await browser.close();
