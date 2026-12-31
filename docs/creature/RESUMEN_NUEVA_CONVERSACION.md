@@ -1,12 +1,12 @@
-# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-30)
+# Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-31)
 
 ## PROMPT PARA PEGAR EN EL CHAT NUEVO
-> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/ecstatic-feynman-82d6mr` (sigue a `claude/kind-volta-c99xof`; nunca main, sin pull
+> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/admiring-bohr-99faxb` (sigue a `claude/ecstatic-feynman-82d6mr`; nunca main, sin pull
 > requests). Antes de tocar nada leé enteros `CLAUDE.md`, `docs/creature/RESUMEN_NUEVA_CONVERSACION.md` (este archivo),
 > `docs/ROADMAP.md` y `docs/RANKING.md`. Forma de trabajo: un commit y un push por tanda, firmados por Franco
 > Varsi; reportes cortos (qué cambió, qué mirar, qué quedó sin probar) y SIEMPRE el link para jugar:
-> https://chizito-git-claude-ecstatic-feynman-82d6mr-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
-> Fluidez primero (60 fps). La dificultad de la pelea está FIJADA (`docs/creature/BALANCE.md`): no cambiarla sin avisar. Lo que
+> https://chizito-git-claude-admiring-bohr-99faxb-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
+> Fluidez primero (60 fps). La dificultad de la pelea está medida en `docs/creature/BALANCE.md`: no cambiarla sin avisar. Lo que
 > sigue está en `docs/ROADMAP.md` (hay decisiones de Franco pendientes al final). Antes de
 > mostrarle algo, mirá las capturas vos (`node scripts/adventure-shots.mjs <dir>` con `npx vite --port 5173`) y no le mandes
 > nada que se vea roto.
@@ -18,6 +18,15 @@
 - DESCARTADO, no volver a poner: barra de aire, "NIVEL N", "¡MAREADO!", "trastabilla"/"se está estabilizando"/"atajada"
   (se dice ¡BLOQUEADO!), pasteles, granitos flotando en la quinoa, la bola de quinoa, "arboletes" (son ARBOLITOS), la mano que
   barre de costado en la aventura, el viento, el alero y meterse abajo de un vaso, la historia de "se cortó la luz" (la fiesta está iluminada: no tiene sentido).
+
+## Hecho el 2026-12-31 (la corrección de Franco jugando; donde contradiga lo de abajo, vale esto)
+- Trabones: fuera `transmission`, todo se compila detrás de un telón al entrar a cada etapa. FALTA que Franco lo mida en su máquina con `?fps`.
+- Título de caramelo de vuelta (sin guirnalda ni broches). Película sin horas ni frases malas.
+- Caminar: recorrido del mapa, cámara baja con el nene en cuadro; en la torta "voy a necesitar BRAZOS" y vuelve caminando.
+- Torta: sin resbalón; primero se derrite, después se va el nene; los brazos pasan a los pies; bajada con ola que persigue, sin reloj ni árboles.
+- Emboscada: "los comidos vamos a ser NOSOTROS". Pelea: K.O. con cambio de ángulo, cámara lenta y dos viñetas; chicanas del huevo; sin textos al inicio.
+- Dificultad nueva (los rivales avisan y quedan abiertos; aporrear no gana): `docs/creature/BALANCE.md`.
+- PENDIENTE DE FRANCO: `docs/CUESTIONARIO_COCINA.md` (qué pasa después de ganar la pelea). El vuelo y la carrera de hoy están rechazados.
 
 ## Hecho el 2026-12-29 y 30 (donde contradiga lo de abajo, vale esto)
 - GUION EN TEXTO para corregir juntos ANTES de rehacer nada de la historia: https://claude.ai/artifact/WihCrRh5iJZZGwsnmGRXuk

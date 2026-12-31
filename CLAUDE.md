@@ -2,7 +2,7 @@
 
 Dos partes en la misma mesa 3D: el CONSTRUCTOR (clavar palitos y snacks en un chizito, eligiendo punto y ángulo;
 divertido, satisfactorio y fotográficamente real; sin stats ni economía) y la PELEA (botón PELEAR: la criatura armada
-pelea contra el brócoli con física propia; ver "Pelea"). Rama actual: `claude/ecstatic-feynman-82d6mr` (junta constructor,
+pelea contra el brócoli con física propia; ver "Pelea"). Rama actual: `claude/admiring-bohr-99faxb` (junta constructor,
 intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP.md`.
 
 ## Forma de trabajo del usuario (Franco) — vale para TODO el proyecto, siempre
@@ -18,7 +18,7 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
   Meshy (30).
 - Sonidos: los va a grabar él; dejar ids de sonido listos para reemplazar por archivos.
 - SIEMPRE, al terminar cada tanda, pasarle el LINK PARA JUGAR (y para pasarle a sus amigos). El link fijo de la rama es
-  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-ecstatic-feynman-82d6mr-el-mejor-lugar`):
+  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-admiring-bohr-99faxb-el-mejor-lugar`):
   siempre muestra el último deploy de la rama. Vercel: proyecto `chizito`, equipo `team_JOLVbkkbKQEXlwexy9OhUAzu`; la protección
   "Vercel Authentication" está APAGADA (2026-11-21, pedido del usuario) para que cualquiera abra el link sin pedir permiso.
 
@@ -93,9 +93,8 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
 - Habitación real y simple (`render/Room.ts`, medidas lógicas): mesa de cumpleaños 1,9 × 1,5 m (x ±0,95, z −1,2…+0,3)
   con patas y el mantel cayendo 30 cm por los cuatro lados, piso a −0,75 m, pared del fondo a z −1,23 (PEGADA a la mesa: el borde de atrás queda contra la pared), paredes
   laterales a x ±1,7, techo a 2,3 m (a 1,6 cortaba el globo por la mitad), zócalo blanco. Paredes LISAS; las guirnaldas cuelgan de chinches clavadas en la
-  pared del fondo (catenaria a 2 cm de la pared, los banderines se mecen sólo hacia adelante). Globos (2026-12-05):
-  SUELTOS, de helio, contra el TECHO con el hilo colgando (dos medio desinflados más abajo, uno cerca de la vela de la torta,
-  para la historia); atados a la mesa "no tenía sentido". La
+  pared del fondo (catenaria a 2 cm de la pared, los banderines se mecen sólo hacia adelante). Globos: SUELTOS, de helio, TODOS contra el TECHO y
+  FUERA de la mesa (2026-12-30: "¿por qué los globos están sobre las mesas?"); el único arriba de la mesa es el de la vela, para la historia. La
   tapa y el mantel de arriba siguen visibles con foto de fondo; el resto está en `farProps`. Palitos parados en un vasito descartable blanco a la derecha (detrás del chizito, levemente desenfocado; clic en
   el vaso = un palito). Bowl de cerámica blanca con papitas abajo a la izquierda.
   SOMBRAS DE LOS RECIPIENTES: no proyectan la sombra dura del sol (`markBowl`, capa `BOWL_LAYER`); comparten UNA sombra
@@ -239,19 +238,19 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
   de ketchup (el 31 no arranca, con aviso; el cargador descarta los de más con aviso).
 
 ## Intro
-- Al abrir, el título "CUMPLEAÑITO" (`ui/Title.ts` + CSS `#title`): la guirnalda SOLA contra la pared amarilla, sin la mesa detrás (Franco,
-  2026-12-26): letras de cartulina recortada (Chango), dos hilos con broches de madera y el sol de la ventana. Sin contornos.
-- EL GUION SE CORRIGE ANTES DE PROGRAMAR (2026-12-29, "antes de crear todo eso, poneme el diálogo en texto"): https://claude.ai/artifact/WihCrRh5iJZZGwsnmGRXuk. Franco rechazó
-  el título (guirnaldas, broches, letra), la película, el resbalón, la cima, los esquíes de la nada, la bajada, la emboscada, la caja del kiosco y
-  la carrera: lo de abajo describe lo que HOY hay en el juego y se rehace recién con el guion aprobado. No inventar escenas sin preguntarle.
+- Al abrir, el título "CUMPLEAÑITO" (`ui/Title.ts` + CSS `#title`): letras gordas de caramelo sobre la mesa de la fiesta, con confeti. La guirnalda con
+  broches contra la pared se probó y Franco la rechazó ("broches 2D malísimos… prefiero el anterior"): no volver a ponerla.
+- EL GUION SE CORRIGE ANTES DE PROGRAMAR: https://claude.ai/artifact/WihCrRh5iJZZGwsnmGRXuk. Franco lo corrigió jugando (2026-12-30) y esas
+  correcciones ya están en el juego HASTA LA PELEA. Lo que viene DESPUÉS de ganarles (la mamá se lleva el fuego → buscarlo en la cocina; quién llega;
+  por qué el avión; con qué se corre) espera su respuesta en `docs/CUESTIONARIO_COCINA.md`: el vuelo y la carrera de hoy son los viejos, que rechazó
+  ("un Dorito pegado a un palito no tiene sentido"). NO tocar ni inventar nada de eso sin su OK.
 - EL ESTILO CÓMIC EN BLANCO Y NEGRO ES SÓLO PARA EL K.O. (`fight/ink.ts`). La historieta de la intro se sacó entera.
-- LA PELÍCULA (`adventure/prologue.ts`, 24 planos, después del título; ESPACIO la saltea): los chizitos esperan en el bowl; en la
-  COCINA (`adventure/kitchen.ts`, decorado aparte en z = 24, se arma con el título en pantalla y se tira al terminar) el tío nostálgico y
-  los padres jipis DISCUTEN (cumpleaños SANO; lo que sobra, a la basura: ése es el destino); pasan las horas y nadie los toca; el padre
-  tuesta café ("crudos, no los quiere nadie; tostados, todos") → "¿de dónde sacamos fuego?" → la vela → "Voy yo".
-  LOS GRANDES NUNCA MUESTRAN EL ROSTRO: `neckline()` pone el borde de arriba del cuadro a la altura del cuello. Los chizitos hablan
+- LA PELÍCULA (`adventure/prologue.ts`, después del título; ESPACIO la saltea): pasa todo seguido, en el momento (SIN horas que avanzan): cumpleaños
+  sano, llega el tío con chizitos y los padres jipis discuten en la COCINA (`adventure/kitchen.ts`, decorado aparte en z = 24); "yo, por mí, los
+  tiraría a la basura"; el padre tuesta los granos del café y NADIE lo explica; los chizitos se dan cuenta solos: "¿y por qué no nos tostamos?" →
+  eligen a uno. LOS GRANDES NUNCA MUESTRAN EL ROSTRO: `neckline()` pone el borde de arriba del cuadro a la altura del cuello. Los chizitos hablan
   de a uno (`crowd.speak`), sin cara. Un plano = un dato en `takes` (duración, frases, `draw`). `?sinintro` saltea todo; en `?capture` sólo
-  con `&intro`. Capturas: `node scripts/prologue-shots.mjs <dir> [desde,hasta,cuántas]`. Decorado y actores suben a la placa durante el título.
+  con `&intro`. Capturas: `node scripts/prologue-shots.mjs <dir> [desde,hasta,cuántas]`.
 - LOS GRANDES (`adult.ts`): el modelo 3D trae mangas cortas y huecas; se pliegan adentro del hombro (`cut`/`low`) y la manga de verdad la
   hace `arm.ts` (hombro redondo, puño doblado). Laboratorio: `lab/grandes.html`.
 
@@ -350,7 +349,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   El tope de carga del chupetín sube con ese peso (`swing.loadCharge`).
 - Botón PELEAR arriba a la derecha (siempre, sin flag). Misma mesa, misma criatura real (sus mallas): la cámara pasa a una
   vista lateral que sigue el medio de los dos y se aleja/acerca para encuadrarlos. La criatura del jugador es TU CHIZITO.
-  RIVALES, uno por nivel (`rivalFighter` / `rivalView`; `?nivel=2|3` arranca contra ése): 1 EL BROCOLOCO; 2 HUEVO RE DURO
+  RIVALES, uno por nivel (`rivalFighter` / `rivalView`; `?nivel=2|3` arranca contra ése): 1 EL BROCOLOCO; 2 EL HUEVO REDURO
   (pelado y gelatinoso: rebota más al recibir, brazos LARGOS de espárrago con yema, patas de tallo, recibe ×1,25); 3 MONSTRUO
   DE QUINOA (miles de granos en InstancedMesh, brazos pesados, recibe ×0,7 y se REARMA: tras 1,5 s sin recibir recupera 1,6
   de vida por segundo; SIN granos flotando (pedido del usuario): al reagruparse los granos se JUNTAN en los puños, que
@@ -422,7 +421,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   → 40 cuadros sin guardia. Cadenas: 100/90/80/70 % (piso 50); CONTRA ×1,35. Sonidos `atajada`, `guardia-rota`, `barrida`,
   `pasito` (sin archivo suenan como bloqueo/escudo/golpe-pesado/drop).
 - DESPROPORCIÓN (`heavyLoad` = extremidad más pesada / cuerpo − 0,6): si lo clavado pesa más que el chizito, camina y salta
-  menos, pifiar lo traba más y la vuelta dura más; aviso al empezar la pelea.
+  menos, pifiar lo traba más y la vuelta dura más; se avisa en el armado.
 - PODERES (`POWERS` en tuning.ts, lógica de cada comida; barra de PODER que se llena pegando, recibiendo y sola; se guarda entre
   rounds; E para el jugador, la IA los usa cuando conviene): TU CHIZITO NUBE DE QUESO (marea si está cerca; la guardia lo evita),
   BROCOLOCO VAPORAZO (vapor de la copa: quema y empuja de cerca), HUEVO HUEVAZO RODANTE (se hace bola y rueda: se salta o se
@@ -440,7 +439,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   cuerpo) toca: lo que se ve es lo que pega. Con `FighterModel.moves`, la IA usa `rivalDecide` (decide cada `think` cuadros por
   distancia y vida, castiga trabas, se cubre si el otro ya carga). EL BROCOLOCO: zanahoriazo, doble, cabezazo (rompe guardia,
   30 cuadros de aviso sacudiendo la copa), pisotón (salta, rompe guardia) + VAPORAZO (poder).
-- HUEVO RE DURO (T6): brazos de LÁTIGO (`whipify` en rivals3d: geometría horneada en el marco del brazo + shader que dobla en
+- EL HUEVO REDURO (T6): brazos de LÁTIGO (`whipify` en rivals3d: geometría horneada en el marco del brazo + shader que dobla en
   L/3 y 2L/3; `render.ts` mueve los ángulos con un resorte sobre la velocidad de giro del brazo, tope 25° por tramo, y una
   ondulación en reposo). Ataques: PINCHAZO largo (alcance 8,5 cm, 14 de aviso) y LÁTIGO bajo ('low': hay que saltarlo; derriba).
   Rebota con golpes cargados (`FIGHT.bounce`). FASE 2 (vida < 40): se ve la grieta y la yema, recibe ×1,3 y ataca 20 % más rápido.
@@ -488,8 +487,10 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - GOLPES QUE SE SIENTEN (2026-12-26, "mucha más dinámica visual, efectos, golpes, sonidos"): estallido de historieta pegado al golpe
   (`pow` → `hud.impact`, un color por tipo: liviano, pesado, corte, bloqueo, poder), líneas de velocidad en los fuertes, cinta de
   estela que mira a la cámara (`trackTrails`/`drawTrails`; se congela con el golpe), patadón de cámara (`punch`), polvo al caminar, caer y
-  dar pasitos, barra de vida que se sacude y viñeta roja con menos de 25 %. K.O.: el cuadro del golpe se congela 1,1 s
-  dibujado en TINTA (`ink.ts`: blanco y negro, trama de puntos, líneas hacia el golpe) y suena `remate`. Las luces NO laten ("¿por qué hay un
+  dar pasitos, barra de vida que se sacude y viñeta roja con menos de 25 %. K.O. (2026-12-30, "cambio de ángulo, zoom, exageración, super
+  slow motion, un par de segundos"; `koInk`/`koCam`/`koPanel` en mount.ts, ≈ 3,3 s): el golpe final corta por DETRÁS DEL PUÑO casi detenido (`KO_SLOW`), sin HUD ni
+  carteles → dos viñetas en TINTA (`ink.ts`), cada una más encima (la última, la cara de cerca y torcida) → vuelve la cámara y cae. Contra un amigo no hay
+  cámara lenta (van sincronizados), sólo las viñetas. Las luces NO laten ("¿por qué hay un
   tintineo extraño de luces?"). La estrella es `.boom` (se llamaba `.pow` y chocaba con la barra de poder: la dejaba con alto 0). Capturas: `node scripts/fight-look.mjs
   <dir> [nivel] [tecla|KO] [cuadros]` (SWING=4 el golpe en el aire, SINHUD=1 sólo lo 3D, MIN=8 un golpe fuerte, NOINK=1 K.O. sin tinta).
 - EFFEKSEER (2026-12-29, "instalá Effekseer y dale un uso correcto"; `fight/efk.ts`, runtime oficial 1.70 y efecto CC-0 `ToonHit` en
@@ -656,7 +657,13 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   (`face(…, effort)`: ojos apretados, cejas abajo, boca cerrada y ancha, temblando). Los rivales recogen los brazos JUNTOS delante
   de la cara y el pecho (con los brazos largos del huevo uno quedaba arriba de la cabeza y el otro en el piso); tu chizito sigue
   con la diagonal.
-- SIN CONSEJOS EN PANTALLA (2026-12-29, "sacame todo eso"): ni consejo por rival, ni qué hacer contra cada poder, ni "¡GUARDIA ROTA!", ni "¡SE
+- CHICANAS (2026-12-30, `SONG_CUES[…].chat`): entre rounds del huevo. "—¿Qué vas a saber vos? ¡Sos un chizito!" / "—Y vos sos puro cascarón." · "Con las mujeres
+  vos no podés. Es sólo lástima, bro." Se llama EL HUEVO REDURO: si gana, "GANA EL HUEVO REDURO".
+- TU TURNO Y EL DE ÉL (2026-12-30, "son muy rápidos y muy precisos para cubrirse y atacar… es simplemente apretar los botones"): todo ataque de un rival AVISA 27–31
+  cuadros (`TELL` en moves.ts: el brazo queda atrás, cargado) y después queda ABIERTO 46 (`OPEN`): pegarle ahí saca ×1,5 (`FIGHT.open`), revienta a la
+  quinoa y se ve y suena como un golpe fuerte. APORREAR no sirve: gastado hasta 35 %, no cuenta como "abierto", no le corta el ataque y la
+  aceituna y el chupetín también se gastan (`repeat.slow`). Se cubren menos (`AI_LEVELS`). Medido con el bot `humano`: ver BALANCE.md.
+- SIN CONSEJOS NI AVISOS EN PANTALLA (2026-12-29, "sacame todo eso"; tampoco al inicio de la pelea): ni consejo por rival, ni qué hacer contra cada poder, ni "¡GUARDIA ROTA!", ni "¡SE
   HUNDE!". Tampoco chispas en el cuerpo del Brocoloco en la presentación. RAÍCES se llama "¡TE PLANTÓ!" (provisorio: lo decide en el guion).
 - NIVELES PROGRESIVOS: la quinoa recibe ×0,72; bot medio 79 % / 29 % / 5 %, el que juega bien 100 % / 73 % / 45 % (la quinoa, jefe final).
 - QUINOA MASA CON INERCIA (sólo dibujo): se inclina hacia donde camina con un resorte (al frenar se bambolea) y rebota en cada paso.
@@ -724,7 +731,6 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
     altura de la cara y otro del pecho, cruzados; la quinoa más afuera (el cuerpo es grande). El huevo sigue como estaba (bien).
   - TORBELLINO de ¡REAGRUPARSE!: los granos corren AL RAS de la tabla en espiral y al llegar TREPAN por el cuerpo y se pegan; el
     polvo va al ras y el cuerpo se infla de a golpecitos (antes subían y se leían como partículas en el aire).
-  - DIFICULTAD FIJADA (ver `docs/creature/BALANCE.md`): la actual es la de referencia.
   - CALIDAD: la pelea va a la resolución entera (hasta 1,5; antes 1,25); si va lenta baja primero a 1,25, después AO, DoF y 0,8.
 - TANDA 3 del 2026-11-28 (pedidos de Franco):
   - GUARDIA DE LA QUINOA: cubriéndose ESTIRA los brazos (`f.st` 1 + 0,7 · guardia; con su largo el codo quedaba pegado al cuerpo y
@@ -761,13 +767,14 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 ## Aventura "¡QUE NO TE COMAN!" (A3, 2026-12-04/05) — estado y pedidos en `docs/creature/RESUMEN_NUEVA_CONVERSACION.md`; lo que sigue, en `docs/ROADMAP.md`
 - EL JUEGO ARRANCA POR LA AVENTURA. ETAPAS (`STAGES` en mount.ts, `?mision=1…6`), y ANTES DE CADA UNA SE REARMA EL CHIZITO en la zona de
   armado (pedido central de Franco: "el objetivo es tener que armar y rearmar para diferentes objetivos"): 1 ¡A CORRER! (cara + 2
-  piernas; cruzar la mesa hasta la torta) → 2 ¡A TREPAR! (brazos, SÓLO de palitos; escalada, resbalón, cima, bola de fuego) y, sin volver a
-  armar, 3 ¡A BAJAR! (los esquíes están arriba de la torta; bajada, cruce de la mesa con reloj y EMBOSCADA; `?mision=3` entra directo) →
+  piernas; cruzar la mesa hasta la torta) → 2 ¡A TREPAR! (brazos, SÓLO de palitos; escalada, cima, bola de fuego) y, sin volver a
+  armar, 3 ¡A BAJAR! (los BRAZOS pasan a los pies; bajada con la ola atrás, vuelo y EMBOSCADA; `?mision=3` entra directo) →
   4 ¡A PELEAR! (los tres rivales) → 5 ¡A VOLAR! (qué papel hace de avión) → 6 ¡AL HORNO! (una rueda en cada pie; carrera). En todas SE PUEDE
   PERDER. PELEAR sigue directo. CADA ARMADO SE DISTINGUE: color, frase ("ARMÁ EL CHIZITO PARA CAMINAR / TREPAR / PELEAR…") y luz propia.
-  SIN íconos, sin lista de requisitos, sin oscurecer la pantalla y sin ofrecer "otra pierna". En el de pelear, cada recipiente lleva su etiqueta con lo
-  que pega o aguanta y lo que pesa (`adventure/stats.ts`, con los números de `tuning.ts`).
-  Historia entera en el navegador: `node scripts/story-test.mjs [A|B|C]` (sin letra, las tres a la vez; C = perder).
+  SIN íconos, sin lista de requisitos, sin oscurecer la pantalla y sin ofrecer "otra pierna". En el de pelear, cada recipiente lleva su etiqueta con lo que
+  pega o aguanta y lo que pesa (`adventure/stats.ts`, con los números de `tuning.ts`) y el cartel de arriba dice CÓMO VA A PELEAR lo armado
+  (`buildNotes`, hasta 2 frases): esos textos van acá y NUNCA al empezar la pelea.
+  Historia entera en el navegador: `node scripts/story-test.mjs [A|B|C|D]` (sin letra, todas a la vez; C = perder, D = caminar y volver).
   OJO: la luz y la nitidez del armado se sacan con `disarm()` ANTES de abrir cualquier modo (la pelea avisa con `onOpen`): cada modo guarda y
   apaga las luces que encuentra; por no hacerlo, la pelea quedó de día una tanda entera.
   En la etapa 1 toda vara clavada en el chizito raíz ES una pierna (si se la pone alta, se desliza sola a la zona de piernas).
@@ -778,17 +785,22 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   misión se va a los 8. Prueba con el mouse de verdad: `node scripts/coach-test.mjs`.
   En una SALA contra un amigo no hay etapas ni tutorial (`inRoom`): le tapaba PELEAR al invitado (lo cuida `versus-test.mjs`). Con `?dev` tampoco hay tutorial (tapaba el panel).
 - LO QUE VA EN LOS PIES (`PieceDefinition.wheel`, `InteractionController.feet`): papita, nacho y palito de la selva van de RUEDA (la ACEITUNA NO: pedido de Franco; el
-  número es cuánto entra la pierna: hasta el eje). Se montan en la punta (`mount: 'tail'`). Los esquíes ya no se arman: aparecen en la cima.
+  número es cuánto entra la pierna: hasta el eje). Se montan en la punta (`mount: 'tail'`). Los esquíes no se arman: son los dos brazos.
 - EL FRENTE ES EL FRENTE: la cara son sólo los trazos del lado de adelante (`Construction.faceStrokes()`); lo que se dibuje atrás no gira
   nada. CLAVAR ya no es automático: al apretar entra `STAB` (3,2 mm) y para hundir hay que mantener.
 - LA MESA ENTERA POR DELANTE (`ROOM.cx`): el armado quedó en la ESQUINA opuesta a la torta (la habitación está corrida `cx` a la derecha;
-  el constructor y la pelea siguen en x = 0). Antes de trepar SE VUELVE al armado a ponerse los brazos (pedido de Franco). Al principio el nene mira menos
+  el constructor y la pelea siguen en x = 0). Al llegar a la torta: "—Uy… voy a necesitar BRAZOS." y VUELVE CAMINANDO al armado (misión `vuelta`, `goBack`; pedido de Franco: "no puede simplemente
+  aparecer"); el cartel dice AHORA PONELE BRAZOS PARA TREPAR. Al principio el nene mira menos
   (`calm` en engine.ts: come más tiempo cuanto más lejos estás de él).
 - BRÓCOLIS SIN ALMA (`assets/procedural/broccoli.ts`): en platos por la mesa y en el del nene, caídos, con ojitos de verdura que miran la nada.
   Come BRÓCOLI: la palabra BROCOLOCO sólo existe en la pelea.
-- CÁMARA GLOBAL (2026-12-24): más alta y lejos (se ve la mesa y para dónde ir); C alterna entre cerca y general. Movimiento según el
+- CÁMARA (2026-12-30, pedido de Franco): al empezar RECORRE la mesa (`tour`: el mapa, una sola vez) y después va A LA ALTURA DEL CHIZITO, corrida lo
+  justo para que el nene quede en cuadro (`viewYaw`); C alterna con la general. Movimiento según el
   ARMADO: largo de piernas, peso y reparto cambian velocidad, salto, giro e inclinación.
 - `adventure/rig.ts`: pose de extremidades compartida por la escalada, la bajada y el vuelo (no copiarla en cada modo).
+- RENDIMIENTO (2026-12-30, "se traba infinito"): PROHIBIDO `transmission` en los materiales (three dibuja TODA la escena otra vez por cuadro). Al entrar a cada
+  etapa, `Stage.settle()`: telón, compila todos los shaders juntos contra el buffer del posprocesado (`Stage.compile`) y recién ahí sigue; lo
+  nuevo que aparezca a mitad de una escena tiene que estar en la escena desde el arranque (invisible no alcanza si cambia la variante).
 - RENDIMIENTO (2026-12-11, "está todo EXTREMADAMENTE lento"): medido en la aventura, ~650 mil triángulos, 1254 llamadas de dibujo
   y todo otra vez para la sombra; el JS no pesa (< 2 %): es GPU. REGULADOR DE CALIDAD GLOBAL (`Stage.autoQuality`/`setQuality`,
   reloj propio): si no llega a 50 fps baja un escalón (o dos o tres, si va muy lento) y no vuelve a subir: 1 sin AO · 2
@@ -857,24 +869,24 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
   Exporta también `userData.drips` (dos chorreadas largas y brillantes por piso desde el 2). (El alero se sacó.)
 - LA TORTA (2026-12-24): motor puro `climb.ts` (`node scripts/climb-test.mjs`), `slope.ts` (`slope-test.mjs`); dibujo y secuencia
   `climbMode.ts`, `slopeView.ts`, `candle.ts`, `ambush.ts` (los abre `mount.ts` al llegar con brazos; la aventura espera).
-  Capturas: `node scripts/climb-shots.mjs <dir> escalada|resbalon|cima|bajada|cruce|emboscada` (`TRAMO=desde,hasta,cuántas`; a la vez se puede).
+  Capturas: `node scripts/climb-shots.mjs <dir> escalada|cima|arriba|bajada|tapado|vuelo|emboscada` (`TRAMO=desde,hasta,cuántas`; a la vez se puede).
   - ESCALADA (rehecha el 2026-12-27, "no funcionan los botones… no termina de subir"): DE PRESA EN PRESA y NINGÚN BOTÓN FALLA: las flechas
     dicen hacia dónde va la mano (si queda lejos, salta sola), ESPACIO se saltea presas (gasta más), lo apretado en medio de una movida queda
     guardado. ALMENDRA firme, ARÁNDANO que se suelta, BANANA que lo dispara, PALITO DE CANELA = descanso y punto de control. SIN plataformas,
     SIN VIENTO y SIN ALERO (no volver a ponerlos). El cuerpo NUNCA pasa la altura de la torta: apenas la mano toca el borde, corte a la cima.
-  - EL RESBALÓN DEL 75 %: patina, la cámara CAE sola hasta la mesa y vuelve, queda colgado de UNA mano, zoom al bowl y vuelve AL MISMO LUGAR.
-    Nunca lo mata; ESPACIO lo saltea. LA CARA NO SE TOCA: sólo se deforma al caer de la mesa y cuando lo agarra el nene.
+  - LA CÁMARA SIEMPRE CON EL CHIZITO EN CUADRO, también mirando para abajo (C). El RESBALÓN DEL 75 % se SACÓ ("es una pelotudez"): no volver a ponerlo. LA
+    CARA NO SE TOCA: sólo se deforma al caer de la mesa y cuando lo agarra el nene.
   - LA CIMA: abraza la vela, tironea, la levanta; los chizitos hablan de a uno ("estamos salvados") y el globo aparece SOLO mientras festeja
-    (nadie lo nombra). BOLA DE FUEGO (`blaze`, llamas con `smokeAtlas(true)`): el nene grita, llora y se va corriendo.
-  - LA BAJADA (rehecha el 2026-12-27, "es casi vertical… no hay curvas y contracurvas"): LA MISMA MASA de la torta, con sus capas y sus
-    frutas, se viene abajo sobre sí misma y hacia adelante en UNA lengua derecha (71° arriba) que se acuesta en la mesa; la otra mitad queda
-    firme. Baja despacio: ← → esquiva, ↓ se tira, ↑ frena, ESPACIO salta; chocar una fruta hace perder TIEMPO, la vela no se apaga y siempre
-    hay camino libre (`safe`). Al pie se saca los esquíes y CRUZA LA MESA corriendo. Un solo reloj ("antes de que llegue la mamá", ≈ 31 s, +3 s
-    por intento); se vuelve a empezar desde donde se perdió.
+    (nadie lo nombra). BOLA DE FUEGO (`blaze`, llamas con `smokeAtlas(true)`) → PRIMERO se derrite la torta y DESPUÉS el nene grita, llora y se va corriendo
+    (tiempos en `SUM`).
+  - LA BAJADA (rehecha el 2026-12-30: "¿por qué hay árboles en la torta?", "¿qué cambia si la mamá llega antes?"): "—Brazos ya no necesito.": se saca los dos
+    palitos de los brazos y se los pone en los PIES; la vela, cruzada en la espalda. Un canal de yogur que serpentea; atrás, LA OLA (el resto de la
+    torta) que lo tapa si lo alcanza. SIN reloj y SIN árboles ni nada clavado. ← → doblan con inercia, ESPACIO salta las GRIETAS, las RAMPAS dan
+    velocidad. La última lo tira a la mesa y la ola frena a un centímetro. No hay más cruce a pie. `slope.ts` puro (`slope-test.mjs`).
   - LA EMBOSCADA (`ambush.ts`, tiempos en `AMB`): "¡HIJO! ¿QUÉ PASÓ?", la madre (sin rostro) suelta LA TABLA (`makeBoard`, la misma donde se
     pelea) y EL TUPPER (`makeTupper`, dice COMIDA SANA) entre él y el bowl. Se corta la luz y, a contraluz de la puerta de la cocina, bajan de
-    a uno (el brócoli cae pesado, el huevo rebota, la quinoa se vuelca grano por grano): pies, sombras y siluetas, sin cara. "En este
-    cumpleaños sólo se come… ¡SANO!" / "¿Sano? ¡Pero si yo soy RICO!" / "Al bowl no pasás." Le apagan la vela. NO dice guerra. La vela va
+    a uno (el brócoli cae pesado, el huevo rebota, la quinoa se vuelca grano por grano): pies, sombras y siluetas, sin cara. El porqué (de Franco): si los
+    chizitos se tuestan, "los comidos vamos a ser NOSOTROS". Le apagan la vela. NO dice guerra. La vela va
     al COSTADO (tapaba la cara). OJO: al terminar cierra la aventura en medio del cuadro (`if (!open) return` después de `climbM.update`).
   - Las escenas filmadas comparten `shots.ts` (cámara con lente y temblor, sol, público, "una vez").
 - LA MANO Y EL BRAZO (`hand.ts`, `arm.ts`): UNA piel continua (campo de distancia + surface nets, 16 huesos), la misma para el nene y los

@@ -42,8 +42,8 @@ function plastic(color: string): THREE.MeshPhysicalMaterial {
       roughness: 0.22,
       clearcoat: 0.9,
       clearcoatRoughness: 0.12,
-      transmission: 0.25, // plástico apenas translúcido
-      thickness: 0.001,
+      emissive: new THREE.Color(color), // plástico apenas translúcido (sin `transmission`: ver chupetin.ts)
+      emissiveIntensity: 0.16,
     });
     plasticMats.set(color, m);
   }

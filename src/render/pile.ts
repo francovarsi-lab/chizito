@@ -86,7 +86,7 @@ export class PileMap {
       nm.getNormalMatrix(m.matrixWorld);
       let col = m.geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
       const mat = m.material as THREE.MeshPhysicalMaterial;
-      if (mat.transparent || mat.transmission > 0) return; // vidrio y papel film: sin sombra adentro
+      if (mat.transparent) return; // vidrio y papel film: sin sombra adentro
       if (!mat.vertexColors) {
         col = undefined; // si traía colores no se usaban: se pisan
         m.material = mat.clone();

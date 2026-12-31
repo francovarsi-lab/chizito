@@ -1,9 +1,9 @@
-# ROADMAP — CUMPLEAÑITO (al 2026-12-30)
+# ROADMAP — CUMPLEAÑITO (al 2026-12-31)
 
-**LO QUE SIGUE, ANTES QUE NADA:** Franco corrige el guion (https://claude.ai/artifact/WihCrRh5iJZZGwsnmGRXuk). Con su OK se rehacen, en este orden: título e
-intro · resbalón y cima (primero se derrite la torta, después se asusta el nene) · bajada · emboscada y quinoa · qué pasa después de ganar · el
-viaje al horno · final, con voces sintetizadas propias. DESCARTÓ el ACTO DOS de abajo ("todas las opciones de juegos son una mierda", "malísimo
-el perilla y malísimo disfraz") y la caja del kiosco. ElevenLabs, más adelante y con su permiso.
+**LO QUE SIGUE, ANTES QUE NADA:** que Franco conteste `docs/CUESTIONARIO_COCINA.md` (qué pasa después de ganarles: la mamá se lleva el fuego y hay que buscarlo en
+la cocina). Con eso se rehacen el viaje, la carrera y el final, con voces sintetizadas propias. Hasta la pelea, el guion ya está corregido y hecho.
+DESCARTÓ el ACTO DOS de abajo ("todas las opciones de juegos son una mierda", "malísimo el perilla y malísimo disfraz") y la caja del kiosco.
+ElevenLabs, más adelante y con su permiso.
 
 **La regla que ordena todo:** el chizito se ARMA distinto para cada objetivo. Un modo entra al juego sólo si contesta tres preguntas:
 ¿qué le clavo?, ¿cómo cambia eso lo que hace?, ¿cómo pierdo?
@@ -15,10 +15,10 @@ el perilla y malísimo disfraz") y la caja del kiosco. ElevenLabs, más adelante
 | – | Título → película en la cocina (el tío, los padres sin rostro, el café, la vela) | – | – |
 | 1 | ¡A CORRER! hasta la torta, sin que el nene te vea | cara + 2 piernas | te ve y te revolea, o te caés de la mesa |
 | 2 | ¡A TREPAR! la torta | brazos de palitos | se acaba el agarre y te partís |
-| 3 | ¡A BAJAR! por la misma torta derretida y cruzar la mesa hasta el bowl | nada: los esquíes están arriba de la torta | llega la mamá (reloj) |
+| 3 | ¡A BAJAR! por la misma torta derretida | nada: los brazos pasan a los pies | te tapa la ola |
 | 4 | ¡A PELEAR! Los tres del tupper | armas y escudos | nocaut |
-| 5 | ¡A VOLAR! a la caja del kiosco | qué papel hace de avión | te caés |
-| 6 | ¡AL HORNO! carrera por el piso | una rueda en cada pie | otro llega antes y te cierra la puerta |
+| 5 | ¡A VOLAR! a la caja del kiosco (RECHAZADO, espera el cuestionario) | qué papel hace de avión | te caés |
+| 6 | ¡AL HORNO! carrera por el piso (RECHAZADO, espera el cuestionario) | una rueda en cada pie | otro llega antes y te cierra la puerta |
 
 La historia termina hoy en la puerta de la cocina: "Continuará…".
 

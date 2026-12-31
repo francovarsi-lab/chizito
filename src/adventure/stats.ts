@@ -1,4 +1,20 @@
+import { createMatch } from '../creature/fight/engine';
+import type { FighterModel } from '../creature/fight/fighter';
 import { FIGHT } from '../creature/fight/tuning';
+
+/** Cómo va a pelear LO QUE ESTÁ ARMADO: se dice mientras se arma, nunca en la pelea (Franco). Lo más importante primero, dos como mucho. */
+export function buildNotes(model: FighterModel): string[] {
+  const f = createMatch([model, model]).f[0];
+  const w: string[] = [];
+  if (!model.limbs.length) return ['Sin palitos no puede pegar'];
+  if (!f.arms.length) w.push('Sin brazos no da piñas ni se cubre');
+  if (!f.legs.length) w.push('Sin piernas se arrastra y no salta');
+  else if (f.jump === 0) w.push('Pesa más de lo que aguantan las piernas: lento y sin salto');
+  else if (f.legs.length === 1) w.push('Con una sola pierna va a los saltitos');
+  if (f.heavyLoad > 0.4) w.push('Va muy pesado: pega fuerte, pero lento, y si pifia da la vuelta entera');
+  else if (model.limbs.some((l) => l.rigid)) w.push('Lo que lo atraviesa queda fijo: pega con el cuerpo entero');
+  return w.slice(0, 2);
+}
 
 /** Lo que vale cada producto PARA PELEAR, con los números del juego (`tuning.ts`): una etiqueta pegada en su recipiente. */
 const STATS = (['palito', 'escarbadientes', 'escarbadientes:espadita', 'palito-selva', 'aceituna', 'chupetin', 'papita', 'nacho'] as const).map((key) => {

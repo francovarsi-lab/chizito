@@ -1,32 +1,32 @@
 /**
- * LA BAJADA dibujada: la mitad de la torta que mira al bowl se ablanda y se viene abajo SOBRE SÍ MISMA: es LA MISMA MASA. Cada punto de
- * la lengua (`slope.ts`) sale de un punto del costado de la torta y viaja hasta su lugar, con sus capas de bizcochuelo y yogur, que se
- * estiran con él, y sus frutas, que bajan clavadas. La otra mitad queda firme, con el corte a la vista. `melt(k)`: 0 = la torta entera,
- * 1 = la montaña. También dibuja los esquíes, la huella y las salpicaduras.
+ * LA BAJADA dibujada: la mitad de la torta que mira al bowl se ablanda y se viene abajo: es LA MISMA MASA. Cada punto de la lengua
+ * (`slope.ts`) sale de un punto del costado de la torta y viaja hasta su lugar, con sus capas de bizcochuelo y yogur, que se estiran con
+ * él. La otra mitad queda firme, con el corte a la vista. `melt(k)`: 0 = la torta entera, 1 = la bajada. Encima: las grietas, las rampas
+ * (porciones de torta con flechas de frutilla), LA OLA que persigue, la huella y las salpicaduras. En el canal no hay nada plantado: las
+ * frutas quedaron hundidas afuera, en los bordes.
  */
 import * as THREE from 'three';
 import type { Tier } from './climb';
-import { rockW, SLOPE, type RockKind, type Slope, type SlopeState } from './slope';
+import { SLOPE, type Slope, type SlopeState } from './slope';
 
 export interface SlopeView {
   /** 0 = la torta entera, 1 = media torta hecha montaña. */
   melt(k: number): void;
-  /** Un cuadro de la bajada: frutas que ruedan, huella y salpicadura (`spray` 0…1). */
+  /** Un cuadro de la bajada: huella y salpicadura (`spray` 0…1). */
   frame(dt: number, p: SlopeState, spray: number): void;
+  /** LA OLA: su frente en `s`, qué tan alta (0 = no está) y el reloj de su batido. */
+  wave(s: number, k: number, t: number): void;
+  /** Por dónde pasan los pies (la huella). */
+  feet(at: THREE.Vector3[], side: THREE.Vector3): void;
   /** Un golpe de yogur en el aire (caer, chocar). */
   splash(at: THREE.Vector3, n: number, v: number): void;
   /** Punto del terreno (mundo) y su normal. */
   point(s: number, w: number, out?: THREE.Vector3): THREE.Vector3;
   normal(s: number, w: number): THREE.Vector3;
-  /** Los esquíes (dos láminas de almendra): `on` 0 = clavados en el yogur de la cima, 1 = en los pies. */
-  skis(feet: THREE.Vector3[], dir: THREE.Vector3, up: THREE.Vector3, on?: number): void;
-  /** Dónde están clavados (mundo). */
-  rack: THREE.Vector3;
   dispose(): void;
 }
 
 /** Filas a lo largo y columnas: 9 de faldón, 25 de lengua, 9 de faldón. */
-const NS = 230;
 const COLS: [number, number][] = [
   ...Array.from({ length: 9 }, (_, i): [number, number] => [-1, 1 - i / 9]),
   ...Array.from({ length: 25 }, (_, i): [number, number] => [-1 + i / 12, 0]),
@@ -34,6 +34,10 @@ const COLS: [number, number][] = [
 ];
 /** La lengua dibujada es un poco más ancha que la que se pisa (el borde levantado). */
 const WIDE = 1.12;
+
+/** Perfil de la ola: [a lo largo, para afuera] (m), de la cola a la cresta que se dobla y vuelve a la base. */
+const CURL: [number, number][] = [[-0.5, -0.012], [-0.36, 0.012], [-0.24, 0.026], [-0.15, 0.044], [-0.08, 0.06], [-0.03, 0.069], [0.004, 0.067], [0.022, 0.058], [0.027, 0.047], [0.018, 0.039], [0.007, 0.033], [0, 0.023], [0.002, 0.011], [0.012, -0.006]];
+const [WR, WC] = [44, 33];
 
 export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3D): SlopeView {
   const root = new THREE.Group();
@@ -65,19 +69,33 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
   const lump = (x: number, y: number, z: number): number => Math.sin(x * 61 + y * 23) * Math.sin(z * 57 - y * 31) * 0.6 + Math.sin(x * 140 + z * 90) * Math.sin(y * 120) * 0.4;
 
   const NC = COLS.length;
+  /** Filas: parejas, y apretadas en los bordes de cada grieta. */
+  const rows = [...Array.from({ length: 241 }, (_, i) => (i / 240) * o.len), ...o.cracks.flatMap((c) => [-1.3, -1, -0.75, -0.4, 0.4, 0.75, 1, 1.3].map((k) => c.s + k * c.d))].sort((a, b) => a - b);
+  const NS = rows.length - 1;
+  /** Qué tan adentro de una grieta (0…1): bordes desparejos. */
+  const crackK = (s: number, x: number): number =>
+    Math.max(0, ...o.cracks.map((c) => {
+      const jag = 0.18 * Math.sin(x * 9 + c.s * 40) + 0.1 * Math.sin(x * 23 + c.s * 17);
+      return (1 - smooth(Math.abs(s - c.s) / c.d + jag, 0.72, 1.12)) * smooth(x, c.a - 0.12, c.a + 0.06) * (1 - smooth(x, c.b - 0.06, c.b + 0.12));
+    }));
   const rest = new Float32Array((NS + 1) * NC * 3);
   const from = new Float32Array(rest.length);
   const orig = new Float32Array((NS + 1) * NC * 2);
+  const deep = new Float32Array((NS + 1) * NC);
   const v = new THREE.Vector3();
   for (let i = 0; i <= NS; i++) {
-    const f = i / NS;
-    const s = f * o.len;
+    const s = rows[i];
+    const f = s / o.len;
     // Pegado a la torta, el faldón baja con su mismo ancho; más adelante la masa se abre como una pirámide.
     const spread = 0.12 + 0.24 * smooth(s, 0.05, 0.5);
     for (let j = 0; j < NC; j++) {
       const [x, d] = COLS[j];
       const ang = (j / (NC - 1) - 0.5) * Math.PI;
-      point(s, x * o.half(s) * WIDE, v);
+      point(s, o.mid(s) + x * o.half(s) * WIDE, v);
+      const hole = d ? 0 : crackK(s, x * WIDE);
+      // Positivo = grieta; negativo = el canal, alisado de yogur (él, dorado, se tiene que ver).
+      deep[i * NC + j] = hole > 0.01 || d ? hole : -(1 - smooth(Math.abs(x) * WIDE, 0.72, 1.02)) * smooth(s, 0, 0.1);
+      if (hole) v.addScaledVector(normal(s, o.mid(s)), -0.042 * hole);
       if (d) {
         const n = lump(v.x, v.y * (1 - d), v.z) * 0.009 * Math.min(1, d * 3) * Math.min(1, v.y * 8);
         const out = spread * v.y * d ** 0.92 + n + 0.006 * d;
@@ -105,6 +123,7 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
   const massP = new THREE.BufferAttribute(from.slice(), 3);
   massG.setAttribute('position', massP);
   massG.setAttribute('aFrom', new THREE.BufferAttribute(orig, 2));
+  massG.setAttribute('aDeep', new THREE.BufferAttribute(deep, 1));
   massG.setIndex(index(NS, NC));
 
   // ── La mitad FIRME: el corte de la torta a la vista. ──
@@ -125,6 +144,7 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
     }
     cutG.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
     cutG.setAttribute('aFrom', new THREE.Float32BufferAttribute(fr, 2));
+    cutG.setAttribute('aDeep', new THREE.BufferAttribute(new Float32Array(xyz.length / 3), 1));
     cutG.setIndex(index(RC, 41));
     cutG.computeVertexNormals();
   }
@@ -134,9 +154,9 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
     sh.uniforms.uCrumb = { value: crumb };
     sh.uniforms.uK = uK;
     sh.uniforms.uTop = { value: o.top };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFrom;varying vec2 vFrom;varying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFrom=aFrom;vWp=(modelMatrix*vec4(position,1.)).xyz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFrom;attribute float aDeep;varying vec2 vFrom;varying float vDeep;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFrom=aFrom;vDeep=aDeep;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uCrumb;uniform float uK,uTop;varying vec2 vFrom;varying vec3 vWp;\nfloat h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\nfloat n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uCrumb;uniform float uK,uTop;varying vec2 vFrom;varying float vDeep;\nfloat h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\nfloat n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -153,7 +173,12 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
         // Charcos de yogur que se escurren, y la tapa de arriba, que es toda de yogur.
         yog=max(yog,uK*smoothstep(.66,.74,n2(vec2(vFrom.x*6.+run,vFrom.y*4.))*.8+fine*.2)*.95);
         yog=max(yog,smoothstep(uTop-.014,uTop-.01,vFrom.y));
-        diffuseColor.rgb*=mix(sponge,cream,yog);`,
+        // La grieta: el labio de yogur y, adentro, el bizcochuelo cada vez más oscuro.
+        float hole=max(vDeep,0.)*uK;
+        yog=max(yog,smoothstep(.35,.6,-vDeep*(.72+.5*run))*uK);
+        cream*=1.-.1*uK*smoothstep(.3,.8,-vDeep)*fine;
+        yog=max(yog*(1.-smoothstep(.3,.6,hole)),smoothstep(.02,.12,hole)*(1.-smoothstep(.3,.5,hole)));
+        diffuseColor.rgb*=mix(sponge,cream,yog)*mix(vec3(1.),vec3(.13,.05,.025),smoothstep(.35,.85,hole));`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.34,yog*uK);');
   };
@@ -188,7 +213,7 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
     uK.value = smooth(k, 0.05, 0.8);
     const a = massP.array as Float32Array;
     for (let i = 0; i <= NS; i++) {
-      const g = gone(i / NS, k);
+      const g = gone(rows[i] / o.len, k);
       // Mientras viaja se hincha un poco: es espeso.
       const fat = 0.05 * Math.sin(g * Math.PI);
       for (let q = i * NC * 3; q < (i + 1) * NC * 3; q += 3) {
@@ -202,29 +227,17 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
     // `clipIntersection`: se borra lo que queda del lado que se derrite Y por encima de este plano.
     all.constant = k > 0 ? -0.004 : 9;
     mass.visible = cut.visible = fruit.visible = k > 0;
-    setRocks(0);
+    setFruit();
+    slabs.visible = k > 0.9;
+    slabs.children.forEach((m) => m.scale.setScalar(smooth(k, 0.9, 1) || 1e-3));
   };
 
-  // ── Las frutas ──
+  // ── Las frutas que tenía la torta: hundidas en los faldones, fuera del canal. ──
   const fruit = new THREE.Group();
   root.add(fruit);
   const M = (c: string, r = 0.6, extra: THREE.MeshPhysicalMaterialParameters = {}): THREE.MeshPhysicalMaterial => keep(new THREE.MeshPhysicalMaterial({ color: c, roughness: r, ...extra }));
   const cream = M('#fff8ec', 0.4, { clearcoat: 0.3 });
   const green = M('#3f9b45');
-  const lumpy = (r: number, amp: number, det = 3): THREE.BufferGeometry => {
-    const g = keep(new THREE.IcosahedronGeometry(r, det));
-    const p = g.getAttribute('position');
-    const v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i);
-      const u = v.clone().normalize();
-      const n = Math.sin(u.x * 5.1 + 1) * Math.sin(u.y * 4.3 + 2) * Math.sin(u.z * 5.7) + 0.4 * Math.sin(u.x * 13 + u.y * 11) * Math.sin(u.z * 12);
-      v.multiplyScalar(1 + n * amp);
-      p.setXYZ(i, v.x, v.y, v.z);
-    }
-    g.computeVertexNormals();
-    return g;
-  };
   const straw = keep(new THREE.LatheGeometry(Array.from({ length: 14 }, (_, i) => {
     const t = i / 13;
     return new THREE.Vector2(Math.sin(Math.PI * Math.min(1, t * 1.12 + 0.02)) * 0.016 * (0.62 + 0.55 * t) + 0.0002, 0.034 - t * 0.034);
@@ -238,25 +251,25 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
       const a = (i / n) * Math.PI * 2 + turn;
       return [leaf, green, at(Math.cos(a) * r, y, Math.sin(a) * r, len, 0.0012, len * 0.5, 0, -a, -droop)];
     });
-  const kinds: Record<RockKind, Part[]> = {
-    frutilla: [[straw, M('#d81e2c', 0.28, { clearcoat: 0.7 }), at(0, -0.002, 0)], ...ring(5, 0.005, 0.033, 0.0075, 0.2, 0)],
-    arandano: [[keep(new THREE.SphereGeometry(0.0115, 18, 14)), M('#2f3a7a', 0.5, { sheen: 0.9, sheenColor: new THREE.Color('#9aa6d8') }), at(0, 0.0095, 0)], [keep(new THREE.TorusGeometry(0.0036, 0.0012, 6, 8)), M('#1d2450'), at(0, 0.0206, 0, 1, 1, 1, Math.PI / 2)]],
-    almendra: [[keep(new THREE.SphereGeometry(0.012, 18, 12)), M('#b5713a', 0.7), at(0, 0.006, 0, 1.45, 0.62, 0.95, 0, 0, 0.12)]],
-    menta: [[keep(new THREE.CylinderGeometry(0.0011, 0.0018, 0.05, 6)), M('#5f8f3f'), at(0, 0.024, 0)], ...ring(6, 0.009, 0.014, 0.0125, 0.5, 0), ...ring(6, 0.007, 0.026, 0.01, 0.45, 0.5), ...ring(5, 0.005, 0.037, 0.0075, 0.35, 0.2), ...ring(4, 0.002, 0.047, 0.005, -0.5, 0.7)],
-    bizcocho: [[lumpy(0.036, 0.22), keep(new THREE.MeshStandardMaterial({ map: crumb, roughness: 0.9 })), at(0, 0.012, 0, 1, 0.9, 1)], [lumpy(0.031, 0.16), cream, at(0, 0.031, 0, 0.95, 0.42, 0.95)]],
-  };
-  /** Tamaño del dibujo respecto del que usa el motor. */
-  const LOOK: Record<RockKind, number> = { frutilla: 0.95, arandano: 1.04, almendra: 0.85, menta: 0.9, bizcocho: 0.62 };
+  const kinds: Part[][] = [
+    [[straw, M('#d81e2c', 0.28, { clearcoat: 0.7 }), at(0, -0.002, 0)], ...ring(5, 0.005, 0.033, 0.0075, 0.2, 0)],
+    [[keep(new THREE.SphereGeometry(0.0115, 18, 14)), M('#2f3a7a', 0.5, { sheen: 0.9, sheenColor: new THREE.Color('#9aa6d8') }), at(0, 0.0095, 0)], [keep(new THREE.TorusGeometry(0.0036, 0.0012, 6, 8)), M('#1d2450'), at(0, 0.0206, 0, 1, 1, 1, Math.PI / 2)]],
+  ];
+  const berries = Array.from({ length: 46 }, (_, i) => {
+    const h = (n: number): number => Math.abs(Math.sin(i * 127.1 + n * 311.7) * 43758.5) % 1;
+    const s = 0.25 + h(1) * (o.len - 0.35);
+    const sd = i % 2 ? 1 : -1;
+    return { kind: h(2) < 0.55 ? 0 : 1, s, sd, d: 0.12 + 0.5 * h(3), k: 1.1 + 0.7 * h(4), ph: h(5) * 6.28 };
+  });
   const up = new THREE.Vector3(0, 1, 0);
   const tmp = new THREE.Matrix4();
-  const placed = o.rocks.map(() => new THREE.Matrix4());
-  const sets = (Object.keys(kinds) as RockKind[]).map((kind) => {
-    const ids = o.rocks.map((r, i) => (r.kind === kind ? i : -1)).filter((i) => i >= 0);
+  const placed = berries.map(() => new THREE.Matrix4());
+  const sets = kinds.map((parts, kind) => {
+    const ids = berries.map((b, i) => (b.kind === kind ? i : -1)).filter((i) => i >= 0);
     return {
       ids,
-      parts: kinds[kind].map(([g, m, local]) => {
-        const im = new THREE.InstancedMesh(g, m, Math.max(1, ids.length));
-        im.count = ids.length;
+      parts: parts.map(([g, m, local]) => {
+        const im = new THREE.InstancedMesh(g, m, ids.length);
         im.castShadow = im.receiveShadow = true;
         im.frustumCulled = false;
         fruit.add(im);
@@ -264,24 +277,15 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
       }),
     };
   });
-  const popped: Record<number, true> = {};
-  /** Cada fruta sale del costado de la torta y baja clavada en la masa hasta su lugar; las que ruedan, ruedan. */
-  const setRocks = (frame: number): void => {
-    o.rocks.forEach((r, i) => {
-      const f = r.s / o.len;
-      const g = gone(f, K);
-      const w = rockW(r, frame);
-      const k = popped[i] ? 0 : (r.r / SLOPE.rock[r.kind][0]) * LOOK[r.kind];
-      const p = point(r.s, w);
-      const n = normal(r.s, w);
-      if (g < 1) {
-        const a = ((w / (o.half(r.s) * WIDE)) * 12 * Math.PI) / (NC - 1);
-        p.lerpVectors(source(f, a), p, g).addScaledVector(v.set(nx, 0, nz), 0.05 * Math.sin(g * Math.PI));
-        n.lerp(v.set(nx * Math.cos(a) + rx * Math.sin(a), 0.2, nz * Math.cos(a) + rz * Math.sin(a)), 1 - g).normalize();
-      }
-      const q = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromAxisAngle(up, r.ph));
-      if (r.roll) q.premultiply(new THREE.Quaternion().setFromAxisAngle(v.set(nx * n.y, -Math.hypot(n.x, n.z), nz * n.y), (w - r.w) / r.r));
-      placed[i].compose(p, q, new THREE.Vector3(k, k, k));
+  /** Van pegadas al vértice de la masa que tienen más cerca: viajan con ella. */
+  const setFruit = (): void => {
+    const a = massP.array as Float32Array;
+    berries.forEach((b, i) => {
+      const row = Math.min(NS, Math.max(0, rows.findIndex((s) => s >= b.s)));
+      const col = b.sd < 0 ? Math.round(9 * (1 - b.d)) : 33 + Math.round(9 * b.d);
+      const q = (row * NC + col) * 3;
+      const n = new THREE.Vector3(nx * 0.5 + rx * b.sd, 0.7, nz * 0.5 + rz * b.sd).normalize();
+      placed[i].compose(new THREE.Vector3(a[q], a[q + 1], a[q + 2]).addScaledVector(n, -0.006), new THREE.Quaternion().setFromUnitVectors(up, n).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.9 * Math.sin(b.ph), b.ph, 0.9 * Math.cos(b.ph)))), new THREE.Vector3(b.k, b.k, b.k));
     });
     for (const { ids, parts } of sets)
       for (const { im, local } of parts) {
@@ -290,29 +294,130 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
       }
   };
 
-  // ── LOS ESQUÍES: dos láminas de almendra que estaban clavadas en el yogur de la cima (del lado firme). ──
-  const skiG = keep(new THREE.CapsuleGeometry(0.0056, 0.036, 4, 14).rotateX(Math.PI / 2).scale(1, 0.22, 1));
+  // ── LAS RAMPAS: una porción de torta acostada, con flechas de frutilla encima. ──
+  const slabs = new THREE.Group();
+  root.add(slabs);
   {
-    // La punta de adelante, levantada.
-    const p = skiG.getAttribute('position');
-    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.max(0, p.getZ(i) - 0.013) ** 2 * 60);
-    skiG.computeVertexNormals();
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#fff6e6';
+    x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = '#e0162b';
+    x.lineWidth = 17;
+    x.lineCap = x.lineJoin = 'round';
+    for (const y of [30, 68, 106]) {
+      x.beginPath();
+      x.moveTo(26, y + 12);
+      x.lineTo(64, y - 14);
+      x.lineTo(102, y + 12);
+      x.stroke();
+    }
+    const tex = keep(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const top = keep(new THREE.MeshPhysicalMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.28, roughness: 0.35, clearcoat: 0.5 }));
+    const side = keep(new THREE.MeshStandardMaterial({ map: crumb, roughness: 0.85 }));
+    /** Cuña: ancho `W`, largo `L`, alto `H` en la punta. Marco: x a la derecha, y afuera, z hacia abajo de la cuesta. */
+    const wedge = (W: number, L: number, H: number): THREE.BufferGeometry => {
+      const [a, b, c2, d2] = [[-W, 0.001, -L], [W, 0.001, -L], [W, H, L], [-W, H, L]];
+      const [e, f] = [[W, -0.02, L], [-W, -0.02, L]];
+      const g = keep(new THREE.BufferGeometry());
+      const tri = [a, d2, c2, a, c2, b, d2, f, e, d2, e, c2, b, c2, e, a, f, d2];
+      g.setAttribute('position', new THREE.Float32BufferAttribute(tri.flat(), 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0.9, 0, 0.2, 1, 0.2, 0, 0.9, 1, 0.2, 1, 0.9, 0, 0.5, 1, 0.9, 1, 0.2, 0, 0.5, 1, 0.2, 1, 0.9], 2));
+      g.addGroup(0, 6, 0);
+      g.addGroup(6, 12, 1);
+      g.computeVertexNormals();
+      return g;
+    };
+    const S = SLOPE;
+    const put = (g: THREE.BufferGeometry, s: number, w: number): void => {
+      const m = new THREE.Mesh(g, [top, side]);
+      const n = normal(s, o.mid(s));
+      const r = new THREE.Vector3(rx, 0, rz);
+      m.position.copy(point(s, w));
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, n, new THREE.Vector3().crossVectors(r, n)));
+      m.castShadow = m.receiveShadow = true;
+      slabs.add(m);
+    };
+    const small = wedge(S.rampW, S.rampL, 0.02);
+    for (const q of o.ramps) put(small, q.s, o.mid(q.s) + q.x * o.half(q.s));
+    const last = o.len - S.kick;
+    put(wedge(o.half(last) * 1.02, 0.07, 0.045), last - 0.05, o.mid(last));
   }
-  const skiM = M('#f3dcae', 0.6);
-  const rack = new THREE.Vector3(cx - nx * 0.032, o.top + 0.016, cz - nz * 0.032);
-  const stuck = [-1, 1].map((d) => ({
-    p: rack.clone().add(new THREE.Vector3(rx, 0, rz).multiplyScalar(d * 0.0085)),
-    q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(rx, 0, rz), new THREE.Vector3(nx, 0, nz), new THREE.Vector3(0, 1, 0).applyAxisAngle(new THREE.Vector3(nx, 0, nz), d * 0.16))),
-  }));
-  const skiMesh = stuck.map(({ p, q }) => {
-    const m = new THREE.Mesh(skiG, skiM);
-    m.castShadow = true;
-    m.frustumCulled = false;
-    m.position.copy(p);
-    m.quaternion.copy(q);
-    root.add(m);
-    return m;
+
+  // ── LA OLA: el resto de la torta, que se cae atrás de él. El mismo bizcochuelo y el mismo yogur, enroscándose. ──
+  const curl = new THREE.CatmullRomCurve3(CURL.map(([a, b]) => new THREE.Vector3(a, b, 0))).getPoints(WR);
+  const waveG = keep(new THREE.BufferGeometry());
+  const waveP = new THREE.BufferAttribute(new Float32Array((WR + 1) * WC * 3), 3);
+  const waveF = new THREE.BufferAttribute(new Float32Array((WR + 1) * WC * 2), 2);
+  waveG.setAttribute('position', waveP);
+  waveG.setAttribute('aFrom', waveF);
+  waveG.setAttribute('aDeep', new THREE.BufferAttribute(new Float32Array((WR + 1) * WC), 1));
+  waveG.setIndex(index(WR, WC));
+  const wave = new THREE.Mesh(waveG, mat);
+  wave.frustumCulled = false;
+  wave.castShadow = wave.receiveShadow = true;
+  wave.visible = false;
+  root.add(wave);
+  const NL = 26;
+  const chunkG = keep(new THREE.IcosahedronGeometry(0.011, 2));
+  {
+    const p = chunkG.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      v.multiplyScalar(1 + 0.3 * lump(v.x * 3, v.y * 3, v.z * 3 + 0.1));
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    chunkG.computeVertexNormals();
+  }
+  const chunks = [cream, keep(new THREE.MeshStandardMaterial({ map: crumb, roughness: 0.9 }))].map((m) => {
+    const im = new THREE.InstancedMesh(chunkG, m, NL / 2);
+    im.frustumCulled = false;
+    im.castShadow = true;
+    im.visible = false;
+    root.add(im);
+    return im;
   });
+  const setWave = (s: number, k: number, t: number): void => {
+    wave.visible = k > 0.01;
+    chunks.forEach((c) => (c.visible = wave.visible));
+    if (!wave.visible) return;
+    const M0 = o.mid(s);
+    const H = o.half(s) * 1.5;
+    // Un marco por fila (a lo largo cambia la pendiente); a lo ancho se comparte.
+    for (let i = 0; i <= WR; i++) {
+      const c = curl[i];
+      const ss = s + c.x * (c.x < 0 ? 1 : k);
+      const n = normal(ss, o.mid(ss));
+      for (let j = 0; j < WC; j++) {
+        const x = (j / (WC - 1)) * 2 - 1;
+        // Los costados vienen más atrás y más bajos; la cresta late y se deshilacha.
+        const lag = -0.09 * x * x + 0.012 * Math.sin(x * 7 + t * 5) + 0.007 * Math.sin(x * 17 - t * 9);
+        const hi = k * (1 - 0.45 * x ** 4) * (0.92 + 0.13 * Math.sin(x * 5 - t * 6) + 0.07 * Math.sin(x * 13 + t * 11));
+        const q = i * WC + j;
+        point(ss + lag, lerp(o.mid(ss + lag), M0, 0.5) + x * H, v).addScaledVector(n, c.y * (c.y > 0 ? hi : 1) + 0.003 * lump(x, i * 0.05 + t, 0.4));
+        v.toArray(waveP.array, q * 3);
+        waveF.array[q * 2] = x * 1.4 + 0.3 * Math.sin(i * 0.3 + t);
+        waveF.array[q * 2 + 1] = i * 0.011 + t * 0.35;
+      }
+    }
+    waveP.needsUpdate = waveF.needsUpdate = true;
+    waveG.computeVertexNormals();
+    // Pedazos que ruedan adelante de la ola.
+    for (let i = 0; i < NL; i++) {
+      const h = Math.abs(Math.sin(i * 91.7) * 4375.8) % 1;
+      const u = (t * (1.1 + h) + h * 7) % 1;
+      const x = (((i * 0.618) % 1) * 2 - 1) * 0.92;
+      const ss = s - 0.09 * x * x + 0.02 + 0.04 * u;
+      point(ss, lerp(o.mid(ss), M0, 0.5) + x * H, v).addScaledVector(normal(ss, o.mid(ss)), k * (0.054 * (1 - u) ** 0.7 + 0.03 * Math.sin(u * Math.PI)));
+      const z = k * (0.35 + 0.8 * h) * Math.sin(Math.min(1, u * 5) * Math.PI * 0.5) * (1 - smooth(u, 0.8, 1));
+      chunks[i % 2].setMatrixAt(i >> 1, tmp.compose(v, new THREE.Quaternion().setFromEuler(new THREE.Euler(t * 9 + i, i, t * 5)), new THREE.Vector3(z, z, z)));
+    }
+    chunks.forEach((c) => (c.instanceMatrix.needsUpdate = true));
+  };
+
   // Huella: cada tramo es un par de cintas sueltas (en el aire o rodando se corta).
   const TR = 260;
   const trailG = keep(new THREE.BufferGeometry());
@@ -349,27 +454,14 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
     point,
     normal,
     splash,
-    rack,
-    skis(feet, dir, n, on = 1) {
-      const x = new THREE.Vector3().crossVectors(n, dir).normalize();
-      const z = new THREE.Vector3().crossVectors(x, n).normalize();
-      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, z));
-      skiMesh.forEach((m, i) => {
-        if (!feet[i]) return;
-        // Del yogur a los pies, saltando por el aire.
-        m.position.copy(stuck[i].p).lerp(v.copy(feet[i]).addScaledVector(z, 0.004), on);
-        m.position.y += 0.05 * Math.sin(on * Math.PI);
-        m.quaternion.copy(stuck[i].q).slerp(q, on);
-        lastFeet[i].copy(feet[i]);
-      });
-      lastSide = x;
+    wave: setWave,
+    feet(at, side) {
+      at.slice(0, 2).forEach((f, i) => lastFeet[i].copy(f));
+      lastSide = side;
     },
     frame(dt, p, spray) {
-      for (const i of Object.keys(p.gone)) popped[+i] = true;
-      if (!p.hits) for (const i of Object.keys(popped)) delete popped[+i];
-      setRocks(p.frame);
       trailT += dt;
-      if (p.up > 0 || p.tumble > 0) trailLast = null;
+      if (p.up > 0 || p.stuck > 0) trailLast = null;
       else if (trailT > 0.025) {
         trailT = 0;
         const cur = lastFeet.flatMap((f) => [-1, 1].flatMap((e) => {

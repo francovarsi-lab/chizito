@@ -384,10 +384,10 @@ export interface RivalSpec {
   absorb?: boolean;
 }
 
-/** HUEVO RE DURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
+/** HUEVO REDURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
 export const EGG: RivalSpec = {
   key: 'huevo',
-  name: 'HUEVO RE DURO',
+  name: 'EL HUEVO REDURO',
   cy: 0.044,
   body: [{ a: [0, 0.035], b: [0, 0.053], r: 0.0185 }],
   shell: { rx: 0.0195, ry: 0.026, rz: 0.0195 },
@@ -417,7 +417,7 @@ export const EGG: RivalSpec = {
 /** MONSTRUO DE QUINOA (nivel 3): enorme y compacto (recibe poco), brazos pesados y el poder de REARMARSE si no le pegan. */
 export const QUINOA: RivalSpec = {
   key: 'quinoa',
-  name: 'MONSTRUO DE QUINOA',
+  name: 'EL MONSTRUO DE QUINOA',
   cy: 0.04,
   body: [{ a: [0, 0.031], b: [0, 0.049], r: 0.027 }],
   shell: { rx: 0.03, ry: 0.027, rz: 0.025 },
@@ -433,7 +433,7 @@ export const QUINOA: RivalSpec = {
   carryGrams: 14,
   legKind: { power: 1.5, quick: 0.75 },
   armKind: 'heavy',
-  armorMul: 0.72,
+  armorMul: 0.78,
   absorb: true,
   faceAt: { mouth: 0.44, eyes: 0.67 },
   yaw: 0.58,
@@ -505,7 +505,7 @@ export function rivalFromSpec(spec: RivalSpec): FighterModel {
   };
 }
 
-/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO RE DURO, 3 MONSTRUO DE QUINOA. */
+/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO REDURO, 3 MONSTRUO DE QUINOA. */
 export function rivalFighter(level: number): FighterModel {
   if (level >= 3) return rivalFromSpec(QUINOA);
   if (level === 2) return rivalFromSpec(EGG);

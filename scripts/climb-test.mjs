@@ -37,7 +37,7 @@ try {
     return { ev, high, t: s.frame / 60, n: (k) => ev.filter((e) => e.type === k).length };
   };
   const calm = (s) => { s.nextDrop = 1e9; return s; };
-  const on = (w, s, i) => Object.assign(s, { on: i, slipped: true, a: w.holds[i].a, h: w.holds[i].h - K.hand, grip: 1, wait: 0, mv: null });
+  const on = (w, s, i) => Object.assign(s, { on: i, a: w.holds[i].a, h: w.holds[i].h - K.hand, grip: 1, wait: 0, mv: null });
   const seeds = Array.from({ length: 20 }, (_, i) => i + 1);
 
   // ── NINGÚN BOTÓN FALLA: de cualquier presa de cualquier torta, ↑ y ESPACIO llevan más arriba. ──
@@ -72,7 +72,7 @@ try {
   }
   // ── Jugarla ──
   const many = (opt, tries = 1) => {
-    const o = { won: 0, falls: 0, t: 0, slip: 0, hang: 0 };
+    const o = { won: 0, falls: 0, t: 0, hang: 0 };
     for (const q of seeds) {
       const [w, s] = mk(q);
       const bot = climber(w, { ...opt, seed: q });
@@ -87,7 +87,6 @@ try {
       o.falls += s.falls;
       o.t += s.frame / 60;
       o.hang += ev.filter((e) => e.type === 'hang').length / seeds.length;
-      o.slip += ev.filter((e) => e.type === 'slip').length === 1;
     }
     for (const k of ['won', 'falls', 't']) o[k] /= seeds.length;
     return o;
@@ -95,8 +94,7 @@ try {
   const show = (o) => `${(o.won * 100).toFixed(0)} % llega, ${o.falls.toFixed(1)} caídas, ${o.hang.toFixed(1)} sustos, ${o.t.toFixed(0)} s`;
   const good = many({ late: 8, rest: 0.98 }, 3);
   ok(good.won === 1 && good.falls < 2, `el que juega bien llega (${show(good)})`);
-  ok(good.t > 30 && good.t < 90, 'y no es un trámite');
-  ok(good.slip === seeds.length, 'resbala una sola vez');
+  ok(good.t > 20 && good.t < 90, `y no es un trámite (${good.t.toFixed(0)} s)`);
   const rushed = many({ rest: 0, dodge: false });
   ok(rushed.hang > good.hang + 0.5, `apurarse sin descansar ni mirar arriba se paga (${show(rushed)})`);
   const fast = many({ late: 8, rest: 0.98, leap: 0.4 }, 3);
@@ -151,25 +149,6 @@ try {
     ok(s3.phase === 'broken', 'sin hacer nada se rompe contra la mesa');
     C.respawnClimb(s3, w3);
     ok(s3.phase === 'climb' && w3.holds[s3.on].kind === 'palito' && s3.grip === 1, 'vuelve colgado del último palito');
-  }
-  // ── El resbalón ──
-  {
-    const slip = () => {
-      const [w, s] = mk();
-      const r = run(w, calm(s), climber(w), 60 * 200, (q) => q.phase === 'slip');
-      return [w, s, r];
-    };
-    const [w, s] = slip();
-    const from = s.h, i = s.on;
-    ok(w.holds[i].h / topY >= 0.75 && w.holds[i].h / topY < 0.8, `patina al 75 % (${((w.holds[i].h / topY) * 100).toFixed(0)} %)`);
-    let n = 0, jump = 0, low = s.h, h = s.h;
-    while (s.phase === 'slip' && n++ < 1000) { C.stepClimb(s, w, { lr: 0 }); jump = Math.max(jump, Math.abs(s.h - h)); h = s.h; low = Math.min(low, h); }
-    ok(n === C.SLIP_END && jump < 0.013 && from - low > 0.1, `la escena dura ${n} cuadros, cae ${((from - low) * 100).toFixed(0)} cm y la altura no salta (${jump.toFixed(4)})`);
-    ok(s.on === i && s.h === from && s.grip === 1, 'y sigue desde ahí mismo, con el agarre lleno');
-    const [w2, s2] = slip();
-    for (let k = 0; k < 40; k++) C.stepClimb(s2, w2, { lr: 0 });
-    C.stepClimb(s2, w2, { lr: 0, jump: true });
-    ok(s2.phase === 'climb' && Math.abs(s2.h - (w2.holds[s2.on].h - K.hand)) < 1e-9, 'ESPACIO la saltea');
   }
   // ── Lo que cae ──
   {

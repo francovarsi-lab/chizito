@@ -48,11 +48,10 @@ function materials(color: string) {
       roughness: 0.07,
       clearcoat: 1,
       clearcoatRoughness: 0.04,
-      transmission: cola ? 0.55 : 0.35,
-      thickness: 0.018,
-      attenuationColor: new THREE.Color(cola ? '#5a1e08' : color),
-      attenuationDistance: cola ? 0.006 : 0.02,
-      ior: 1.5,
+      // Sin `transmission`: con un solo material así en cuadro, three dibuja la escena ENTERA otra vez por cuadro. La luz de adentro
+      // se imita con un brillo propio del color.
+      emissive: new THREE.Color(cola ? '#5a1e08' : color),
+      emissiveIntensity: cola ? 0.35 : 0.22,
     });
     candyMats.set(color, candy);
   }

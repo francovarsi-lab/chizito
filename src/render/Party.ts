@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { broccoliMaterial, broccoliPile } from '../assets/procedural/broccoli';
+import { paint } from '../util/merge';
 import { mulberry32 } from '../util/noise';
 import { ROOM } from './Room';
 
@@ -38,10 +39,18 @@ export function buildParty(): Party {
   const pinMat = new THREE.MeshPhysicalMaterial({ color: '#e8476a', roughness: 0.3, clearcoat: 0.8 });
   const pinGeo = new THREE.SphereGeometry(0.009, 16, 12);
   const stringMat = new THREE.MeshStandardMaterial({ color: '#f4ede4', roughness: 0.8 });
-  const flagMats = PASTEL.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.6, sheen: 0.4, side: THREE.DoubleSide }));
+  // Los 140 banderines son UNA malla (eran 140 dibujos por cuadro); el vaivén lo hace la placa: `sway` = 1 en la punta que cuelga.
+  const swayT = { value: 0 };
+  const flagMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
+  flagMat.onBeforeCompile = (sh) => {
+    sh.uniforms.swayT = swayT;
+    sh.vertexShader = `uniform float swayT; attribute float sway;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.z += sway * 0.006 * (0.5 + 0.5 * sin(swayT * 1.4 + position.x * 5.0));');
+  };
+  const flags: THREE.BufferGeometry[] = [];
   const flagGeo = new THREE.BufferGeometry();
   // Banderín triangular (cuelga desde el hilo, punta abajo), con un leve pliegue al medio.
   flagGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.024, 0, 0, 0, 0, 0.004, 0, -0.058, 0, 0, 0, 0.004, 0.024, 0, 0, 0, -0.058, 0], 3));
+  flagGeo.setAttribute('sway', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 1));
   flagGeo.computeVertexNormals();
   garlands.forEach(([a, b, sag], gi) => {
     const pts: THREE.Vector3[] = [];
@@ -67,20 +76,16 @@ export function buildParty(): Party {
       pivot.position.copy(p);
       pivot.rotation.y = Math.atan2(-tan.z, tan.x);
       pivot.rotation.z = Math.atan2(tan.y, Math.hypot(tan.x, tan.z));
-      const flag = new THREE.Mesh(flagGeo, flagMats[(i + gi * 2) % flagMats.length]);
-      pivot.add(flag);
-      group.add(pivot);
-      const ph = rnd() * 6;
-      animated.push((time) => {
-        // Se mece apenas y sólo hacia adelante (atrás está la pared).
-        flag.rotation.x = -(0.5 + 0.5 * Math.sin(time * 1.4 + ph + i * 0.35)) * 0.1;
-      });
+      pivot.updateMatrix();
+      flags.push(paint(flagGeo.clone().applyMatrix4(pivot.matrix), PASTEL[(i + gi * 2) % PASTEL.length]));
+      rnd(); // (se usaba acá: sacarlo cambiaría todo lo sorteado después)
     }
   });
+  group.add(new THREE.Mesh(mergeGeometries(flags), flagMat));
+  animated.push((time) => (swayT.value = time));
 
-  // ── Globos de helio SUELTOS: flotan contra el techo con el hilo colgando (antes estaban atados a la mesa, sin sentido). Dos ya
-  //    medio desinflados flotan más abajo. Derivan despacio; el hilo cuelga recto con un leve vaivén. Uno anda cerca de la vela
-  //    de la torta (la historia: el helio que se prende fuego). ──
+  // ── Globos de helio SUELTOS: contra el techo y FUERA de la mesa (en las esquinas y contra las paredes), con el hilo colgando. El único
+  //    que anda por arriba es el de la vela de la torta (la historia: el helio que se prende fuego). ──
   const knotGeo = new THREE.ConeGeometry(0.006, 0.01, 10);
   const stringGeo = new THREE.CylinderGeometry(0.0009, 0.0009, 1, 4);
   stringGeo.translate(0, -0.5, 0); // cuelga desde el nudo
@@ -89,14 +94,14 @@ export function buildParty(): Party {
   const ceil = ROOM.ceilingY;
   // [x, z, alto del centro, largo del hilo, color]
   const loose: [number, number, number, number, string][] = [
-    [-2.4, -3.6, ceil - 0.075, 0.95, PASTEL[2]],
-    [-2.25, -3.75, ceil - 0.08, 0.9, PASTEL[1]],
-    [-0.6, -2.4, ceil - 0.075, 1.0, PASTEL[4]],
-    [0.9, -3.9, ceil - 0.078, 0.85, PASTEL[0]],
+    [-3.45, -3.6, ceil - 0.075, 0.95, PASTEL[2]],
+    [-3.3, -3.25, ceil - 0.08, 0.9, PASTEL[1]],
+    [-3.4, -1.2, ceil - 0.075, 1.0, PASTEL[4]],
+    [3.45, -4.0, ceil - 0.078, 0.85, PASTEL[0]],
     [1.75, -3.35, ceil - 0.08, 0.8, PASTEL[3]],
-    [2.6, -1.2, ceil - 0.076, 0.9, PASTEL[2]],
-    [-1.8, -1.0, 1.05, 0.62, PASTEL[3]],
-    [1.3, -1.9, 0.92, 0.55, PASTEL[1]],
+    [3.4, -0.9, ceil - 0.076, 0.9, PASTEL[2]],
+    [-2.2, 0.95, ceil - 0.08, 0.62, PASTEL[3]],
+    [1.6, 1.1, ceil - 0.076, 0.55, PASTEL[1]],
   ];
   loose.forEach(([x, z, y, len, color]) => {
     const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.1, sheen: 0.3 });
@@ -311,24 +316,19 @@ export function buildParty(): Party {
   //    arma el chizito y de la torta: vasos (algunos dados vuelta), pilas de servilletas y platos (se suben de un salto),
   //    cajitas de jugo, torres de vasos y CHARCOS de jugo (pegajosos). En la aventura son el mapa. ──
   const t2 = ROOM.table;
-  const cupMat = new THREE.MeshPhysicalMaterial({ color: '#fdfdfd', roughness: 0.35, clearcoat: 0.4 });
-  const stripeMats = ['#e8323c', '#2f9fd4', '#7ae582', '#b388ff', '#ffd23f'].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4 }));
+  const printed = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }); // lo de cotillón: el color va en la malla
+  const stripes = ['#e8323c', '#2f9fd4', '#7ae582', '#b388ff', '#ffd23f'];
   const cupGeo = new THREE.CylinderGeometry(0.036, 0.026, 0.09, 28, 1, true);
   const cupDown = new THREE.CylinderGeometry(0.026, 0.036, 0.09, 28);
   const stripeGeo = new THREE.CylinderGeometry(0.0345, 0.0305, 0.03, 28, 1, true);
   const stripeDown = new THREE.CylinderGeometry(0.0305, 0.0345, 0.03, 28, 1, true);
+  const cups = [false, true].map((up) => stripes.map((c) => mergeGeometries([paint((up ? cupDown : cupGeo).clone(), '#fdfdfd'), paint((up ? stripeDown : stripeGeo).clone(), c)]).translate(0, 0.045, 0)));
   const cup = (x: number, z: number, upside: boolean, y = 0): void => {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(upside ? cupDown : cupGeo, cupMat);
-    body.position.y = 0.045;
-    const stripe = new THREE.Mesh(upside ? stripeDown : stripeGeo, stripeMats[Math.floor(rnd() * stripeMats.length)]);
-    stripe.position.y = 0.045;
-    g.add(body, stripe);
+    const g = new THREE.Mesh(cups[Number(upside)][Math.floor(rnd() * stripes.length)], printed);
     g.position.set(x, y, z);
     g.userData.adv = upside ? 'whole' : y > 0 ? '' : 'push';
     group.add(g);
   };
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   // Servilletas de cumpleaños: pila de cuadrados finitos, cada uno un poco girado, con borde de color y confeti impreso.
   const napC = document.createElement('canvas');
   napC.width = napC.height = 128;
@@ -365,19 +365,15 @@ export function buildParty(): Party {
     group.add(m);
   };
   // Cajita de jugo con su sorbete doblado (si no, eran prismas de colores que no se entendían).
-  const strawMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
   const juice = (x: number, z: number, color: string): void => {
-    const g = new THREE.Group();
-    const b = new THREE.Mesh(boxGeo, new THREE.MeshPhysicalMaterial({ color, roughness: 0.5, clearcoat: 0.3 }));
-    b.scale.set(0.04, 0.1, 0.06);
-    b.position.y = 0.05;
-    const label = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: '#fff6d8', roughness: 0.6 }));
-    label.scale.set(0.0405, 0.04, 0.045);
-    label.position.y = 0.055;
-    const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.045, 10), strawMat);
-    straw.position.set(0.008, 0.12, 0.012);
-    straw.rotation.z = -0.25;
-    g.add(b, label, straw);
+    const g = new THREE.Mesh(
+      mergeGeometries([
+        paint(new THREE.BoxGeometry(0.04, 0.1, 0.06).translate(0, 0.05, 0), color),
+        paint(new THREE.BoxGeometry(0.0405, 0.04, 0.045).translate(0, 0.055, 0), '#fff6d8'),
+        paint(new THREE.CylinderGeometry(0.0022, 0.0022, 0.045, 10).rotateZ(-0.25).translate(0.008, 0.12, 0.012), '#ffffff'),
+      ]),
+      printed,
+    );
     g.userData.adv = 'push';
     g.position.set(x, 0, z);
     g.rotation.y = rnd() * Math.PI;
@@ -392,7 +388,7 @@ export function buildParty(): Party {
     !(Math.abs(x + ROOM.cx) < 0.75 && z > -1.1) && Math.hypot(x + ROOM.cx - CAKE.x, z - CAKE.z) > CAKE.r + 0.25 && Math.abs(x) < t2.halfW - 0.12 && z > t2.zBack + 0.12 && z < t2.zFront - 0.1 && placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) > r + pr + 0.12);
   // PLATOS DE BRÓCOLI a lo largo de la mesa: los mismos que se pelean después, acá tirados y sin alma. Sólidos (tapan de la vista).
   const vegMat = broccoliMaterial();
-  const piles = [1, 2, 3].map((s) => broccoliPile(s, 0.085));
+  const piles = [1, 2, 3].map((s) => broccoliPile(s, 0.085, 2));
   const spots: [number, number][] = [[-1.25, -0.42], [-2.35, -1.75], [-0.75, -1.5], [0.15, -0.6], [0.4, -2.35], [-1.35, -2.75], [1.3, -1.35], [-0.35, -3.6], [1.35, -2.75], [2.45, -1.2], [-2.4, -3.4]];
   spots.forEach(([x, z], i) => {
     const g = new THREE.Group();

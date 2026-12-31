@@ -190,11 +190,13 @@ const FIGHT = {
 	recoverMax: 34,
 	/** Cuadros entre dos golpes seguidos (y nunca dos a la vez). */
 	strikeGap: 16,
-	/** Golpes sin pausa (cada uno arranca antes de `window` cuadros del anterior): daño × (1 − step · seguidos), piso `min`. */
+	/** Golpes sin pausa (cada uno arranca antes de `window` cuadros del anterior): daño × (1 − step · seguidos), piso `min`.
+	*  El chupetín y la aceituna tardan más en dar cada golpe: su ventana es `slow` veces más larga. */
 	repeat: {
 		window: 75,
-		step: .2,
-		min: .45
+		slow: 1.35,
+		step: .25,
+		min: .35
 	},
 	/** T3. Mantener el botón del cuadrante: soltar antes de `quick` = RÁPIDO (daño × quickMul, carga × quickArc); mantener =
 	*  CARGADO (1 → fullMul hasta `max` cuadros; la carga completa rompe la guardia). */
@@ -314,6 +316,8 @@ const FIGHT = {
 	/** Escudo de frente: si está a menos de `shieldFront` del frente no se mueve; a más de `shieldBack`, se da vuelta. */
 	shieldFront: .35,
 	shieldBack: 2.2,
+	/** Daño al rival que quedó ABIERTO después de su propio ataque: el momento de pegar. */
+	open: 1.5,
 	/** Cuadros que se recuerda un botón apretado antes de poder golpear. */
 	buffer: 9,
 	/** m/s de envión del cuerpo al SOLTAR el golpe (no al cargarlo: mientras carga, el peso va atrás). */
@@ -474,7 +478,7 @@ const FIGHT = {
 *  queso    TU CHIZITO: NUBE DE QUESO, sopla el polvito naranja de su cáscara: marea al rival si está cerca.
 *  Cada rival tiene DOS (media barra / llena): EL BROCOLOCO arbolitos (tira ramitos de la copa) / RAÍCES (brotan de la tabla bajo el rival: se salta o se sale);
 *  HUEVO rodada / cáscaras (se descascara y las tira en abanico); QUINOA rearme / avalancha (ola de granos por la tabla: se salta).
-*  rodada   HUEVO RE DURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
+*  rodada   HUEVO REDURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
 */
 const POWERS = {
 	queso: {
@@ -634,34 +638,34 @@ const JELLY = {
 /** Rival: cuán bien juega el brócoli en cada nivel. */
 const AI_LEVELS = [
 	{
-		reaction: 30,
-		guard: .1,
+		reaction: 26,
+		guard: .15,
 		aggression: .035,
 		jump: .002,
 		retreat: .2,
 		chain: 0,
-		think: 16,
-		cut: .08
+		think: 13,
+		cut: .07
 	},
 	{
-		reaction: 15,
-		guard: .36,
+		reaction: 20,
+		guard: .22,
 		aggression: .05,
 		jump: .004,
 		retreat: .3,
 		chain: .06,
-		think: 11,
-		cut: .25
+		think: 15,
+		cut: .1
 	},
 	{
-		reaction: 11,
-		guard: .45,
+		reaction: 16,
+		guard: .3,
 		aggression: .065,
 		jump: .006,
 		retreat: .35,
 		chain: .09,
-		think: 9,
-		cut: .32
+		think: 13,
+		cut: .14
 	}
 ];
 //#endregion
@@ -1480,6 +1484,30 @@ MOVES.derrumbe = {
 		}
 	]
 };
+/**
+* SU TURNO Y EL TUYO (Franco: "son muy rápidos y muy precisos… no requiere habilidad"): todo ataque AVISA el tiempo que tarda una persona en
+* verlo y reaccionar (el brazo se queda atrás, cargado) y después de pegar o pifiar el rival queda ABIERTO lo que se tarda en contestarle
+* (`FIGHT.open`). Lo que se alarga es el aviso y la vuelta: el golpe en sí sale igual de rápido.
+*/
+const TELL = {
+	zanahoriazo: 27,
+	doble: 27,
+	pinchazo: 29,
+	latigo: 31,
+	canon: 26,
+	barrido: 27
+};
+const OPEN = 46;
+for (const mv of Object.values(MOVES)) {
+	const [first, last] = [mv.hits[0].from, mv.hits[mv.hits.length - 1].to];
+	const back = Math.max(...mv.keys.map((k) => k.t).filter((t) => t < first));
+	const wait = Math.max(0, (TELL[mv.id] ?? 0) - first);
+	const rest = Math.max(1, OPEN / (mv.total - last));
+	const at = (t) => Math.round(t <= back ? t * (1 + wait / back) : t <= last ? t + wait : last + wait + (t - last) * rest);
+	for (const h of mv.hits) [h.from, h.to] = [at(h.from), at(h.to)];
+	for (const k of mv.keys) k.t = at(k.t);
+	mv.total = at(mv.total);
+}
 /** Ataques de cada rival (por nombre del modelo). */
 const RIVAL_MOVES = {
 	"EL BROCOLOCO": [
@@ -1488,8 +1516,8 @@ const RIVAL_MOVES = {
 		"cabezazo",
 		"pisoton"
 	],
-	"HUEVO RE DURO": ["pinchazo", "latigo"],
-	"MONSTRUO DE QUINOA": [
+	"EL HUEVO REDURO": ["pinchazo", "latigo"],
+	"EL MONSTRUO DE QUINOA": [
 		"canon",
 		"mazazo",
 		"barrido",
@@ -1551,7 +1579,7 @@ function aiInput(s, mem, who = 1) {
 			mem.left = 18 + Math.floor(rnd(mem) * 14);
 		}
 	}
-	if (readable && !dodge && mem.left <= 0 && me.stun <= 0 && near < reach * 1.8 && rnd(mem) < (mem.level === 1 ? .14 : .18 + .05 * mem.level)) {
+	if (readable && !dodge && mem.left <= 0 && me.stun <= 0 && near < reach * 1.8 && rnd(mem) < (mem.level === 1 ? .24 : .18 + .05 * mem.level)) {
 		mem.doing = "guard";
 		mem.left = 22 + Math.floor(rnd(mem) * 16);
 	}
@@ -1693,7 +1721,7 @@ function rivalDecide(s, mem, who, near, dir) {
 		return { x: -dir };
 	}
 	if (foe.lock > 12 && !inReach.length && near < .12) return { x: dir };
-	if (foe.limbs.some((q) => q.phase === "windup" || q.phase === "strike") && near < .085 && rnd(mem) < .06 + .04 * mem.level + (foe.repeat >= 1 ? .25 : 0)) {
+	if (foe.limbs.some((q) => q.phase === "windup" || q.phase === "strike") && slow <= 12 && near < .085 && rnd(mem) < .06 + .04 * mem.level + (foe.repeat >= 1 ? .25 : 0)) {
 		mem.doing = "guard";
 		mem.left = 16 + Math.floor(rnd(mem) * 12);
 		return {
@@ -3316,7 +3344,7 @@ function stepFighter(m, i, inp) {
 		if (f.strikeCool <= 0 && f.lock <= 0 || combo) {
 			const k = pickLimb(f, f.buffer.kind, !!combo, f.buffer.quad);
 			if (k >= 0) {
-				f.repeat = m.frame - f.lastStrikeF < FIGHT.repeat.window ? f.repeat + (combo ? 0 : 1) : 0;
+				f.repeat = m.frame - f.lastStrikeF < FIGHT.repeat.window * (f.model.limbs[k].rigid || f.model.limbs[k].kind === "heavy" ? FIGHT.repeat.slow : 1) ? f.repeat + (combo ? 0 : 1) : 0;
 				f.lastStrikeF = m.frame;
 				startStrike(m, i, k, f.buffer.kind, combo, f.model.limbs[k].rigid ? "normal" : f.buffer.move);
 				f.limbs[k].worn = Math.max(FIGHT.repeat.min, 1 - FIGHT.repeat.step * f.repeat) * (f.blind > 0 ? f.blindMul : 1);
@@ -3822,6 +3850,9 @@ function applyHit(m, i, k, j, px, py, speed, shield, blockedBy) {
 	if (chain === "CONTRA") dmg *= FIGHT.chain.mul.CONTRA;
 	else if (chain) dmg *= Math.max(FIGHT.chain.floor, 1 - FIGHT.chain.scale * (a.chain?.n ?? 1));
 	dmg *= s.worn * s.power;
+	const own = b.mv && MOVES[b.mv.id].hits.at(-1);
+	const open = !!own && b.mv.t > own.to && s.worn >= FIGHT.bleed.minWorn;
+	if (open) dmg *= FIGHT.open;
 	if (b.juggle >= 0 && !b.grounded) dmg *= FIGHT.upper.juggle[Math.min(b.juggle, FIGHT.upper.juggle.length - 1)];
 	const fromFront = Math.sign(a.x - b.x || 1) === b.facing;
 	const blocked = blockedBy !== null;
@@ -3847,7 +3878,7 @@ function applyHit(m, i, k, j, px, py, speed, shield, blockedBy) {
 			});
 		}
 	}
-	const absorbed = !!b.model.absorb && blockedBy === null && !shield && s.power < FIGHT.grains.burstPower && kind !== "heavy" && !l.rigid;
+	const absorbed = !!b.model.absorb && !open && blockedBy === null && !shield && s.power < FIGHT.grains.burstPower && (kind !== "heavy" && !l.rigid || s.worn < FIGHT.bleed.minWorn);
 	if (absorbed) {
 		dmg *= FIGHT.grains.absorb;
 		const thin = kind === "cut";
@@ -3912,11 +3943,13 @@ function applyHit(m, i, k, j, px, py, speed, shield, blockedBy) {
 			t: FIGHT.chain.window
 		};
 		b.chain = null;
-		b.squat = 0;
-		b.stun = b.wall > 0 ? 0 : Math.round(FIGHT.hitstun.base + FIGHT.hitstun.k * dmg);
-		if (b.wall <= 0) interrupt(b);
-		b.buffer = null;
-		b.mv = null;
+		if (!(!!b.mv && !open && s.worn < FIGHT.bleed.minWorn && kind !== "heavy")) {
+			b.squat = 0;
+			b.stun = b.wall > 0 ? 0 : Math.round(FIGHT.hitstun.base + FIGHT.hitstun.k * dmg);
+			if (b.wall <= 0) interrupt(b);
+			b.buffer = null;
+			b.mv = null;
+		}
 		if (kind === "heavy") {
 			b.dizzy += dmg;
 			if (b.dizzy >= FIGHT.dizzyMax) {
@@ -3974,7 +4007,7 @@ function applyHit(m, i, k, j, px, py, speed, shield, blockedBy) {
 	a.lock = Math.max(a.lock, FIGHT.hitLock);
 	a.combo = m.frame - a.lastHit < FIGHT.comboWindow && !blocked ? a.combo + 1 : 1;
 	a.lastHit = m.frame;
-	m.hitstop = Math.min(FIGHT.hitstop.max, Math.round(FIGHT.hitstop.base + FIGHT.hitstop.k * dmg));
+	m.hitstop = Math.min(FIGHT.hitstop.max, Math.round(FIGHT.hitstop.base + FIGHT.hitstop.k * dmg) + (open && !blocked ? 3 : 0));
 	m.events.push({
 		type: "hit",
 		by: i,
@@ -3988,7 +4021,8 @@ function applyHit(m, i, k, j, px, py, speed, shield, blockedBy) {
 		speed,
 		combo: a.combo,
 		heavy: kind === "heavy",
-		chain: blocked ? null : chain
+		chain: blocked ? null : chain,
+		open: open && !blocked
 	});
 }
 /** Los cuerpos no se atraviesan (las extremidades sí pasan por delante y por detrás). */
@@ -4545,10 +4579,10 @@ function broccoliFighter(_level = 1) {
 		moves: RIVAL_MOVES["EL BROCOLOCO"]
 	};
 }
-/** HUEVO RE DURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
+/** HUEVO REDURO (nivel 2): pelado y gelatinoso, brazos LARGOS de espárrago (más alcance) y menos defensa. */
 const EGG = {
 	key: "huevo",
-	name: "HUEVO RE DURO",
+	name: "EL HUEVO REDURO",
 	cy: .044,
 	body: [{
 		a: [0, .035],
@@ -4652,7 +4686,7 @@ const EGG = {
 /** MONSTRUO DE QUINOA (nivel 3): enorme y compacto (recibe poco), brazos pesados y el poder de REARMARSE si no le pegan. */
 const QUINOA = {
 	key: "quinoa",
-	name: "MONSTRUO DE QUINOA",
+	name: "EL MONSTRUO DE QUINOA",
 	cy: .04,
 	body: [{
 		a: [0, .031],
@@ -4739,7 +4773,7 @@ const QUINOA = {
 		quick: .75
 	},
 	armKind: "heavy",
-	armorMul: .72,
+	armorMul: .78,
 	absorb: true,
 	faceAt: {
 		mouth: .44,
@@ -4853,7 +4887,7 @@ function rivalFromSpec(spec) {
 		absorb: spec.absorb
 	};
 }
-/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO RE DURO, 3 MONSTRUO DE QUINOA. */
+/** El rival de cada nivel: 1 EL BROCOLOCO, 2 HUEVO REDURO, 3 MONSTRUO DE QUINOA. */
 function rivalFighter(level) {
 	if (level >= 3) return rivalFromSpec(QUINOA);
 	if (level === 2) return rivalFromSpec(EGG);

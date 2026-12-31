@@ -180,6 +180,7 @@ async function main() {
   let song: (() => SoundId) | null = null;
   void adventure.then((a) => (song = a.song)).catch(() => undefined);
   const frame = (dt: number) => {
+    if (stage.holding) return;
     if (!window.__fight?.isOpen()) {
       audio.musicOn(song ? song() : 'musica-cumple');
     }
@@ -202,14 +203,14 @@ async function main() {
   };
 
   // ── Intro: plano general de la mesa con el título; un clic o una tecla viaja hasta el chizito. ──
-  const INTRO_SHOT = { position: new THREE.Vector3(-0.08, 0.64, 1.22), target: new THREE.Vector3(0.03, 0.14, -0.55), focalLength: 26 };
+  const INTRO_SHOT = { position: new THREE.Vector3(2.2, 0.95, 1.4), target: new THREE.Vector3(2.35, 0.32, -1.6), focalLength: 26 };
   let title: Title | null = null;
   let started = false;
   const startIntro = () => {
     interaction.enabled = false;
     rig.startIntro(INTRO_SHOT);
     document.getElementById('help')?.classList.add('hidden');
-    title = new Title(['CUMPLE', 'AÑITO']);
+    title = new Title('CUMPLEAÑITO');
   };
   const startGame = () => {
     if (started) return;
@@ -269,7 +270,7 @@ async function main() {
   // Shaders del constructor compilados en paralelo (KHR_parallel_shader_compile) mientras se ve el cargador,
   // así el primer cuadro no se traba. Tope de 4 s por si el driver nunca avisa.
   await Promise.race([
-    stage.renderer.compileAsync(stage.scene, stage.camera).catch(() => undefined),
+    stage.compile(),
     new Promise((r) => window.setTimeout(r, 4000)),
   ]);
   document.body.classList.add('ready');

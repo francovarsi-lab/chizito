@@ -17,7 +17,7 @@ import { GROUND, type FightSet } from './stage';
 /** vela · pies · silueta: a oscuras. revela · canta · poder · fuerza: el rival. mira · pantalones · pinas: tu chizito. vs: los dos. */
 type Shot = 'vela' | 'pies' | 'silueta' | 'revela' | 'canta' | 'poder' | 'fuerza' | 'mira' | 'pantalones' | 'pinas' | 'vs';
 interface Take { at: number; shot: Shot; /** Lo que se canta (subtítulo). */ text?: string }
-interface Cues { name: string; tag: string; song: SoundId; color: number; /** Lo que dice a oscuras. */ dark: string; voice: SoundId; takes: Take[]; end: number }
+interface Cues { name: string; tag: string; song: SoundId; color: number; /** Lo que dice a oscuras. */ dark: string; voice: SoundId; takes: Take[]; end: number; /** Entre rounds: [s, 0 tu chizito | 1 el rival, lo que dice]. */ chat?: [number, 0 | 1, string][][] }
 
 /** Segundos de la canción. `revela` cae en el instante en que canta quién es; `end`, donde arranca el estribillo o la estrofa. */
 export const SONG_CUES: Record<number, Cues> = {
@@ -39,8 +39,12 @@ export const SONG_CUES: Record<number, Cues> = {
     ],
   },
   2: {
-    name: 'HUEVO RE DURO', tag: 'diez minutos de hervor, cero piedad', song: 'musica-huevo', color: 0xffe9b0,
-    dark: 'Diez minutos hirviendo… y ni me rajé.', voice: 'huevo-frase1', end: 12.24,
+    name: 'EL HUEVO REDURO', tag: 'doce minutos de hervor, cero piedad', song: 'musica-huevo', color: 0xffe9b0,
+    dark: 'A él lo hierven cinco minutos. A mí, doce.', voice: 'huevo-frase1', end: 12.24,
+    chat: [
+      [[0.7, 1, '¿Qué vas a saber vos? ¡Sos un chizito!'], [2.6, 0, 'Y vos sos puro cascarón.']],
+      [[0.7, 1, 'Con las mujeres vos no podés. Es sólo lástima, bro.']],
+    ],
     takes: [
       { at: 0, shot: 'vela' },
       { at: 1.2, shot: 'pies' },
@@ -54,8 +58,8 @@ export const SONG_CUES: Record<number, Cues> = {
     ],
   },
   3: {
-    name: 'MONSTRUO DE QUINOA', tag: 'diez mil granos · se reagrupa y te tira un tsunami', song: 'musica-quinoa', color: 0xf0dfb0,
-    dark: 'Somos diez mil… y te estamos mirando.', voice: 'quinoa-frase1', end: 17,
+    name: 'EL MONSTRUO DE QUINOA', tag: 'diez mil granos · se reagrupa y te tira un tsunami', song: 'musica-quinoa', color: 0xf0dfb0,
+    dark: 'Somos un montón.', voice: 'quinoa-frase1', end: 17,
     takes: [
       { at: 0, shot: 'vela' },
       { at: 2, shot: 'pies' },

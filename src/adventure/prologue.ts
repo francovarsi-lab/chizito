@@ -1,8 +1,7 @@
 /**
- * LA PELÍCULA DEL PRINCIPIO: los chizitos esperan en la mesa mientras en la cocina los padres jipis le dicen que no al tío nostálgico;
- * discuten, y lo que sobra va a la basura: ése es el destino. Pasan las horas, nadie los toca; escuchan lo del café («crudos, nadie;
- * tostados, todos») y entienden: hay que tostarse. ¿De dónde sacan fuego?
- * Una lista de planos (`takes`), cada uno con lo que se dice; la cocina es un decorado aparte (`kitchen.ts`).
+ * LA PELÍCULA DEL PRINCIPIO: un cumpleaños sano; llega el tío con chizitos y los padres jipis aceptan un solo bowl, lejos del nene. El nene
+ * los mira y dice «iu»; huele el café que tuesta el padre (nadie lo explica) y dice «mmm». Los chizitos sacan la cuenta: hay que tostarse.
+ * Pasa todo seguido, en el momento: no avanzan las horas. Una lista de planos (`takes`); la cocina es un decorado aparte (`kitchen.ts`).
  */
 import * as THREE from 'three';
 import { CONFIG } from '../config';
@@ -13,7 +12,7 @@ import { ROOM } from '../render/Room';
 import type { IntroShot } from '../render/CameraRig';
 import type { Game } from '../creature/fight/mount';
 import { glowTexture } from './candle';
-import { buildKid, type KidView } from './kid';
+import { buildKid, type KidPose, type KidView } from './kid';
 import { buildKitchen, KITCHEN, neckline, type KitchenAct } from './kitchen';
 import { crowdOf, createShots } from './shots';
 
@@ -47,7 +46,7 @@ const { lerp, clamp, smoothstep: sm } = THREE.MathUtils;
 export interface FilmSet {
   kitchen: ReturnType<typeof buildKitchen>;
   kid: KidView;
-  ready: Promise<void>;
+  ready: Promise<unknown>;
 }
 export function prepareSet(g: Game): FilmSet {
   const kitchen = buildKitchen(g.stage.scene);
@@ -58,14 +57,14 @@ export function prepareSet(g: Game): FilmSet {
   kid.plate.position.set(-0.47, 0, -0.52);
   g.stage.scene.add(kid.root, kid.plate);
   for (const o of [kid.root, kid.plate, kitchen.root]) o.visible = false;
-  const warm = (): void => {
+  const warm = (): Promise<unknown> => {
     // Texturas y shaders arriba de la placa antes de que haga falta.
     for (const o of [kid.root, kitchen.root])
       o.traverse((m) => {
         const map = ((m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
         if (map) g.stage.renderer.initTexture(map);
       });
-    void g.stage.renderer.compileAsync(g.stage.scene, g.stage.camera).catch(() => undefined);
+    return g.stage.compile();
   };
   return { kitchen, kid, ready: Promise.all([kitchen.ready, kid.ready]).then(warm) };
 }
@@ -98,6 +97,8 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
   scene.updateMatrixWorld(true);
 
   const shots = createShots(g);
+  /** De dónde sale la cámara: el plano del título. */
+  const from0 = { eye: cam.position.clone(), look: cam.getWorldDirection(V(0, 0, 0)).multiplyScalar(3).add(cam.position), lens: cam.getFocalLength() };
   const crowd = crowdOf(scene);
   const B = crowd.at.clone().setY(0);
   const cake = scene.getObjectByName('torta')!;
@@ -110,22 +111,17 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
   const black = document.createElement('div');
   black.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0';
   ui.root.prepend(black);
-  const clockEl = document.createElement('div');
-  clockEl.style.cssText = 'position:absolute;right:7vw;top:15vh;font:400 clamp(54px,8.4vw,132px)/1 var(--display);color:#fff8ec;text-shadow:0 .04em .16em #0008;opacity:0;transition:opacity .25s';
-  ui.root.append(clockEl);
 
-  const act: KitchenAct = { chop: false, stab: 0, uncle: 0, sad: 0, momNo: 0, dadNo: 0, shove: 0, point: 0, trash: 0, pour: 0, roast: 0, fire: 0 };
-  /** La hora de la mesa: 0 = mañana, 1 = atardecer (el sol gira, baja y se pone naranja). */
-  const day = (k: number, dim = 0): void => {
-    const a = lerp(-0.5, 0.95, k);
-    const h = lerp(1.05, 0.42, k);
+  const act: KitchenAct = { chop: false, stab: 0, uncle: 0, sad: 0, momNo: 0, shove: 0, pour: 0, roast: 0, fire: 1 };
+  /** La mesa a la mañana; `dim` baja la luz para que se lea una llama. */
+  const day = (dim = 0): void => {
     sun.target.position.copy(B);
-    sun.position.copy(B).add(V(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)).multiplyScalar(1.5));
-    sun.color.copy(light.color).lerp(new THREE.Color('#ff9a4a'), sm(k, 0.45, 1));
-    sun.intensity = light.sun * lerp(1, 0.75, k) * (1 - dim);
-    scene.environmentIntensity = light.env * lerp(1, 0.42, sm(k, 0.3, 1)) * (1 - 0.75 * dim);
+    sun.position.copy(B).add(V(-0.36, 1.3, 0.65));
+    sun.color.copy(light.color);
+    sun.intensity = light.sun * (1 - dim);
+    scene.environmentIntensity = light.env * (1 - 0.75 * dim);
     scene.backgroundIntensity = light.bg * (1 - 0.8 * dim);
-    stage.vignette.darkness = light.vig + 0.18 * sm(k, 0.3, 1) + 0.15 * dim;
+    stage.vignette.darkness = light.vig + 0.2 * dim;
   };
   const ext = (r: number): void => {
     const c = sun.shadow.camera;
@@ -158,99 +154,91 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
     shots.focus(at.clone().addScaledVector(out, 0.01), 0.5);
   };
   const seat = V(kid.root.position.x, 0, kid.root.position.z);
-  const kidDo = (dt: number, hand: THREE.Vector3 | null, curl: number, eat = -1): void => {
-    kid.update(dt, { look: hand ?? kid.plate.position, mood: 'eat', reach: hand, reachRate: 30, curl, hang: 1, eat, lean: 0.5 });
-  };
-  const over = crowd.at.clone().add(V(-0.02, 0.215, 0));
-  const plate = kid.plate.position.clone().add(V(0, 0.2, 0));
-
-  /** Las horas: mismo encuadre, otra luz. `f` mueve la mano del nene. */
-  const hours = (hour: string, k0: number, k1: number, hand: (u: number) => [THREE.Vector3 | null, number], jump: (u: number) => number): Take['draw'] => (u, t, dt, cut) => {
-    if (cut) {
-      clockEl.textContent = hour;
-      clockEl.style.opacity = '1';
-      play('latido', 0.9);
-    }
-    day(lerp(k0, k1, u));
-    shots.to(V(0.13 - 0.03 * u, 0.135, 0.12), V(-0.31, 0.075, -0.42), 4, 30, dt, cut);
-    shots.focus(crowd.at, 5);
-    const [h, curl] = hand(u);
+  const kidDo = (dt: number, p: Partial<KidPose>): void => {
     kid.root.visible = true;
-    kidDo(dt, h, curl, h ? -1 : (t % 2.4) / 2.4);
-    crowd.jump(t, jump(u));
+    kid.update(dt, { look: p.reach ?? kid.plate.position, mood: 'eat', reach: null, reachRate: 30, curl: 0, hang: 1, eat: -1, lean: 0.5, ...p });
   };
+  /** La cara del nene, de cerca, desde el lado de la mesa. */
+  const kidShot = (u: number, dt: number, cut: boolean): void => {
+    shots.to(V(seat.x + 1.12 - 0.12 * u, 0.4, seat.z - 0.3), V(seat.x + 0.13, 0.3, seat.z + 0.02), 3, 44, dt, cut);
+    shots.focus(V(seat.x + 0.2, 0.33, seat.z), 2.2);
+  };
+  // El humo del café: una cinta que cruza la mesa hasta la nariz del nene.
+  const smokeT = glowTexture('250,246,240', '236,228,218');
+  const smokeM = new THREE.SpriteMaterial({ map: smokeT, transparent: true, opacity: 0.2, depthWrite: false });
+  const smoke = Array.from({ length: 22 }, () => new THREE.Sprite(smokeM));
+  scene.add(...smoke);
+  const waft = (t: number, k: number): void => {
+    const nose = V(seat.x + 0.3, 0.3, seat.z);
+    const from = V(0.45, 0.42, -0.95);
+    smoke.forEach((o, i) => {
+      const u = ((i / smoke.length + t * 0.22) % 1) * k;
+      o.visible = k > 0;
+      o.position.lerpVectors(from, nose, u).add(V(0, 0.05 * Math.sin(u * 9 + t * 1.6), 0.045 * Math.sin(u * 7 - t)));
+      o.scale.setScalar((0.035 + 0.05 * (1 - u)) * Math.sin(Math.min(1, u * 1.04) * Math.PI) ** 0.5 + 1e-4);
+    });
+  };
+  waft(0, 0);
+  const over = crowd.at.clone().add(V(-0.02, 0.215, 0));
 
   let chops = 0;
   /** Lo que el chizito está echado atrás en el constructor (mira a esa cámara, que es alta). */
   const TILT = Math.asin(new THREE.Vector3().subVectors(CONFIG.camera.position, CONFIG.camera.target).normalize().y);
-  const head = V(0, 0, 0);
   const takes: Take[] = [
-    // ── El destino ──
+    // La fiesta: la cámara entra desde el título.
     {
-      d: 3.6,
+      d: 2.6,
       set: 'mesa',
-      say: [[1.1, 'chizito-voz', '—¡Es HOY! ¡El cumpleañito!']],
       draw(u, t, dt, cut) {
-        day(0);
+        day();
+        crowdGroup.visible = false;
         const k = sm(u, 0, 1);
-        shots.to(V(lerp(-0.08, -0.08, k), lerp(0.64, 0.2, k), lerp(1.22, 0.12, k)), V(lerp(0.03, -0.2, k), lerp(0.14, 0.03, k), lerp(-0.55, -0.35, k)), cut ? 1 : 6, lerp(26, 32, k), dt);
-        shots.focus(crowd.at, 12);
-        crowd.jump(t, 0.012);
+        shots.to(from0.eye.clone().lerp(V(0.75, 0.42, 0.35), k), from0.look.clone().lerp(V(-0.6, 0.2, -0.75), k), 6, lerp(from0.lens, 30, k), dt, cut);
+        shots.focus(V(0, 0.1, -0.6), 14);
+        kidDo(dt, { eat: (t % 2.4) / 2.4 });
       },
     },
+    // ── La cocina ──
     {
-      d: 3.2,
-      set: 'mesa',
-      say: [[0.2, 'chizito-voz', '—¡Hoy nos COMEN!'], [1.7, 'chizito-voz', '—¡Para eso NACIMOS!']],
-      draw(u, t, dt, cut) {
-        day(0);
-        const p = crowd.at.clone().add(V(0.02, 0.055, 0));
-        shots.to(p.clone().add(V(0.16 - 0.03 * u, 0.045, 0.17 - 0.02 * u)), p, 3, 38, dt, cut);
-        shots.focus(crowd.at, 5);
-        crowd.jump(t, 0.02);
-      },
-    },
-    // ── La cocina: la pelea entre el tío y los padres ──
-    {
-      d: 2.7,
+      d: 2.6,
       set: 'cocina',
       draw(u, _t, dt, cut) {
         act.chop = true;
         const p = kitchen.chopAt;
-        shots.to(p.clone().add(V(-0.21 + 0.03 * u, 0.13, 0.32)), p.clone().add(V(0, 0.045, -0.03)), 3, 44, dt, cut);
+        shots.to(p.clone().add(V(-0.2 + 0.03 * u, 0.15, 0.36)), p.clone().add(V(0.035, 0.05, -0.03)), 3, 38, dt, cut);
         shots.focus(p, 1.4);
         kitchenLight(p, 0.7);
       },
     },
     {
-      d: 3.1,
+      d: 3,
       set: 'cocina',
-      say: [[0.9, 'tio-voz', '—¡Llegó el tío! ¡Con CHIZITOS!']],
+      say: [[0.8, 'tio-voz', '—¡Traje CHIZITOS!']],
       draw(u, _t, dt, cut) {
-        act.chop = true;
         act.uncle = clamp(0.03 + u * 1.05, 0, 1);
         neck([-0.12 + 0.1 * u, 1.62], [0.2, -0.9], 27, 3, dt, cut);
       },
     },
     {
-      d: 1.2,
+      d: 1.9,
       set: 'cocina',
+      say: [[0.55, 'madre-voz', '—Ay, no.']],
       draw(u, _t, dt, cut) {
         // Silencio: el cuchillo queda en el aire.
         act.chop = false;
         act.uncle = 1;
         const p = kitchen.chopAt;
-        shots.to(p.clone().add(V(-0.3, 0.2, 0.5 - 0.06 * u)), p.clone().add(V(0, 0.1, -0.06)), 3, 50, dt, cut);
+        shots.to(p.clone().add(V(-0.3, 0.2, 0.5 - 0.06 * u)), p.clone().add(V(0.02, 0.09, -0.06)), 3, 46, dt, cut);
         shots.focus(p.clone().add(V(-0.03, 0.12, -0.1)), 1.4);
         kitchenLight(p, 0.7);
       },
     },
     {
-      d: 3.2,
+      d: 2.2,
       set: 'cocina',
-      say: [[0.15, 'madre-voz', '—¿Chizitos? ¿En ESTA casa?'], [1.75, 'madre-voz', '—Acá se come SANO.']],
+      say: [[0.2, 'madre-voz', '—Es un cumpleaños SANO.']],
       draw(u, t, dt, cut) {
-        act.momNo = sm(t, 1.6, 1.9);
+        act.momNo = sm(t, 0.1, 0.4);
         neck([-0.42 + 0.05 * u, 0.86 - 0.1 * u], [-0.48, -0.5], 32, 3, dt, cut);
       },
     },
@@ -265,23 +253,25 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
       },
     },
     {
-      d: 2.3,
+      d: 3.4,
       set: 'cocina',
-      say: [[0.15, 'padre-voz', '—¡Eso es AIRE con colorante!']],
+      say: [[0.6, 'padre-voz', '—Yo por mí los tiraría a la BASURA.']],
       draw(u, t, dt, cut) {
+        // Ni se da vuelta: sigue con lo suyo, vuelca los granos en la sartén.
         act.shove = 0.25;
-        act.point = sm(t, 0, 0.25);
-        neck([0.6 - 0.05 * u, 0.86 - 0.08 * u], [0.68, -0.5], 32, 3, dt, cut);
+        act.pour = clamp(t / 3.4, 0.001, 1);
+        neck([0.56 + 0.05 * u, 0.86 - 0.1 * u], [0.74, -0.42], 32, 3, dt, cut);
       },
     },
     {
       d: 2.2,
       set: 'cocina',
-      say: [[0.15, 'tio-voz', '—¡Eso es la INFANCIA!']],
+      say: [[0.4, 'tio-voz', '—Tienen QUESO.']],
       draw(u, _t, dt, cut) {
-        act.point = 0;
+        act.pour = 1;
         act.shove = 0;
         act.sad = sm(u, 0, 0.12);
+        if (cut) play('papel', 0.8);
         const p = kitchen.bagAt();
         shots.to(p.clone().add(V(0.05, 0.05, 0.6 - 0.14 * u)), p.clone().add(V(0, 0.005, 0)), 3, 48, dt, cut);
         shots.focus(p, 1.4);
@@ -289,163 +279,148 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
       },
     },
     {
-      d: 3.3,
+      d: 3.2,
       set: 'cocina',
-      say: [[1.15, 'madre-voz', '—Nadie los va a comer.']],
+      say: [[0.15, 'madre-voz', '—Un bowl.'], [1.55, 'madre-voz', '—Y LEJOS del nene.']],
       draw(u, t, dt, cut) {
-        // El cuchillo, clavado en la tabla: se terminó la discusión.
-        act.stab = sm(t, 0.32, 0.5);
-        shots.once('stab', t > 0.49, () => {
-          play('golpe-pesado', 1);
+        // ¡TAC!: el último tajo cierra la discusión.
+        act.stab = sm(t, 0.95, 1.12);
+        shots.once('stab', t > 1.1, () => {
+          play('cuchillo', 1);
           play('tabla', 0.8);
-          shots.shake(0.012);
+          shots.shake(0.008);
         });
         const p = kitchen.chopAt;
-        shots.to(p.clone().add(V(-0.27, 0.15, 0.43 - 0.07 * u)), p.clone().add(V(0.01, 0.07, -0.06)), 3, 46, dt, cut);
+        shots.to(p.clone().add(V(-0.27, 0.17, 0.45 - 0.07 * u)), p.clone().add(V(0.035, 0.07, -0.06)), 3, 42, dt, cut);
         shots.focus(p.clone().add(V(-0.02, 0.06, -0.05)), 1.4);
         kitchenLight(p, 0.7);
       },
     },
+    // ── El bowl ──
     {
-      d: 3.5,
-      set: 'cocina',
-      say: [[0.2, 'padre-voz', '—Y lo que sobra… a la BASURA.']],
+      d: 3.3,
+      set: 'mesa',
+      say: [[0.25, 'chizito-voz', '—¡Un CUMPLEAÑOS!'], [1.75, 'chizito-voz', '—¡Hoy nos COMEN!']],
       draw(u, t, dt, cut) {
-        // El tacho: la bolsa cae y la tapa se cierra de golpe.
-        act.trash = 0.001 + u * 0.999;
-        if (cut) play('roce', 0.8);
-        shots.once('lata', t > 3.5 * 0.74, () => {
-          play('tabla', 1);
-          play('retumbe', 0.6);
-          shots.shake(0.008);
-        });
-        const p = kitchen.binAt;
-        shots.to(p.clone().add(V(-0.42, 0.98 - 0.12 * u, 1.25 - 0.18 * u)), p.clone().add(V(0, 0.42, 0)), 3, 40, dt, cut);
-        shots.focus(p.clone().add(V(0, 0.45, 0)), 1.6);
-        kitchenLight(p, 0.8);
+        day();
+        if (cut) play('cajita', 0.8);
+        const p = crowd.at.clone().add(V(0.02, 0.055, 0));
+        shots.to(p.clone().add(V(0.16 - 0.03 * u, 0.045, 0.17 - 0.02 * u)), p, 3, 38, dt, cut);
+        shots.focus(crowd.at, 5);
+        crowd.jump(t, 0.02);
       },
     },
-    // ── Las horas ──
     {
       d: 2.6,
       set: 'mesa',
-      say: [[0.6, 'chizito-voz', '—¿A la… BASURA?']],
-      draw(_u, t, dt, cut) {
-        act.trash = act.sad = act.stab = 0;
-        day(0.08);
-        if (cut) play('cajita', 0.8);
-        talk(0, Math.max(0, t - 0.6), dt, cut);
+      draw(u, t, dt, cut) {
+        // La mano llega arriba del bowl: ¡ahora sí!… y se frena.
+        day();
+        shots.to(V(0.13 - 0.03 * u, 0.135, 0.12), V(-0.31, 0.075, -0.42), 4, 30, dt, cut);
+        shots.focus(crowd.at, 5);
+        const at = seat.clone().add(V(0.35, 0.3, 0)).lerp(over, sm(u, 0.05, 0.6));
+        kidDo(dt, { reach: at, curl: 0.15 });
+        crowd.jump(t, 0.022 * (1 - sm(u, 0.75, 0.9)));
       },
     },
     {
-      d: 4,
+      d: 1.8,
       set: 'mesa',
-      // La mano llega arriba del bowl (¡ahora sí!)… y se va al brócoli.
-      draw: hours('11:00', 0.1, 0.35, (u) => [seat.clone().add(V(0.35, 0.3, 0)).lerp(over, sm(u, 0.05, 0.34)).lerp(plate, sm(u, 0.58, 0.78)), sm(u, 0.8, 0.88)], (u) => 0.022 * sm(u, 0.15, 0.3) * (1 - sm(u, 0.6, 0.68))),
+      say: [[0.35, 'nene-asco', '—Iu.']],
+      draw(u, _t, dt, cut) {
+        day();
+        const p: Partial<KidPose> = { mood: 'disgust', look: crowd.at, reach: V(seat.x + 0.42, 0.3, seat.z + 0.28), curl: 0.1 };
+        if (cut) for (let i = 0; i < 20; i++) kidDo(1 / 30, p);
+        kidDo(dt, p);
+        kidShot(u, dt, cut);
+      },
     },
     {
-      d: 3.6,
+      d: 2.6,
       set: 'mesa',
       draw(u, t, dt, cut) {
-        // De cerca: se come el brócoli entero, con ganas.
-        if (cut) {
-          clockEl.textContent = '14:00';
-          clockEl.style.opacity = '1';
-          play('latido', 0.9);
-        }
-        day(lerp(0.45, 0.62, u));
-        kid.root.visible = true;
-        const e = (0.2 + t / 3.4) % 1;
-        kidDo(dt, null, 0, e);
+        // Y se come el brócoli, feliz.
+        day();
+        const e = (0.2 + t / 3) % 1;
+        if (cut) for (let i = 0; i < 20; i++) kidDo(1 / 30, { eat: 0.2 });
+        kidDo(dt, { eat: e });
         shots.once('m1', e > 0.58, () => play('crunch', 1));
         shots.once('m2', e > 0.8, () => play('crunch', 1));
-        kid.head(head);
-        if (cut) for (let i = 0; i < 20; i++) kidDo(1 / 30, null, 0, 0.2);
-        shots.to(V(seat.x + 1.12 - 0.12 * u, 0.4, seat.z - 0.3), V(seat.x + 0.13, 0.3, seat.z + 0.02), 3, 44, dt, cut);
-        shots.focus(V(seat.x + 0.2, 0.33, seat.z), 2.2);
+        kidShot(u, dt, cut);
       },
     },
     {
-      d: 2.8,
+      d: 1.8,
       set: 'mesa',
-      draw(u, t, dt, cut) {
-        hours('18:00', 0.88, 1, () => [null, 0], () => 0)(u, t, dt, cut);
-        kid.root.visible = false;
-      },
-    },
-    {
-      d: 2.6,
-      set: 'mesa',
-      say: [[0.5, 'chizito-voz', '—Nadie nos quiere.']],
+      say: [[0.35, 'chizito-voz', '—¿Dijo «IU»?']],
       draw(_u, t, dt, cut) {
-        day(1);
-        talk(1, Math.max(0, t - 0.5), dt, cut, 1.1);
-      },
-    },
-    // ── El café ──
-    {
-      d: 5,
-      set: 'cocina',
-      say: [[0.3, 'padre-voz', '—Voy a tostar mis granos de café.'], [2.8, 'padre-voz', '—Así hay café para el cumpleaños.']],
-      draw(u, t, dt, cut) {
-        act.uncle = 0;
-        act.pour = clamp((t - 0.2) / 3.4, 0.001, 1);
-        act.fire = sm(t, 3.7, 4.1);
-        neck([0.52 + 0.06 * u, 0.86 - 0.1 * u], [0.72, -0.4], 32, 3, dt, cut);
+        day();
+        talk(0, Math.max(0, t - 0.35), dt, cut);
       },
     },
     {
-      d: 4.4,
+      d: 1.6,
+      set: 'mesa',
+      say: [[0.25, 'chizito-voz', '—Dijo «iu».']],
+      draw(_u, t, dt, cut) {
+        day();
+        talk(1, Math.max(0, t - 0.25), dt, cut, 1.1);
+      },
+    },
+    // ── El café: nadie explica nada ──
+    {
+      d: 3.4,
       set: 'cocina',
-      say: [[0.35, 'padre-voz', '—Crudos, no los quiere nadie.'], [2.35, 'padre-voz', '—TOSTADOS… ¡los quieren TODOS!']],
       draw(u, t, dt, cut) {
         if (cut) play('tueste', 1);
-        act.pour = 1;
-        act.fire = 1;
-        act.roast = clamp(t / 3.7, 0, 1);
+        act.uncle = 0;
+        act.roast = clamp(t / 3, 0, 1);
         const p = kitchen.panAt;
         shots.to(p.clone().add(V(-0.16 + 0.04 * u, 0.17 - 0.03 * u, 0.29 - 0.05 * u)), p.clone().add(V(-0.045, 0.02, -0.01)), 3, 40, dt, cut);
         shots.focus(p, 1.8);
         kitchenLight(p, 0.7);
       },
     },
+    {
+      d: 2.8,
+      set: 'mesa',
+      say: [[1.1, 'nene-hmm', '—Mmm… ¡qué RICO!']],
+      draw(u, t, dt, cut) {
+        // El humo cruza la mesa y el nene levanta la nariz del brócoli.
+        day();
+        waft(t + 2, 1);
+        const p: Partial<KidPose> = { mood: 'look', look: V(seat.x + 1.1, 0.62 * sm(t, 0.4, 1), seat.z - 0.35), lean: 0.8 };
+        if (cut) for (let i = 0; i < 20; i++) kidDo(1 / 30, { eat: 0.1 });
+        kidDo(dt, p);
+        kidShot(u, dt, cut);
+      },
+    },
     // ── La idea ──
     {
-      d: 1.8,
+      d: 2.6,
       set: 'mesa',
-      say: [[0.25, 'chizito-voz', '—¿Escucharon ESO?']],
+      say: [[0.4, 'chizito-voz', '—¿Y por qué no nos TOSTAMOS?']],
       draw(_u, t, dt, cut) {
-        day(1, 0.15);
-        talk(2, Math.max(0, t - 0.25), dt, cut);
+        day();
+        waft(0, 0);
+        talk(2, Math.max(0, t - 0.4), dt, cut);
       },
     },
     {
-      d: 2.4,
+      d: 1.7,
       set: 'mesa',
-      say: [[0.15, 'chizito-voz', '—¡Tenemos que TOSTARNOS!'], [0.75, 'chizito-voz', '']],
+      say: [[0.25, 'chizito-voz', '—¿Con qué FUEGO?']],
       draw(u, t, dt, cut) {
-        day(1, 0.3);
-        shots.to(crowd.at.clone().add(V(-0.05 - 0.04 * u, 0.2 - 0.05 * u, 0.16)), crowd.at.clone().add(V(0.02 + 0.03 * u, 0.045, 0)), 4, 30, dt, cut);
-        shots.focus(crowd.at, 6);
-        crowd.jump(t, 0.024 * (1 - sm(u, 0.75, 0.95)));
+        day(0.15 * u);
+        talk(3, Math.max(0, t - 0.25), dt, cut);
       },
     },
     {
-      d: 2.9,
-      set: 'mesa',
-      say: [[0.5, 'chizito-voz', '—Pero… ¿de dónde sacamos FUEGO?']],
-      draw(u, t, dt, cut) {
-        // Se quedan quietos: nadie sabe. Y la mesa se va apagando.
-        day(1, lerp(0.3, 0.6, u));
-        talk(3, Math.max(0, t - 0.5), dt, cut, 1 - 0.12 * u);
-      },
-    },
-    {
-      d: 5,
+      d: 4,
       set: 'mesa',
       draw(u, t, dt, cut) {
         // Barrido hasta la torta, y trepa piso por piso hasta la llama.
-        day(1, 0.62);
+        day(0.55);
         if (cut) play('vela', 0.9);
         const dir = B.clone().sub(tip).setY(0).normalize();
         const base = V(CAKE.x, 0, CAKE.z);
@@ -462,13 +437,25 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
         halo.material.opacity = 0.6 * g1;
       },
     },
+    {
+      d: 2.4,
+      set: 'mesa',
+      say: [[0.2, 'chizito-voz', '—Tenemos que elegir a UNO.']],
+      draw(u, t, dt, cut) {
+        // Todos se quedan duros. Nadie se ofrece.
+        day(0.25);
+        shots.to(crowd.at.clone().add(V(-0.05 - 0.04 * u, 0.2 - 0.05 * u, 0.16)), crowd.at.clone().add(V(0.02 + 0.03 * u, 0.045, 0)), 4, 30, dt, cut);
+        shots.focus(crowd.at, 6);
+        crowd.jump(t, 0.016 * (1 - sm(t, 0.9, 1.1)));
+      },
+    },
     // ── El héroe ──
     {
-      d: 3.4,
+      d: 5.6,
       set: 'mesa',
-      say: [[1.75, 'chizito-voz', '—Voy yo.']],
+      say: [[1.5, 'chizito-voz', '—Voy yo.'], [2.7, 'chizito-voz', '—No tenés PIERNAS.'], [4.1, 'chizito-voz', '—Todavía.']],
       draw(u, t, dt, cut) {
-        day(1, 0.4);
+        day(0.4);
         if (cut) play('salto', 1);
         halo.material.opacity = 0.95;
         halo.scale.setScalar(0.34 + 0.02 * Math.sin(t * 17));
@@ -485,7 +472,7 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
         g.pivot.quaternion.copy(CONFIG.creature.homeRotation).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(TILT, yaw - (1 - k) * Math.PI * 2, 0, 'YXZ')));
         shots.to(eye, end.clone().addScaledVector(side, 0.04).add(V(0, 0.012, 0)), 3, 64, dt, cut);
         shots.focus(end, 1.6);
-        black.style.opacity = `${sm(t, 3.05, 3.35)}`;
+        black.style.opacity = `${sm(t, 5.25, 5.55)}`;
       },
     },
   ];
@@ -523,13 +510,15 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
     stage.aberration.offset.set(0, 0);
     halo.removeFromParent();
     halo.material.dispose();
+    smoke.forEach((o) => o.removeFromParent());
+    smokeM.dispose();
+    smokeT.dispose();
     glowT.dispose();
     kitchen.dispose();
     kid.dispose();
     // Sale del negro ya en la mesa de armado.
     black.style.transition = 'opacity .5s';
     requestAnimationFrame(() => (black.style.opacity = '0'));
-    clockEl.remove();
     window.setTimeout(() => black.remove(), 700);
     done(from);
   };
@@ -557,7 +546,7 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
       if (!inK) ext(0.6);
       if (cut) {
         kid.root.visible = false;
-        clockEl.style.opacity = '0';
+        crowdGroup.visible = true;
       }
       (k.say ?? []).forEach(([at, voice, text], j) => shots.once(`${i}:${j}`, t >= at, () => {
         if (voice) play(voice, 1);
@@ -569,7 +558,7 @@ export function startPrologue(g: Game, set: FilmSet, ui: PrologueUi, done: (from
         // Cada golpe del cuchillo contra la tabla.
         if (kitchen.cuts() > chops) {
           chops = kitchen.cuts();
-          play('cuchillo', i === 2 ? 0.9 : 0.35);
+          play('cuchillo', i === 1 ? 0.9 : 0.35);
         }
       }
       sun.target.updateMatrixWorld();

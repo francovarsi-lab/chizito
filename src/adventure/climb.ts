@@ -7,9 +7,8 @@
  * recupera el agarre y es el punto de control). Desde arriba caen arándanos, almendras y goterones de yogur: avisan, y si pegan sacan
  * agarre y lo bajan un tranco. Sin agarre patalea (ESPACIO) o se cae: cayendo, ESPACIO se agarra; contra la mesa se ROMPE.
  *
- * EL RESBALÓN (una sola vez, al 75 %, `SLIP`): patina, cae, queda colgado de una mano y vuelve AL MISMO LUGAR. Es una escena: el motor
- * sólo mueve la altura (`slipHeight`) y `climbMode.ts` la filma. ESPACIO la saltea. LA CIMA empieza apenas la mano toca el borde de
- * arriba: el cuerpo nunca pasa la altura de la torta trepando.
+ * No hay ninguna caída escrita: se cae sólo si se queda sin agarre o en una fruta floja. LA CIMA empieza apenas la mano toca el borde
+ * de arriba: el cuerpo nunca pasa la altura de la torta trepando.
  */
 
 export interface Tier {
@@ -44,12 +43,12 @@ export interface ClimbInput {
   lr: number;
   up?: boolean;
   down?: boolean;
-  /** ESPACIO apretado en este paso: salta; cayendo, se agarra; en la escena, la saltea. */
+  /** ESPACIO apretado en este paso: salta; cayendo, se agarra. */
   jump?: boolean;
 }
 
 export type ClimbEvent =
-  | { type: 'reach' | 'grab' | 'jump' | 'bounce' | 'catchJump' | 'hang' | 'saved' | 'fall' | 'grabNow' | 'catch' | 'land' | 'smash' | 'slip' | 'resolve' | 'summit' | 'none' | 'rest' }
+  | { type: 'reach' | 'grab' | 'jump' | 'bounce' | 'catchJump' | 'hang' | 'saved' | 'fall' | 'grabNow' | 'catch' | 'land' | 'smash' | 'summit' | 'none' | 'rest' }
   | { type: 'loose' | 'gone' | 'dropWarn' | 'dropHit'; i: number };
 
 export type DropKind = 'berry' | 'almond' | 'yogur';
@@ -69,7 +68,7 @@ export interface ClimbState {
   a: number;
   h: number;
   grip: number;
-  phase: 'climb' | 'hang' | 'fall' | 'slip' | 'summit' | 'broken';
+  phase: 'climb' | 'hang' | 'fall' | 'summit' | 'broken';
   t: number;
   frame: number;
   /** Presa de la que cuelga (−1 = parado en la mesa, o en el aire). */
@@ -89,12 +88,6 @@ export interface ClimbState {
   gone: Record<number, true>;
   /** Último palito de canela que tocó: ahí vuelve si se rompe. */
   check: number;
-  slipped: boolean;
-  slipFrom: number;
-  slipTo: number;
-  /** Presas del resbalón: la que se le escapa (y adonde vuelve) y la que lo ataja. */
-  slipOn: number;
-  slipBy: number;
   /** Cayendo: presa a mano. */
   grabAt: number;
   fallFrom: number;
@@ -137,7 +130,6 @@ export const CLIMB = {
   hangMash: 3,
   savedGrip: 0.25,
   fall: { g: 1.1, max: 0.42, x: 0.055, y: 0.03, grip: 0.4, smash: 0.16 },
-  slipAt: 0.75,
   /** Fracción de la altura donde hay un palito de canela. */
   sticks: [0.12, 0.25, 0.38, 0.5, 0.63, 0.75, 0.87],
   /** Lo que cae: cada cuánto (cuadros), aviso, desde qué altura (fracción), y cuánto lo baja si le pega. */
@@ -150,22 +142,6 @@ export const CLIMB = {
   } as Record<DropKind, { g: number; r: number; cost: number }>,
   yogurV: 0.1,
 };
-
-/** Tiempos del resbalón, en cuadros: patina · cae · cuelga (el susto y el bowl allá abajo) · vuelve de un salto. */
-export const SLIP = { slide: 205, fall: 75, hang: 420, pull: 75 };
-export const SLIP_END = SLIP.slide + SLIP.fall + SLIP.hang + SLIP.pull;
-
-/** Altura de los pies durante el resbalón: patina, cae hasta donde se ataja, cuelga y vuelve al mismo lugar. */
-export function slipHeight(t: number, from: number, to: number): number {
-  const slid = from - 0.012;
-  if (t < SLIP.slide) return from - 0.012 * (t / SLIP.slide) ** 2;
-  const f = t - SLIP.slide;
-  if (f < SLIP.fall) return slid + (to - slid) * (f / SLIP.fall) ** 2;
-  const u = f - SLIP.fall - SLIP.hang;
-  if (u < 0) return to;
-  const k = Math.min(1, u / SLIP.pull);
-  return to + (from - to) * k * k * (3 - 2 * k);
-}
 
 const rand = (s: { rng: number }): number => {
   s.rng = (s.rng * 1664525 + 1013904223) >>> 0;
@@ -217,7 +193,7 @@ export function createWorld(tiers: Tier[], seed: number, a0: number): ClimbWorld
     side = rand(rng) < 0.62 ? -side : side;
     a = na;
     y += dy;
-    // Pasó la marca: acá se descansa. (Nunca una banana justo antes de la marca del 75 %: el resbalón es en el palito.)
+    // Pasó la marca: acá se descansa.
     const rest = sec < C.sticks.length && y >= C.sticks[sec] * topY - 1e-6;
     if (rest) sec++;
     const kind: HoldKind = rest ? 'palito' : step === 'f' ? 'arandano' : step === 'B' ? 'banana' : 'almendra';
@@ -246,14 +222,14 @@ export function createWorld(tiers: Tier[], seed: number, a0: number): ClimbWorld
 export function createClimb(w: ClimbWorld, a0: number): ClimbState {
   return {
     a: a0, h: 0, grip: 1, phase: 'climb', t: 0, frame: 0, on: -1, mv: null, wait: 0, buf: 0, hand: 1, target: -1, far: false,
-    loose: {}, gone: {}, check: -1, slipped: false, slipFrom: 0, slipTo: 0, slipOn: -1, slipBy: -1, grabAt: -1, fallFrom: 0, falls: 0, mash: 0, drops: [], nextDrop: 300, rng: w.seed >>> 0 || 1, events: [],
+    loose: {}, gone: {}, check: -1, grabAt: -1, fallFrom: 0, falls: 0, mash: 0, drops: [], nextDrop: 300, rng: w.seed >>> 0 || 1, events: [],
   };
 }
 
 /** Parado en la mesa, al pie de la torta. */
 export const grounded = (s: ClimbState): boolean => s.phase === 'climb' && s.on < 0 && !s.mv;
 
-/** Después de romperse contra la mesa: entero, colgado del último palito de canela (el resbalón no se repite). */
+/** Después de romperse contra la mesa: entero, colgado del último palito de canela. */
 export function respawnClimb(s: ClimbState, w: ClimbWorld): void {
   const k = w.holds[s.check];
   Object.assign(s, { h: k ? k.h - CLIMB.hand : 0, a: (k ?? w.holds[w.main[0]]).a, on: k ? s.check : -1, grip: 1, phase: 'climb', t: 0, mv: null, wait: 0, buf: 0, grabAt: -1, drops: [], nextDrop: 300, loose: {}, gone: {} });
@@ -301,15 +277,7 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
   s.frame++;
   s.t++;
   s.buf = inp.jump ? C.buffer : Math.max(0, s.buf - 1);
-  const topY = w.tiers[w.tiers.length - 1].top;
   if (s.phase === 'summit' || s.phase === 'broken') return;
-  if (s.phase === 'slip') {
-    s.h = slipHeight(s.t, s.slipFrom, s.slipTo);
-    if (s.t < SLIP_END && !inp.jump) return;
-    Object.assign(s, { phase: 'climb', t: 0, h: s.slipFrom, a: w.holds[s.slipOn].a, on: s.slipOn, grip: 1, mv: null, wait: 10, buf: 0, nextDrop: 200, loose: {}, gone: {} });
-    s.events.push({ type: 'resolve' });
-    return;
-  }
   // Arándanos flojos: se sueltan al rato de tocarlos (al rato asoma otro: nunca queda sin camino).
   for (const i of Object.keys(s.loose).map(Number)) {
     if (s.gone[i] && s.frame - s.loose[i] > C.regrow) {
@@ -398,13 +366,6 @@ export function stepClimb(s: ClimbState, w: ClimbWorld, inp: ClimbInput): void {
       s.loose = {};
       s.gone = {};
       s.events.push({ type: 'rest' });
-    }
-    // EL RESBALÓN: la primera presa que agarra al 75 % se le escapa. Lo ataja algo firme, más abajo.
-    if (!s.slipped && k.h >= C.slipAt * topY) {
-      const by = w.main.filter((i) => w.holds[i].h < k.h - 0.13 && /almendra|palito/.test(w.holds[i].kind)).pop() ?? w.main[0];
-      Object.assign(s, { slipped: true, slipFrom: s.h, slipTo: w.holds[by].h - C.hand, slipOn: m.to, slipBy: by, phase: 'slip', drops: [] });
-      s.events.push({ type: 'slip' });
-      return;
     }
     if (k.kind === 'banana') {
       s.events.push({ type: 'bounce' });

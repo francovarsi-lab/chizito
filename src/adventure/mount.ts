@@ -29,7 +29,7 @@ import { CONFIG } from '../config';
 import { ADV, coverSpot, createAdventure, gaitOf, groundAt, stepAdventure, type AdvInput, type AdvState, type KidSpot, type Mission, type Plat } from './engine';
 import { worriedFace, type WorriedFace } from './face';
 import { buildBlob } from './blob';
-import { pieceStats } from './stats';
+import { buildNotes, pieceStats } from './stats';
 import { Coach, type CoachStep, type Hole } from './coach';
 import { KETCHUP_BOWL } from '../interaction/InteractionController';
 import { tailFrame } from '../interaction/attach';
@@ -60,10 +60,12 @@ interface Stage {
   /** Color y luz de esta etapa: que cada armado se vea distinto (color del cartel, sol, cuánto sol y cuánta luz de ambiente). */
   color: string;
   light: [string, number, number];
+  /** Lo que dice arriba de `para` (si no, "ARMÁ EL CHIZITO"). */
+  goal?: string;
 }
 const STAGES: Stage[] = [
   { go: '¡A CORRER!', need: 'leg', para: 'PARA CAMINAR', color: '#ff5a3d', light: ['#ffffff', 1, 1] },
-  { go: '¡A TREPAR!', need: 'arm', para: 'PARA TREPAR', color: '#12a594', light: ['#ffcf94', 1.05, 0.86] },
+  { go: '¡A TREPAR!', need: 'arm', goal: 'AHORA PONELE', para: 'BRAZOS PARA TREPAR', color: '#12a594', light: ['#ffcf94', 1.05, 0.86] },
   // La bajada no se arma acá: los esquíes están arriba de la torta. Queda como etapa para entrar directo (`?mision=3`).
   { go: '¡A BAJAR!', need: 'arm', para: 'PARA BAJAR', color: '#ffb020', light: ['#ffcf94', 1.05, 0.86] },
   { go: '¡A PELEAR!', need: 'arm', para: 'PARA PELEAR', color: '#7b2ff2', light: ['#ffffff', 1, 1] },
@@ -105,7 +107,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .act.on{opacity:1;transform:translateX(-50%)}
 #adv .act kbd{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#ffd23f;color:#0d1024;font:400 25px/1 var(--display);box-shadow:0 4px 0 #b8901c}
 #adv .act small{font:800 14px/1 var(--text);opacity:.85;margin-left:2px;letter-spacing:0}
-#adv .sub{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;background:#000c;font:800 26px/1.2 var(--text);opacity:0;transition:opacity .2s;white-space:nowrap}#adv .sub.on{opacity:1}
+#adv .sub{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;background:#000c;font:800 26px/1.2 var(--text);opacity:0;transition:opacity .2s;width:max-content;max-width:88%;box-sizing:border-box;text-align:center;text-wrap:balance}#adv .sub.on{opacity:1}
 #adv .keys{position:absolute;left:22px;bottom:16px;display:flex;flex-wrap:wrap;gap:6px 14px;max-width:calc(100vw - 44px);box-sizing:border-box;padding:7px 14px 7px 8px;border-radius:14px;background:#0d1024c4;font:700 14px/1 var(--text)}
 #adv .keys span{display:flex;align-items:center;gap:4px}#adv .keys kbd{display:grid;place-items:center;min-width:14px;height:22px;padding:1px 6px 0;border-radius:7px;background:#fff;color:#0d1024;font:800 12px/1 var(--text);letter-spacing:.02em;box-shadow:0 2px 0 #9aa0c0}#adv .keys kbd:last-of-type{margin-right:3px}
 #adv .end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(8,10,28,.45)}
@@ -126,7 +128,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv-mission{position:fixed;left:22px;top:22px;z-index:31;display:flex;gap:8px;font:800 14px/1 var(--text)}
 #adv-mission[hidden],body:has(#info.on) #adv-mission,body.adv #adv-mission{display:none}
 #adv-mission span{padding:9px 12px 8px;border-radius:12px;background:#fff8ee;color:#e8352b;box-shadow:inset 0 0 0 2px #e8352b}
-#adv-mission span.to{background:var(--c);color:#fff;box-shadow:none}
+#adv-mission span.to{background:var(--c);color:#fff;box-shadow:none}#adv-mission span.note{background:#0d1024e6;color:#ffd23f;box-shadow:none}
 #adv-btn.ready{animation:adv-pulse 1.1s ease-in-out infinite}@keyframes adv-pulse{50%{transform:translateY(-3px) scale(1.07);filter:brightness(1.12)}}
 `;
 
@@ -283,10 +285,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   let open = false;
   let s: AdvState | null = null;
   let mi: Mission | null = null;
-  /** La misión de cruzar hasta la torta (`mi` cambia por la vuelta al bowl). */
+  /** La misión de cruzar hasta la torta (`mi` cambia por la vuelta al armado). */
   let base: Mission | null = null;
-  /** Volviendo al bowl a pie: el modo de la bajada sigue vivo (la vela, el reloj de la mamá). */
-  let cross: ClimbMode | null = null;
   let model: FighterModel | null = null;
   let view: FighterView | null = null;
   let kid: KidView | null = null;
@@ -394,7 +394,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       move: ((h('ArrowUp', 'KeyW') ? 1 : 0) - (h('ArrowDown', 'KeyS') ? 1 : 0)) as -1 | 0 | 1,
       run: h('ShiftLeft', 'ShiftRight'),
       jump: e('Space'),
-      act: e('KeyE') && !cross,
+      act: e('KeyE'),
     };
     // Las flechas apuntan SEGÚN LA CÁMARA (↑ = hacia adentro de la pantalla, → = a la derecha): el chizito se da vuelta y camina
     // para allá. Cubierto (← → espía) o colgado, van tal cual.
@@ -664,11 +664,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       }
       return qMul(toward(l.dir, U3, p.b), toward(l.dir, F3, p.a));
     };
-    const hug = cross?.hug?.();
     const qs = model!.limbs.map((l, k): Q => {
       const d = l.dir;
-      const up = hug?.get(k);
-      if (up) return qFromTo(d, norm([...up])); // la vela en alto
       const fk = legIdx.get(k);
       if (fk !== undefined) {
         const f = feet[fk];
@@ -750,11 +747,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
         // Lo revolea hacia el piso, a su derecha (−z) y un poco para afuera (hacia donde iba la mano al soltarlo).
         startFall(heldAt(), kid!.root.localToWorld(new THREE.Vector3(-0.42, 0.62, 0.05)).sub(kid!.root.localToWorld(new THREE.Vector3(-0.3, 1.3, -0.1))).normalize().multiplyScalar(1.4));
       }
-      if (e.type === 'step' && e.id === 'bowl') {
-        climbM = cross;
-        cross = null;
-        climbM!.arrive!();
-      }
       if (e.type === 'step' && e.id === 'torta') {
         a.play('logro', 0.9);
         arrive = { t: 0 };
@@ -763,6 +755,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
         big.classList.remove('on');
         bigT = 0;
       }
+      if (e.type === 'step' && e.id === 'armado') home = true;
     }
   };
   /** Cartel final. Ganando, lo primero es VOLVER A ARMAR (la próxima misión pide otras piezas). */
@@ -781,14 +774,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   };
   ui.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).dataset.a;
-    if (a === 'again') {
-      if (!cross) return start();
-      // Se cayó volviendo al bowl: se vuelve a cruzar, no a trepar.
-      $('.end').classList.remove('on');
-      unshatter();
-      climbM = cross;
-      climbM.retry!();
-    }
+    if (a === 'again') return start();
     if (a === 'exit') {
       if (kart) level = RUN; // terminó la historia
       controller.close();
@@ -892,30 +878,36 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     };
   };
 
+  /** EL MAPA al empezar: la mesa entera, el nene comiendo y, sin corte, atrás del chizito. Una sola vez (segundos; −1 = no). */
+  let tour = -1;
+  let toured = false;
+  /** Volvió caminando a la zona de armado. */
+  let home = false;
+  /** Segundos que faltan de la corrida del armado a la torta (con brazos): sale corriendo y corta al pie. */
+  let dash = 0;
+  /** Le faltan los brazos: VUELVE CAMINANDO a la zona de armado, desde donde está. */
+  const goBack = (from?: { x: number; z: number }): void => {
+    // Corte: ya se despegó unos pasos de la torta (pegado a ella, la cámara quedaba adentro del yogur).
+    const d = Math.hypot(s!.x - CAKE.x, s!.z - CAKE.z) || 1;
+    const k = (CAKE.r + 0.34) / d;
+    const at = from ?? { x: CAKE.x + (s!.x - CAKE.x) * k, z: CAKE.z + (s!.z - CAKE.z) * k };
+    mi = { ...base!, id: 'vuelta', plats: mi!.plats, start: { x: at.x, z: at.z, heading: Math.atan2(ARMADO.x - at.x, at.z - ARMADO.z) }, steps: [{ kind: 'goto', id: 'armado', x: ARMADO.x, z: ARMADO.z, r: 0.09 }] };
+    resetBody();
+    say('¡A BUSCAR LOS BRAZOS!', 1.8);
+  };
   /** Deja todo como estaba: piezas juntas y lo empujado en su lugar. */
   /** LA ESCALADA (y la cima y el esquí): mientras dura, la aventura no avanza (`climbMode.ts`). */
   let climbM: ClimbMode | null = null;
-  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, arrived: () => next(WAR), summitDone: () => openClimb('ski'), onTable, keys, edges, breakGeo: (geo) => breakGeometry(geo), kidHead: () => kid!.head(new THREE.Vector3()) });
+  const modeCtx = (): ClimbCtx => ({ game, ui, view: view!, model: model!, foot, tall, standing, say, subtitle, drama, cine: (on) => void ui.classList.toggle('cine', on), rootPoint, fighterDir, arrived: () => next(WAR), summitDone: () => openClimb('ski'), keys, edges, breakGeo: (geo) => breakGeometry(geo), kidHead: () => kid!.head(new THREE.Vector3()) });
   const openClimb = (stage: 'climb' | 'ski' = 'climb'): void => {
     arrive = null;
     climbM?.dispose();
     ui.classList.remove('cine');
     climbM = stage === 'ski' ? startSki(modeCtx()) : startClimb(modeCtx());
-  };
-  /** De la bajada a la mesa: a correr hasta el bowl. */
-  const onTable: ClimbCtx['onTable'] = (o) => {
-    cross = climbM;
-    climbM = null;
-    mi = { ...base!, id: 'al-bowl', start: { x: o.x, z: o.z, heading: Math.atan2(o.goal.x - o.x, o.z - o.goal.z) }, plats: [...base!.plats.filter((p) => !o.covers(p.x, p.z)), ...o.hill], puddles: [], steps: [{ kind: 'goto', id: 'bowl', ...o.goal }], kid: undefined };
-    resetBody();
-    // La cámara sigue de donde venía: baja con él, sin corte.
-    const cam = game().stage.camera;
-    camPos.copy(cam.position);
-    camLook.copy(cam.getWorldDirection(new THREE.Vector3())).multiplyScalar(0.3).add(cam.position);
-    camInit = true;
+    void game().stage.settle(kid?.ready);
   };
   /** Terminó una etapa: vuelve al constructor a REARMARSE para la que sigue. */
-  const next = (l: number): void => {
+  const next = (l: number, secs = 2): void => {
     const g = game();
     const cam = g.stage.camera;
     // La cámara VUELVE volando por arriba de la mesa hasta la zona de armado: se entiende que el chizito volvió a buscar piezas.
@@ -925,7 +917,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     g.interaction.enabled = false;
     g.rig.startIntro(from);
     g.audio.play('zumbido', 0.5);
-    g.rig.flyIn(2, () => {
+    g.rig.flyIn(secs, () => {
       g.interaction.enabled = true;
       g.interaction.showFront();
     }, from);
@@ -973,8 +965,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   };
   const restoreScene = (): void => {
     climbM?.dispose();
-    cross?.dispose();
-    climbM = cross = flight = kart = null;
+    climbM = flight = kart = null;
     if (kid) {
       kid.root.visible = true;
       kid.root.position.set(KID_AT.x, ROOM.floorY, KID_AT.z);
@@ -990,6 +981,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   const start = (): void => {
     if (!base || !model) return;
     restoreScene();
+    // Lo agarraron volviendo a buscar los brazos: se vuelve a volver, no a cruzar.
+    const homeward = mi?.id === 'vuelta' ? { ...mi.start } : null;
     mi = base;
     for (const p of mi.plats) {
       if (!p.home) continue;
@@ -1000,12 +993,25 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     resetBody();
     $('.end').classList.remove('on');
     sub.classList.remove('on');
-    const go = (): void => say('¡A LA TORTA!', 1.8);
     if (level === FLY) openFly();
     else if (level === KART) openKart();
-    else if (level === CLIMB) openClimb();
-    else if (level === SKI) openClimb('ski');
-    else go();
+    else if (level === CLIMB) {
+      dash = 1.5;
+      subtitle('—Ahora sí.', 1.4);
+    } else if (level === SKI) openClimb('ski');
+    else if (homeward) goBack(homeward);
+    else {
+      tour = toured ? -1 : 0;
+      toured = true;
+      say('¡A LA TORTA!', 1.8);
+    }
+  };
+  /** Hacia dónde mira la cámara caminando: a la meta, corrida lo justo para que el NENE quede en cuadro (si está para ese lado). */
+  const viewYaw = (goal: { x: number; z: number }): number => {
+    const yaw = Math.atan2(goal.x - s!.x, s!.z - goal.z);
+    const d = Math.atan2(KID_AT.x - s!.x, s!.z - KID_AT.z) - yaw;
+    const off = Math.atan2(Math.sin(d), Math.cos(d));
+    return yaw + Math.sign(off) * Math.min(0.5, Math.max(0, Math.abs(off) - 0.42)) * (1 - THREE.MathUtils.smoothstep(Math.abs(off), 1.3, 1.8));
   };
   /** El chizito parado en el arranque de la misión `mi`, quieto y entero. */
   const resetBody = (): void => {
@@ -1015,13 +1021,16 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     peekK = 0;
     peekOff.set(0, 0, 0);
     arrive = null;
+    tour = -1;
+    home = false;
+    dash = 0;
     grabFrom = null;
     prevKid = '';
     dispY = foot;
     dispRoll = 0;
     thrown = false;
     face?.set(0);
-    camYaw = s.heading;
+    camYaw = viewYaw(mi!.steps[0]);
     camInit = false;
     zoom = zoomTo = 1;
     mouseHold = 0;
@@ -1067,18 +1076,20 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       tickText(dt);
       return;
     }
-    if (!arrive && !fall) {
+    if (tour >= 0 && edges.size) tour = -1; // cualquier tecla lo saltea
+    if (dash > 0 && (dash -= dt) <= 0) return openClimb();
+    if (!arrive && !fall && tour < 0) {
       acc += dt;
       let n = 0;
       while (acc >= ADV.dt && n < 6 && !fall) {
         acc -= ADV.dt;
         n++;
-        stepAdventure(s, mi, readInput());
+        if (dash) s.kid.meter = 0; // la corrida es de película: ahí no lo ven
+        stepAdventure(s, mi, dash ? { turn: 0, move: 1, run: true, jump: false, act: false, aim: camYaw } : readInput());
         onEvents();
       }
       if (n === 6) acc = 0;
-      const ambush = climbM as ClimbMode | null; // llegó al bowl
-      if (ambush) return ambush.update(0);
+      if (home) return next(CLIMB, 1.3);
     } else acc = 0;
     const k = s.kid;
     const sp = Math.hypot(s.vx, s.vz);
@@ -1109,9 +1120,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       heading = Math.atan2(p.x - s.x, -(p.z - s.z));
       pitch = -0.12;
     }
+    if (arrive) pitch = -0.42 * THREE.MathUtils.smoothstep(arrive.t, 0.3, 1.3); // se echa atrás para mirarla hasta arriba
     // ── El nene: mira según lo que hace; come con la mano derecha; te agarra y te revolea. ──
     const K = base!.kid!;
-    if (cross) kid.root.visible = false; // se fue llorando
     eatT += dt;
     const lookAt = new THREE.Vector3();
     const dirLook = (yaw: number, d: number): THREE.Vector3 => new THREE.Vector3(K.x + Math.cos(yaw) * d, 0, K.z + Math.sin(yaw) * d);
@@ -1262,14 +1273,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       g.pivot.updateMatrixWorld(true);
       view.limbs!(qs);
     }
-    if (cross) {
-      cross.carry!(fall ? 0 : dt, g.pivot.position, g.pivot.quaternion);
-      if (cross.lost!()) {
-        climbM = cross;
-        cross = null;
-        return;
-      }
-    }
     // Lo empujado se mueve con su cilindro; lo que salió de la mesa se cae al piso y queda volcado.
     for (const p of mi.plats) {
       if (p.obj === undefined || !p.home) continue;
@@ -1293,11 +1296,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       $('.clock small').textContent = `${Math.hypot(stp.x - s.x, stp.z - s.z).toFixed(1).replace('.', ',')} m`;
     }
     // ── Cámara ──
-    // CÁMARA: una sola, alta y detrás, que mira siempre hacia la META (la meta queda arriba en la pantalla). Gira despacio y sólo
+    // CÁMARA: una sola, A LA ALTURA DEL CHIZITO y detrás, que mira hacia la META con el nene en cuadro (`viewYaw`). Gira despacio y sólo
     // caminando; si detrás tiene algo alto (la torta), espera a que se aleje. Mientras se mantienen las mismas flechas él sigue
     // derecho aunque la cámara gire (`aimYaw`). El mouse la gira a mano; la rueda y la C la alejan hasta ver casi toda la mesa.
     zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 5));
-    const back = 0.36 * zoom;
+    const back = 0.26 * zoom;
     const turnTo = (yaw: number, rate: number): void => {
       const d = Math.atan2(Math.sin(yaw - camYaw), Math.cos(yaw - camYaw));
       camYaw += THREE.MathUtils.clamp(d * 2, -rate, rate) * dt;
@@ -1306,7 +1309,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     mouseHold -= dt;
     if (s.climb >= 0) turnTo(heading, 3);
     else if (stp && s.phase === 'play' && s.cover < 0 && !s.goCover && sp > 0.03 && mouseHold <= 0 && Math.hypot(stp.x - s.x, stp.z - s.z) > 0.4) {
-      const yaw = Math.atan2(stp.x - s.x, s.z - stp.z);
+      const yaw = viewYaw(stp);
       const bx = s.x - Math.sin(yaw) * back;
       const bz = s.z + Math.cos(yaw) * back;
       if (!mi.plats.some((p) => p.top > 0.2 * zoom && Math.hypot(p.x - bx, p.z - bz) < p.r + 0.05)) turnTo(yaw, 1);
@@ -1318,12 +1321,31 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     const climbing = s.climb >= 0;
     const cam = g.stage.camera;
     const kidHead = kid.head(new THREE.Vector3());
-    let tp: THREE.Vector3;
-    let tl: THREE.Vector3;
+    // Caminando: baja y apenas al costado (el chizito a la izquierda del cuadro; a la derecha queda el nene). Con la C, desde arriba.
+    const side0 = new THREE.Vector3(-f.z, 0, f.x).multiplyScalar(0.045);
+    let tp = new THREE.Vector3(s.x, s.y + 0.085 * zoom ** 1.8, s.z).addScaledVector(f, -back).add(side0);
+    tp.z = Math.min(tp.z, ROOM.frontZ - 0.05);
+    let tl = new THREE.Vector3(s.x, s.y + 0.05 / zoom, s.z).addScaledVector(f, climbing ? 0 : 0.18 * zoom).add(side0);
     let rate = 6;
-    let lens = 26;
-    let cine = false;
-    if (fall) {
+    let lens = 21;
+    let cine = dash > 0;
+    if (tour >= 0) {
+      tour += dt;
+      const map: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(-0.95, 1.5 - 0.05 * tour, 1.4), new THREE.Vector3(3.2, 0, -2.3)];
+      const kidShot: [THREE.Vector3, THREE.Vector3] = [kid.root.localToWorld(new THREE.Vector3(0.5, 1.14, 1.05)), kidHead.clone().add(new THREE.Vector3(0, -0.12, 0))];
+      const u = THREE.MathUtils.smoothstep(tour, 1.5, 2.7);
+      const v = THREE.MathUtils.smoothstep(tour, 3.9, 5.4);
+      if (tour - dt < 2.5 && tour >= 2.5) subtitle('—Que no te vea.', 1.8);
+      if (tour > 5.4) tour = -1;
+      else {
+        tp = map[0].lerp(kidShot[0], u).lerp(tp, v);
+        tl = map[1].lerp(kidShot[1], u).lerp(tl, v);
+        tp.y += 0.3 * Math.sin(Math.PI * v); // por arriba de lo que hay en la mesa
+        rate = 60;
+        lens = 17 + 7 * u - 3 * v;
+        cine = true;
+      }
+    } else if (fall) {
       // PLANO CENITAL que CAE CON ÉL: arriba, mirando derecho hacia abajo, con su cabeza arriba del cuadro. La cámara cae apenas
       // más lenta (se va viendo el piso que se acerca) y frena antes: él sigue y se parte.
       const prog = THREE.MathUtils.clamp((fall.y0 - fall.p.y) / (fall.y0 - ROOM.floorY), 0, 1);
@@ -1375,9 +1397,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       lens = 20 - 7 * k2;
       cine = true;
       // Se la ve entera: ahora hay que REARMARSE para treparla.
-      if (arrive.t - dt < 1.6 && arrive.t >= 1.6) subtitle('—Es altísima… así no llego.', 2);
-      if (arrive.t - dt < 3.8 && arrive.t >= 3.8) subtitle('—¡Necesito brazos!', 1.6);
-      if (arrive.t > 5.6 || edges.has('Space') || edges.has('Enter')) return next(CLIMB);
+      if (arrive.t - dt < 1.5 && arrive.t >= 1.5) subtitle('—Uy… voy a necesitar BRAZOS.', 2.2);
+      if (arrive.t > 4 || edges.has('Space') || edges.has('Enter')) return goBack();
     } else if (s.cover >= 0) {
       // CUBIERTO: sobre el hombro, al costado de la cosa, espiando al nene por el borde (← → cambia de lado).
       // El chizito adelante, de espaldas a la cosa, y el nene comiendo asomado por el borde: la mirada va a la bisectriz entre
@@ -1391,12 +1412,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       tl = tp.clone().addScaledVector(dir.normalize(), 0.3);
       rate = 5;
       lens = 22;
-    } else {
-      tp = new THREE.Vector3(s.x, s.y + 0.2 * zoom ** 1.1, s.z).addScaledVector(f, -back);
-      tp.z = Math.min(tp.z, ROOM.frontZ - 0.05);
-      tl = new THREE.Vector3(s.x, s.y + 0.02, s.z).addScaledVector(f, climbing ? 0 : 0.18 * zoom);
     }
-    if (!fall && k.phase !== 'toss')
+    if (!fall && tour < 0 && k.phase !== 'toss')
       for (const p of mi.plats) {
         const d = Math.hypot(tp.x - p.x, tp.z - p.z);
         if (tp.y < p.top + 0.01 && d < p.r + 0.01) {
@@ -1553,7 +1570,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     if (!needs.face) return { ...bowl('KETCHUP', KETCHUP_BOWL), card: { id: 'face', text: 'HACELE UNA CARA' } };
     const b = btn.getBoundingClientRect();
     const go: CoachStep = { id: 'go', label: '¡DALE!', holes: [{ x: b.x + b.width / 2, y: b.y + b.height / 2, rx: b.width / 2 + 16, ry: b.height / 2 + 16 }] };
-    const card = { id: `stage${level}`, text: st.para, goal: 'ARMÁ EL CHIZITO', color: st.color };
+    const card = { id: `stage${level}`, text: st.para, goal: st.goal ?? 'ARMÁ EL CHIZITO', color: st.color };
     if (level === FLY) return { ...go, card: { ...card, buttons: Object.entries(PAPER_TEXT).map(([k, [n, d]]) => [k, n, d]) } };
     if (level === WAR) return { id: 'war', card };
     // Piernas y brazos: palitos (pedido de Franco: "por ahora que sean sólo palitos").
@@ -1586,13 +1603,16 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     if (coachNow && game().interaction.gesturing) return;
     coach.show((coachNow = coachStep()));
   };
+  /** Cómo va a pelear lo que está armado (sólo en el armado de la pelea). */
+  let notes: string[] = [];
   const recountIf = (on: boolean): void => {
     if (!on) return;
     const g = game();
-    const now = [...g.construction.nodes.values()].map((n) => `${n.data.id}:${n.data.depth.toFixed(3)}`).join('|');
+    const now = level + [...g.construction.nodes.values()].map((n) => `|${n.data.id}:${n.data.depth.toFixed(3)}`).join('');
     if (now === sig) return;
     sig = now;
     needs = adventureNeeds(g, pieces);
+    notes = level === WAR && needs.model ? buildNotes(needs.model) : [];
   };
   // Etapa 1: sólo piernas (los brazos, para trepar). Una vara que caería en la zona de brazos se corre sola hacia abajo, a la de las
   // piernas: nunca se rechaza un clavado.
@@ -1636,7 +1656,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     if (!arming) return;
     // Al lado de para qué se arma, sólo lo que FALTA.
     const missing = (ok: boolean, text: string): string => (ok ? '' : `<span>${text}</span>`);
-    const html = [`<span class="to" style="--c:${st.color}">ARMÁ EL CHIZITO ${st.para}</span>`, missing(needs.face, 'LA CARA'), missing(needs.legs >= 2, '2 PIERNAS'), missing(st.need !== 'arm' || needs.arms >= 2, '2 BRAZOS'), missing(st.need !== 'wheel' || (needs.wheels > 0 && !needs.tips.length), 'UNA RUEDA EN CADA PIE')].join('');
+    const html = [`<span class="to" style="--c:${st.color}">${st.goal ?? 'ARMÁ EL CHIZITO'} ${st.para}</span>`, missing(needs.face, 'LA CARA'), missing(needs.legs >= 2, '2 PIERNAS'), missing(st.need !== 'arm' || needs.arms >= 2, '2 BRAZOS'), missing(st.need !== 'wheel' || (needs.wheels > 0 && !needs.tips.length), 'UNA RUEDA EN CADA PIE'), ...notes.map((n) => `<span class="note">${n}</span>`)].join('');
     // Se compara con lo último que se puso: el navegador reescribe el HTML y siempre daría distinto.
     if (cardHtml !== html) card.innerHTML = cardHtml = html;
     btn.textContent = st.go;
@@ -1771,7 +1791,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       cam.setFocalLength(20);
       g.stage.dof.focusBand = 4;
       open = true;
-      g.stage.shadowEvery = 1;
+      g.stage.shadowEvery = 2;
       document.body.classList.add('adv');
       ui.classList.add('on');
       const stage = g.stage;
@@ -1781,6 +1801,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
         render(dt);
       };
       start();
+      void stage.settle(kid.ready);
     },
     close(): void {
       if (!open) return;
@@ -1848,7 +1869,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     state: () => s,
     mission: () => mi,
     /** Para pruebas: dónde pisa cada pie y a qué altura quedó el cuerpo. */
-    climb: () => climbM ?? cross,
+    climb: () => climbM,
     climbStart: () => openClimb(),
     debug: () => ({ foot, bodyY, roll, feet: feet.map((f) => ({ p: f.p.toArray(), planted: f.planted, swing: !!f.swing, reach: f.reach, rad: f.rad, rigid: f.rigid, ground: groundY(f.p.x, f.p.z) })) }),
     /** Para pruebas: avanza `n` pasos con una entrada fija (sin dibujar). */

@@ -80,8 +80,6 @@ const css = `
 #cfh .bar.heal{box-shadow:0 0 0 3px #b9ff8f,0 0 22px 6px rgba(120,255,90,.75)}#cfh .bar.heal i{filter:brightness(1.35) saturate(1.2)}#cfh .bar.heal:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(210,255,190,.85),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:cfh-heal .5s linear infinite;pointer-events:none}@keyframes cfh-heal{from{background-position:-40% 0}to{background-position:140% 0}}
 #cfh .pop.shout,#cfh .pop.whiff{z-index:3;font-size:58px;color:#ffe14d;-webkit-text-stroke:.14em #b3121f;paint-order:stroke fill;text-shadow:0 5px 0 #5a0710,0 0 26px rgba(255,90,40,.7);animation:cfh-shout .45s cubic-bezier(.2,1.7,.4,1) both}#cfh .pop.pimba{color:#8fe9ff;-webkit-text-stroke-color:#0f3f7a;text-shadow:0 5px 0 #08224a,0 0 26px rgba(60,170,255,.7)}#cfh .pop.tuki{font-size:62px;color:#ffb3ec;-webkit-text-stroke-color:#7a0f5c;text-shadow:0 5px 0 #4a0838,0 0 26px rgba(255,90,200,.7)}#cfh .pop.soplamoco{font-size:50px;color:#c5ff6e;-webkit-text-stroke-color:#24601a;text-shadow:0 5px 0 #123a0c,0 0 26px rgba(150,255,80,.6)}#cfh .pop.whiff{font-size:40px;color:#f2f2f2;-webkit-text-stroke:3px #3d3d55;text-shadow:0 4px 0 #1d1d2e;animation-name:cfh-whiff}@keyframes cfh-whiff{0%{transform:translate(-50%,-50%) scale(.3) rotate(10deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(4deg)}}
 @keyframes cfh-shout{0%{transform:translate(-50%,-50%) scale(.2) rotate(-14deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(-6deg)}}#cfh .pop.hint{z-index:3;font:800 16px/1.2 var(--text);-webkit-text-stroke:0;color:#fff;background:rgba(13,16,36,.75);padding:6px 12px;border-radius:999px;text-shadow:none;letter-spacing:.06em}#cfh .pop.cut{color:#ff9fb0}#cfh .pop.block{color:#aee8ff;font-size:20px}
-#cfh .warn{position:absolute;top:120px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;transition:opacity .6s}
-#cfh .warn b{font:800 15px/1.2 var(--text);padding:7px 16px;border-radius:999px;background:var(--panel);box-shadow:0 0 0 2px var(--gold)}
 #cfh .keys{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);transition:opacity .8s,transform .8s}
 #cfh .ctl,#cfh .mute{pointer-events:auto;display:flex;align-items:center;gap:8px;border:0;cursor:pointer;padding:9px 16px 8px;border-radius:12px;font:800 15px/1 var(--text);letter-spacing:.05em;color:var(--ink);background:linear-gradient(#fff,#e6e8f5);box-shadow:0 0 0 3px var(--ink),0 5px 0 3px var(--ink);transition:transform .12s,filter .15s}
 #cfh .ctl:hover,#cfh .mute:hover{transform:translateY(-2px);filter:brightness(1.05)}
@@ -96,7 +94,7 @@ const css = `
 #cfh .intro p{margin:12px 0 0;font:800 clamp(14px,1.6vw,20px)/1.25 var(--text);color:#fff;letter-spacing:.06em;text-shadow:0 2px 0 var(--ink),0 0 10px rgba(13,16,36,.6)}
 #cfh .skip{position:absolute;right:22px;bottom:18px;font:800 12px/1 var(--text);letter-spacing:.06em;color:rgba(255,255,255,.75);opacity:0;transition:opacity .3s}
 #cfh.presenting .skip{opacity:1}
-#cfh.presenting .top,#cfh.presenting .pad,#cfh.presenting .keys,#cfh.presenting .warn{opacity:0!important}
+#cfh.presenting .top,#cfh.presenting .pad,#cfh.presenting .keys{opacity:0!important}
 #cfh .pad{position:absolute;left:14px;bottom:14px;width:78px;height:146px;pointer-events:none;transform:scale(.62);transform-origin:0 100%;opacity:.6;transition:opacity .3s}
 #cfh .pad .cap{position:absolute;inset:0;border-radius:39px;overflow:hidden;background:linear-gradient(90deg,#e8ad2c,#f6cb43 38%,#fbe189 58%,#f0bb36);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink),0 6px 0 6px var(--ink)}
 #cfh .pad .ln{position:absolute;left:0;right:0;border-top:2px dashed rgba(13,16,36,.55)}
@@ -126,7 +124,7 @@ const css = `
 #cfh .boom{position:absolute;width:0;height:0;z-index:1;pointer-events:none;animation:cfh-boom .24s linear both}#cfh .boom svg{position:absolute;left:-150px;top:-150px;width:300px;height:300px;overflow:visible}
 @keyframes cfh-boom{0%{transform:scale(.35);opacity:1}22%{transform:scale(1.18)}45%{transform:scale(1)}72%{transform:scale(1.04);opacity:1}100%{transform:scale(1.25);opacity:0}}
 #cfh .lines{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0}#cfh .lines.on{animation:cfh-lines .3s steps(4) both}@keyframes cfh-lines{0%{opacity:.85}60%{opacity:.6}100%{opacity:0}}
-#cfh .manga{position:absolute;inset:0;pointer-events:none;display:none;z-index:4}#cfh .ann{z-index:5}#cfh .manga.on{display:block;animation:cfh-manga .16s ease-out}#cfh.ink .ann{top:4%}#cfh .manga canvas{display:block;width:100%;height:100%;object-fit:cover}@keyframes cfh-manga{from{transform:scale(1.12)}}
+#cfh .manga{position:absolute;inset:0;pointer-events:none;display:none;z-index:4}#cfh .ann{z-index:5}#cfh .manga.on{display:block;animation:cfh-manga .16s ease-out}#cfh.ink .ann{top:4%}#cfh.ink .top,#cfh.ink .pad,#cfh.ink .ctl,#cfh.ink .mute{opacity:0!important}#cfh .manga canvas{display:block;width:100%;height:100%;object-fit:cover}@keyframes cfh-manga{from{transform:scale(1.12)}}
 #cfh .bar.hit{animation:cfh-bar .28s linear}@keyframes cfh-bar{0%{translate:0 0;filter:brightness(2.2)}20%{translate:-9px 4px}40%{translate:8px -3px}60%{translate:-5px 2px}80%{translate:3px 0;filter:none}100%{translate:0 0}}
 #cfh .danger{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 22vh 2vh rgba(255,20,40,.75);transition:opacity .4s}#cfh.low .danger{opacity:1;animation:cfh-danger .75s ease-in-out infinite}@keyframes cfh-danger{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){#cfh .manga{animation:none!important}#cfh .lines{display:none!important}}
@@ -153,7 +151,6 @@ export class FightHud {
   private readonly ann: HTMLElement;
   private readonly keys: HTMLElement;
   private readonly quads: Record<Quad, HTMLElement>;
-  private readonly warn: HTMLElement;
   private readonly menu: HTMLElement;
   private readonly flashEl: HTMLElement;
   private readonly pows: HTMLElement[];
@@ -177,7 +174,7 @@ export class FightHud {
     r.hidden = true;
     const side = (s: 'l' | 'r') => `<div class="side ${s}"><div class="bar"><b></b><i></i><div class="shine"></div></div><div class="gauges"><div class="gauge pow"><i></i><span>PODER</span></div></div><div class="meta"><i class="face"></i><div class="name"></div><div class="pips"></div></div></div>`;
     r.innerHTML = `<div class="top">${side('l')}<div><div class="clock">90</div><div class="round">ROUND 1</div></div>${side('r')}</div>
-<div class="status l"></div><div class="status r"></div><div class="combo l"></div><div class="combo r"></div><div class="warn"></div>
+<div class="status l"></div><div class="status r"></div><div class="combo l"></div><div class="combo r"></div>
 <div class="ann"></div><div class="flash"></div>
 <div class="keys"><button class="ctl" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>CONTROLES</button></div><button class="mute" type="button" title="Censurar al villano"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="m16 9 6 6M22 9l-6 6"/></svg><span>CENSURAR</span></button>
 <div class="pad"><div class="cap"><div class="ln" style="top:19%"></div><div class="ln" style="top:62.5%"></div><div class="vl"></div><div class="hd">cabeza</div>
@@ -203,7 +200,6 @@ export class FightHud {
     this.ann = q('.ann');
     this.keys = q('.keys');
     this.quads = Object.fromEntries(qa('.pad .q').map((e) => [e.dataset.q!, e])) as Record<Quad, HTMLElement>;
-    this.warn = q('.warn');
     this.linesEl = q('.lines');
     this.menu = q('.menu');
     this.flashEl = q('.flash');
@@ -228,28 +224,25 @@ export class FightHud {
     this.faces[i].classList.add('on');
   }
 
-  show(names: [string, string], warnings: string[]): void {
+  show(names: [string, string]): void {
     this.root.hidden = false;
     this.names[0].textContent = names[0];
     this.names[1].textContent = names[1];
     this.faces.forEach((f) => f.classList.remove('on'));
     for (const p of this.pips) p.innerHTML = '<span></span>'.repeat(FIGHT.roundsToWin);
-    this.warn.innerHTML = warnings.map((w) => `<b>${w}</b>`).join('');
-    this.warn.style.opacity = '0';
     this.keys.classList.remove('off', 'mini');
     this.hideMenu();
     this.ann.innerHTML = '';
     this.combos.forEach((c) => c.classList.remove('show'));
   }
 
-  /** Los consejos de `show`, cuando ya se puede leer (después de la presentación). */
-  tips(): void {
-    this.warn.style.opacity = '1';
-    window.setTimeout(() => (this.warn.style.opacity = '0'), 5200);
-  }
-
   hide(): void {
     this.root.hidden = true;
+    this.clearPops();
+  }
+
+  /** Saca las palabras y números sueltos (en el golpe final no va ninguno). */
+  clearPops(): void {
     for (const p of this.pops) p.el.remove();
     this.pops = [];
   }
@@ -316,6 +309,10 @@ export class FightHud {
   }
 
   /** El cuadro de historieta del golpe que noquea (`ink.ts`), a pantalla completa; `null` lo saca. */
+  /** Cámara lenta del golpe final: la pantalla queda limpia (`manga(null)` la devuelve). */
+  bare(): void {
+    this.root.classList.add('ink');
+  }
   manga(frame: HTMLCanvasElement | null): void {
     const el = this.root.querySelector<HTMLElement>('.manga')!;
     el.classList.toggle('on', !!frame);

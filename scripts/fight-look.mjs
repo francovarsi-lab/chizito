@@ -9,7 +9,7 @@ fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await p.goto(`${process.env.URL ?? "http://localhost:5173/"}?capture&seed=3&sinintro&nivel=${lvl}`);
+await p.goto(`${process.env.URL ?? "http://localhost:5173/"}?capture&seed=3&sinintro&calidad=${process.env.CALIDAD ?? 0}&nivel=${lvl}`);
 await p.waitForFunction(() => document.body.dataset.ready && window.__fight?.onOpen, null, { timeout: 300000 });
 await p.evaluate(async (id) => window.__chizito.persistence.loadText(await (await fetch(`/assets/creatures/${id}.json`)).text()), id);
 await p.evaluate(() => { document.body.classList.add('ready'); return window.__fight.open(); });
@@ -48,7 +48,8 @@ if (!ok) console.log('no acertó ninguno');
 await p.addStyleTag({ content: `${process.env.NOINK ? '#cfh .manga{display:none!important}' : ''}#cfh .boom{animation:none!important${process.env.SINHUD ? ';display:none' : ''}}#cfh .lines{${process.env.SWING ? 'display:none' : ''}}#cfh .lines.on{animation:none!important;opacity:.7}` });
 let t = 0;
 for (const at of list.split(',').map(Number)) {
-  const d = await p.evaluate((n) => window.__chizito.renderFrames(n), Math.max(1, at - t));
+  // Los del medio no se dibujan: con el WebGL por software tardan segundos cada uno.
+  const d = await p.evaluate((n) => { if (n > 6) window.__chizito.renderFrames(n - 6, 1 / 60, false); return window.__chizito.renderFrames(Math.min(n, 6)); }, Math.max(1, at - t));
   t = at;
   if (at > 10) await p.evaluate(() => document.querySelectorAll('#cfh .boom,#cfh .lines').forEach((e) => e.remove()));
   await p.evaluate((src) => { let i = document.getElementById('__s'); if (!i) { i = document.createElement('img'); i.id = '__s'; Object.assign(i.style, { position: 'fixed', inset: 0, width: '100vw', height: '100vh', zIndex: 50, pointerEvents: 'none' }); document.body.appendChild(i); } i.src = src; return i.decode(); }, d);

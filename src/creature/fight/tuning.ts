@@ -152,8 +152,9 @@ export const FIGHT = {
   recoverMax: 34,
   /** Cuadros entre dos golpes seguidos (y nunca dos a la vez). */
   strikeGap: 16,
-  /** Golpes sin pausa (cada uno arranca antes de `window` cuadros del anterior): daño × (1 − step · seguidos), piso `min`. */
-  repeat: { window: 75, step: 0.2, min: 0.45 },
+  /** Golpes sin pausa (cada uno arranca antes de `window` cuadros del anterior): daño × (1 − step · seguidos), piso `min`.
+   *  El chupetín y la aceituna tardan más en dar cada golpe: su ventana es `slow` veces más larga. */
+  repeat: { window: 75, slow: 1.35, step: 0.25, min: 0.35 },
   /** T3. Mantener el botón del cuadrante: soltar antes de `quick` = RÁPIDO (daño × quickMul, carga × quickArc); mantener =
    *  CARGADO (1 → fullMul hasta `max` cuadros; la carga completa rompe la guardia). */
   hold: { quick: 12, max: 30, quickMul: 0.85, quickArc: 0.6, fullMul: 1.6 },
@@ -201,6 +202,8 @@ export const FIGHT = {
   /** Escudo de frente: si está a menos de `shieldFront` del frente no se mueve; a más de `shieldBack`, se da vuelta. */
   shieldFront: 0.35,
   shieldBack: 2.2,
+  /** Daño al rival que quedó ABIERTO después de su propio ataque: el momento de pegar. */
+  open: 1.5,
   /** Cuadros que se recuerda un botón apretado antes de poder golpear. */
   buffer: 9,
   /** m/s de envión del cuerpo al SOLTAR el golpe (no al cargarlo: mientras carga, el peso va atrás). */
@@ -316,7 +319,7 @@ export const FIGHT = {
  *  queso    TU CHIZITO: NUBE DE QUESO, sopla el polvito naranja de su cáscara: marea al rival si está cerca.
  *  Cada rival tiene DOS (media barra / llena): EL BROCOLOCO arbolitos (tira ramitos de la copa) / RAÍCES (brotan de la tabla bajo el rival: se salta o se sale);
  *  HUEVO rodada / cáscaras (se descascara y las tira en abanico); QUINOA rearme / avalancha (ola de granos por la tabla: se salta).
- *  rodada   HUEVO RE DURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
+ *  rodada   HUEVO REDURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
  */
 export const POWERS = {
   queso: { name: 'NUBE DE QUESO', wind: 14, go: 26, reach: 0.075, ahead: 0.03, dmg: 4, dizzy: 80, guardDizzy: 0 },
@@ -354,7 +357,7 @@ export const JELLY = { window: 36, step: 0.22, min: 0.45 };
 
 /** Rival: cuán bien juega el brócoli en cada nivel. */
 export const AI_LEVELS = [
-  { reaction: 30, guard: 0.1, aggression: 0.035, jump: 0.002, retreat: 0.2, chain: 0, think: 16, cut: 0.08 },
-  { reaction: 15, guard: 0.36, aggression: 0.05, jump: 0.004, retreat: 0.3, chain: 0.06, think: 11, cut: 0.25 },
-  { reaction: 11, guard: 0.45, aggression: 0.065, jump: 0.006, retreat: 0.35, chain: 0.09, think: 9, cut: 0.32 },
+  { reaction: 26, guard: 0.15, aggression: 0.035, jump: 0.002, retreat: 0.2, chain: 0, think: 13, cut: 0.07 },
+  { reaction: 20, guard: 0.22, aggression: 0.05, jump: 0.004, retreat: 0.3, chain: 0.06, think: 15, cut: 0.1 },
+  { reaction: 16, guard: 0.3, aggression: 0.065, jump: 0.006, retreat: 0.35, chain: 0.09, think: 13, cut: 0.14 },
 ] as const;

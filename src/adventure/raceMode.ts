@@ -169,7 +169,7 @@ export function startRace(ctx: ClimbCtx): RaceMode {
   void buildRaceView(scene, track, ctx.model).then((v) => {
     if (gone) return v.dispose();
     view = v;
-    g.stage.renderer.compile(scene, g.stage.camera);
+    void g.stage.compile();
   });
 
   const input = (): RaceInput => {

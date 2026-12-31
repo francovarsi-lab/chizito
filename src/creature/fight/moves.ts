@@ -81,7 +81,7 @@ export const MOVES: Record<string, Move> = {
   },
 };
 
-// ── HUEVO RE DURO (nivel 2: enseña distancia). Brazos largos de espárrago (látigos). ──
+// ── HUEVO REDURO (nivel 2: enseña distancia). Brazos largos de espárrago (látigos). ──
 // Pinchazo largo: recoge el brazo 14 cuadros (aviso) y lo dispara en línea (los tres tramos alineados): alcance 7 cm.
 MOVES.pinchazo = {
   id: 'pinchazo', hits: [{ from: 16, to: 21, with: ['armF'] }], total: 40, dmg: 6.8, kb: 0.3, stun: 13, guard: 'block', reach: 0.085, tell: 'zumbido', w: [1, 3, 2],
@@ -134,9 +134,27 @@ MOVES.derrumbe = {
   ],
 };
 
+/**
+ * SU TURNO Y EL TUYO (Franco: "son muy rápidos y muy precisos… no requiere habilidad"): todo ataque AVISA el tiempo que tarda una persona en
+ * verlo y reaccionar (el brazo se queda atrás, cargado) y después de pegar o pifiar el rival queda ABIERTO lo que se tarda en contestarle
+ * (`FIGHT.open`). Lo que se alarga es el aviso y la vuelta: el golpe en sí sale igual de rápido.
+ */
+const TELL: Record<string, number> = { zanahoriazo: 27, doble: 27, pinchazo: 29, latigo: 31, canon: 26, barrido: 27 };
+const OPEN = 46;
+for (const mv of Object.values(MOVES)) {
+  const [first, last] = [mv.hits[0].from, mv.hits[mv.hits.length - 1].to];
+  const back = Math.max(...mv.keys.map((k) => k.t).filter((t) => t < first));
+  const wait = Math.max(0, (TELL[mv.id] ?? 0) - first);
+  const rest = Math.max(1, OPEN / (mv.total - last));
+  const at = (t: number): number => Math.round(t <= back ? t * (1 + wait / back) : t <= last ? t + wait : last + wait + (t - last) * rest);
+  for (const h of mv.hits) [h.from, h.to] = [at(h.from), at(h.to)];
+  for (const k of mv.keys) k.t = at(k.t);
+  mv.total = at(mv.total);
+}
+
 /** Ataques de cada rival (por nombre del modelo). */
 export const RIVAL_MOVES: Record<string, string[]> = {
   'EL BROCOLOCO': ['zanahoriazo', 'doble', 'cabezazo', 'pisoton'],
-  'HUEVO RE DURO': ['pinchazo', 'latigo'],
-  'MONSTRUO DE QUINOA': ['canon', 'mazazo', 'barrido', 'derrumbe'],
+  'EL HUEVO REDURO': ['pinchazo', 'latigo'],
+  'EL MONSTRUO DE QUINOA': ['canon', 'mazazo', 'barrido', 'derrumbe'],
 };

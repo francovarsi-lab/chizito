@@ -72,7 +72,7 @@ export function aiInput(s: Match, mem: AiMem, who: 0 | 1 = 1): FightInput {
     }
   }
   // Le leyó el ritmo (pega sin parar): se anticipa y espera el próximo golpe con la guardia arriba, para atajarlo y contraatacar.
-  if (readable && !dodge && mem.left <= 0 && me.stun <= 0 && near < reach * 1.8 && rnd(mem) < (mem.level === 1 ? 0.14 : 0.18 + 0.05 * mem.level)) {
+  if (readable && !dodge && mem.left <= 0 && me.stun <= 0 && near < reach * 1.8 && rnd(mem) < (mem.level === 1 ? 0.24 : 0.18 + 0.05 * mem.level)) {
     mem.doing = 'guard';
     mem.left = 22 + Math.floor(rnd(mem) * 16);
   }
@@ -196,7 +196,7 @@ function rivalDecide(s: Match, mem: AiMem, who: 0 | 1, near: number, dir: -1 | 1
   if (foe.lock > 12 && !inReach.length && near < 0.12) return { x: dir };
   // El otro ya está cargando cerca: arrancar un ataque ahora es comerse el golpe a mitad de camino; mejor cubrirse.
   const foeWinding = foe.limbs.some((q) => q.phase === 'windup' || q.phase === 'strike');
-  if (foeWinding && near < 0.085 && rnd(mem) < 0.06 + 0.04 * mem.level + (foe.repeat >= 1 ? 0.25 : 0)) {
+  if (foeWinding && slow <= 12 && near < 0.085 && rnd(mem) < 0.06 + 0.04 * mem.level + (foe.repeat >= 1 ? 0.25 : 0)) {
     mem.doing = 'guard';
     mem.left = 16 + Math.floor(rnd(mem) * 12);
     return { x: 0, guard: true };

@@ -157,6 +157,34 @@ export class Stage {
     this.setQuality(Number(asked ?? (this.autoQuality ? Number(localStorage.getItem(QUALITY_KEY) ?? 0) - 1 : 0)));
   }
 
+  /**
+   * Compila los shaders de lo que hay en escena TAL COMO se va a dibujar: el destino (el buffer del posprocesado, no la pantalla) y las
+   * luces cambian la variante, y compilar la otra no sirve de nada.
+   */
+  compile(): Promise<unknown> {
+    const was = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.composer.inputBuffer);
+    const done = this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    this.renderer.setRenderTarget(was);
+    return done;
+  }
+
+  /** Compilando lo que sigue: el juego espera quieto detrás de un telón (sin esto, cada shader nuevo trababa un cuadro). */
+  holding = false;
+  /** Al entrar a una etapa: telón, compilar todo junto en paralelo y recién ahí seguir. Con tope, por si la placa nunca avisa. */
+  settle(first?: Promise<unknown>, max = 6000): Promise<void> {
+    if (CAPTURE) return Promise.resolve();
+    this.holding = true;
+    document.body.classList.add('settling');
+    return Promise.race([Promise.resolve(first).then(() => this.compile()), new Promise((r) => window.setTimeout(r, max))]).then(() => {
+      this.holding = false;
+      this.gov.warm = 0.8;
+      this.gov.last = 0;
+      // El primer cuadro (sube texturas y geometrías) también va detrás del telón.
+      requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('settling')));
+    });
+  }
+
   /** ¿Dibuja sin placa de video? (aceleración apagada en el navegador: nada puede andar fluido así). */
   get gpu(): string {
     const gl = this.renderer.getContext();

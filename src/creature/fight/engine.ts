@@ -272,7 +272,7 @@ export interface Zone {
 }
 
 export type FightEvent =
-  | { type: 'hit'; by: 0 | 1; at: [number, number]; damage: number; kind: HitKind; blocked: boolean; shield: boolean; shieldPiece: string | null; piece: string; speed: number; combo: number; heavy: boolean; chain: string | null }
+  | { type: 'hit'; by: 0 | 1; at: [number, number]; damage: number; kind: HitKind; blocked: boolean; shield: boolean; shieldPiece: string | null; piece: string; speed: number; combo: number; heavy: boolean; chain: string | null; /** Le pegó en el momento justo: el otro estaba ABIERTO. */ open?: boolean }
   | { type: 'shieldBreak'; who: 0 | 1; piece: string; at: [number, number]; vel: [number, number] }
   | { type: 'swing'; who: 0 | 1; limb: number; heavy: boolean }
   | { type: 'whiff'; who: 0 | 1; heavy: boolean; lock: number }
@@ -1554,7 +1554,7 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
         // Pegar sin parar (golpe tras golpe, con el botón que sea) marca un ritmo que el rival lee: cada golpe seguido pega menos
         // y lo ataja más (ver `FIGHT.repeat`). Parar un momento lo evita. Encadenar después de acertar no suma, pero tampoco lo
         // borra (antes lo borraba: golpe, UNO-DOS, golpe… pegaba siempre entero aporreando).
-        f.repeat = m.frame - f.lastStrikeF < FIGHT.repeat.window ? f.repeat + (combo ? 0 : 1) : 0;
+        f.repeat = m.frame - f.lastStrikeF < FIGHT.repeat.window * (f.model.limbs[k].rigid || f.model.limbs[k].kind === 'heavy' ? FIGHT.repeat.slow : 1) ? f.repeat + (combo ? 0 : 1) : 0;
         f.lastStrikeF = m.frame;
         startStrike(m, i, k, f.buffer.kind, combo, f.model.limbs[k].rigid ? 'normal' : f.buffer.move);
         f.limbs[k].worn = Math.max(FIGHT.repeat.min, 1 - FIGHT.repeat.step * f.repeat) * (f.blind > 0 ? f.blindMul : 1);
@@ -2109,6 +2109,10 @@ function applyHit(m: Match, i: 0 | 1, k: number, j: number, px: number, py: numb
   if (chain === 'CONTRA') dmg *= FIGHT.chain.mul.CONTRA;
   else if (chain) dmg *= Math.max(FIGHT.chain.floor, 1 - FIGHT.chain.scale * (a.chain?.n ?? 1));
   dmg *= s.worn * s.power;
+  // ABIERTO: su ataque ya pasó (pegó, lo cubriste o pifió) y todavía no se acomodó. Aporreando no cuenta: hay que elegir el momento.
+  const own = b.mv && MOVES[b.mv.id].hits.at(-1);
+  const open = !!own && b.mv!.t > own.to && s.worn >= FIGHT.bleed.minWorn;
+  if (open) dmg *= FIGHT.open;
   // En el aire después de un gancho: 100 / 80 / 60 %.
   if (b.juggle >= 0 && !b.grounded) dmg *= FIGHT.upper.juggle[Math.min(b.juggle, FIGHT.upper.juggle.length - 1)];
   const fromFront = Math.sign(a.x - b.x || 1) === b.facing;
@@ -2126,8 +2130,8 @@ function applyHit(m: Match, i: 0 | 1, k: number, j: number, px: number, py: numb
       m.events.push({ type: 'shieldBreak', who: (1 - i) as 0 | 1, piece: shield, at: [px, py], vel: [a.facing * (0.15 + speed * 0.2), 0.25] });
     }
   }
-  // Quinoa: lo rápido se hunde en los granos (40 %, sin aturdir, el brazo queda trabado); lo cargado o pesado la REVIENTA.
-  const absorbed = !!b.model.absorb && blockedBy === null && !shield && s.power < FIGHT.grains.burstPower && kind !== 'heavy' && !l.rigid;
+  // Quinoa: lo rápido se hunde en los granos (menos daño, sin aturdir, el brazo queda trabado); lo cargado, lo pesado (sin aporrear) o pegarle ABIERTA la REVIENTA.
+  const absorbed = !!b.model.absorb && !open && blockedBy === null && !shield && s.power < FIGHT.grains.burstPower && ((kind !== 'heavy' && !l.rigid) || s.worn < FIGHT.bleed.minWorn);
   if (absorbed) {
     dmg *= FIGHT.grains.absorb;
     // El escarbadientes es FINO: no queda trabado en los granos y el pinchazo DESGRANA (los granos se escurren como el sangrado).
@@ -2173,11 +2177,15 @@ function applyHit(m: Match, i: 0 | 1, k: number, j: number, px: number, py: numb
     // Acertó: el impulso sigue (combinaciones). Al que recibe se le corta la suya y el salto que estaba por dar.
     a.chain = { n: (a.chain && a.chain.t > 0 ? a.chain.n : 0) + 1, last: l.role === 'leg' && !l.rigid ? 'kick' : 'arm', t: FIGHT.chain.window };
     b.chain = null;
-    b.squat = 0;
-    b.stun = b.wall > 0 ? 0 : Math.round(FIGHT.hitstun.base + FIGHT.hitstun.k * dmg);
-    if (b.wall <= 0) interrupt(b);
-    b.buffer = null;
-    b.mv = null;
+    // Aporreando no se le corta el ataque a un rival: lo que está tirando sale igual.
+    const through = !!b.mv && !open && s.worn < FIGHT.bleed.minWorn && kind !== 'heavy';
+    if (!through) {
+      b.squat = 0;
+      b.stun = b.wall > 0 ? 0 : Math.round(FIGHT.hitstun.base + FIGHT.hitstun.k * dmg);
+      if (b.wall <= 0) interrupt(b);
+      b.buffer = null;
+      b.mv = null;
+    }
     if (kind === 'heavy') {
       b.dizzy += dmg;
       if (b.dizzy >= FIGHT.dizzyMax) {
@@ -2230,8 +2238,8 @@ function applyHit(m: Match, i: 0 | 1, k: number, j: number, px: number, py: numb
   a.lock = Math.max(a.lock, FIGHT.hitLock);
   a.combo = m.frame - a.lastHit < FIGHT.comboWindow && !blocked ? a.combo + 1 : 1;
   a.lastHit = m.frame;
-  m.hitstop = Math.min(FIGHT.hitstop.max, Math.round(FIGHT.hitstop.base + FIGHT.hitstop.k * dmg));
-  m.events.push({ type: 'hit', by: i, at: [px, py], damage: dmg, kind, blocked, shield: !!shield, shieldPiece: shield, piece: p.piece, speed, combo: a.combo, heavy: kind === 'heavy', chain: blocked ? null : chain });
+  m.hitstop = Math.min(FIGHT.hitstop.max, Math.round(FIGHT.hitstop.base + FIGHT.hitstop.k * dmg) + (open && !blocked ? 3 : 0));
+  m.events.push({ type: 'hit', by: i, at: [px, py], damage: dmg, kind, blocked, shield: !!shield, shieldPiece: shield, piece: p.piece, speed, combo: a.combo, heavy: kind === 'heavy', chain: blocked ? null : chain, open: open && !blocked });
 }
 
 /** Los cuerpos no se atraviesan (las extremidades sí pasan por delante y por detrás). */

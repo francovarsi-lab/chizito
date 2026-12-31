@@ -993,6 +993,28 @@ try {
     }
   }
 
+  // ── Abierto: pegarle justo después de su ataque saca más; aporreando, no (y no le corta el ataque) ──
+  {
+    const { MOVES } = await server.ssrLoadModule('/src/creature/fight/moves.ts');
+    const box = fighterFromSnapshot(JSON.parse(fs.readFileSync('src/creature/fixtures/arq/boxeador.snapshot.json', 'utf8')));
+    const hit = (t, mash) => {
+      const m = createMatch([box, broccoliFighter(1)]);
+      for (let i = 0; i < FIGHT.introFrames; i++) stepMatch(m, [{ x: 0 }, { x: 0 }]);
+      m.f[0].x = m.f[1].x - 0.045;
+      if (t) m.f[1].mv = { id: 'zanahoriazo', t, hit: [true] };
+      if (mash) Object.assign(m.f[0], { repeat: 3, lastStrikeF: m.frame });
+      for (let i = 0; i < 40; i++) {
+        stepMatch(m, [{ x: 0, quad: i === 0 ? 'LA' : undefined }, { x: 0 }]);
+        const e = m.events.find((q) => q.type === 'hit' && q.by === 0);
+        if (e) return { d: e.damage, open: !!e.open, cut: !m.f[1].mv };
+      }
+      return null;
+    };
+    const plain = hit(0), open = hit(MOVES.zanahoriazo.hits[0].to + 2), mash = hit(MOVES.zanahoriazo.hits[0].to + 2, true), early = hit(1, true);
+    ok(plain && open?.open && open.d > plain.d * 1.3 && open.cut, `abierto saca más (${plain?.d.toFixed(1)} → ${open?.d.toFixed(1)})`);
+    ok(mash && !mash.open && mash.d < plain.d * 0.6 && early && !early.cut, `aporreando no: saca ${mash?.d.toFixed(1)} y no le corta el ataque`);
+  }
+
   // ── Balance: frente a una carga LENTA en alcance, el rival la corta con su ataque más rápido y no se cubre ──
   {
     const mazo = fighterFromSnapshot(JSON.parse(fs.readFileSync('src/creature/fixtures/arq/mazo.snapshot.json', 'utf8')));
@@ -1070,8 +1092,8 @@ try {
       if (mv.guard === 'block') ok(g.hit?.blocked, `${id}: se bloquea`);
       if (mv.guard === 'break') ok(g.gb, `${id}: rompe la guardia`);
     }
-    // HUEVO RE DURO: pinchazo largo (se bloquea) y látigo bajo (no se bloquea y derriba).
-    for (const id of RIVAL_MOVES['HUEVO RE DURO']) {
+    // HUEVO REDURO: pinchazo largo (se bloquea) y látigo bajo (no se bloquea y derriba).
+    for (const id of RIVAL_MOVES['EL HUEVO REDURO']) {
       const mv = MOVES[id];
       const open = run(id, false, rivalFighter(2));
       ok(open.hit && !open.hit.blocked, `huevo ${id}: pega (cuadro ${open.at})`);

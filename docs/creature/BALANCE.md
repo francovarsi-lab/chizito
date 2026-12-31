@@ -178,3 +178,13 @@ el pinchazo desgrana (sangrado de granos, mismo tope que el corte). Sólo cambia
 - Pinchudo con `listo` contra la quinoa: 13 % → 38 %. Desparejo sigue en 0 %, y no es por la quinoa: su escarbadientes alcanza
   2,1 cm, pifia ~25 veces por pelea (`MDEBUG=1 MATRIX_CHILD=1 node scripts/fight-matrix.mjs 4 desparejo`) y pierde igual con el
   huevo. Arreglarlo es tocar el alcance del escarbadientes (cambia a todos): decisión de Franco.
+
+## Tu turno y el de él (2026-12-30, 10–12 semillas)
+Franco: "si alguien no le pone un chupetín es imposible de ganar. Son muy rápidos para cubrirse, son muy precisos para cubrirse y atacar… es simplemente
+apretar los botones". Medido antes, con un bot nuevo, `humano` (ve lo de hace 16 cuadros, lee 2 de cada 3 ataques, no ataja justo): 75 / 7 / 32 %, y
+con dos palitos 38 / 0 / 0 %. Tenía razón. Cambios: avisos de 27–31 cuadros, 46 cuadros ABIERTO después de atacar (×1,5 de daño, revienta a la quinoa),
+rivales que se cubren y cortan menos, aporrear gasta más (piso 35 %), no cuenta como abierto y no corta ataques; aceituna y chupetín también se gastan.
+- aporrea: 71 % / 1 % / 0 % · ia: 100 % / 33 % / 9 % · humano: 100 % / 86 % / 56 % · listo: 100 % / 90 % / 79 %.
+- Dos palitos con `humano`: 100 / 100 / 40–50 %. Un solo chupetín: 100 / 60 / 0 % (con `listo`, 60 % contra la quinoa).
+- REEMPLAZA a la dificultad fijada el 2026-11-28 (pedido de Franco). Sigue flojo: `desparejo` (0 % contra la quinoa, su escarbadientes no llega).
+- Medir: `BOTS=humano,aporrea node scripts/fight-matrix.mjs 10` (~40 s).

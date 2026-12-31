@@ -149,7 +149,7 @@ export class ContactShadow {
   }
 
   update(renderer: THREE.WebGLRenderer): void {
-    if (this.isStatic && this.done) return;
+    if ((this.isStatic && this.done) || !this.decal.visible) return;
     this.done = true;
     const dir = CONFIG.light.direction;
     this.cam.position.copy(this.center).addScaledVector(dir, 0.5);

@@ -26,8 +26,8 @@ export function glowTexture(mid = '255,220,140', edge = '255,140,40'): THREE.Tex
 export interface CandleRig {
   /** Dirección de cada brazo que la agarra (marco del luchador) y el punto de agarre; `lift` 0 = contra el pecho, 1 = en alto. */
   arms(lift: number): { dirs: Map<number, V3>; grip: V3 };
-  /** La pone en el agarre, siguiendo al cuerpo (`c`, `q`); `frac` = a qué altura de la vela están las manos (0 = abajo). */
-  hold(c: THREE.Vector3, q: THREE.Quaternion, grip: V3, frac?: number): void;
+  /** La pone en el agarre, siguiendo al cuerpo (`c`, `q`); `frac` = a qué altura de la vela están las manos (0 = abajo); `lean` = cruzada (rad), como una espada en la espalda. */
+  hold(c: THREE.Vector3, q: THREE.Quaternion, grip: V3, frac?: number, lean?: number): void;
   /** Suelta, parada en un punto (la base). */
   stand(base: THREE.Vector3, tilt?: THREE.Quaternion): void;
   /** Tamaño de la llama (0 apagada … 1) y viento que le pega (m/s, mundo). */
@@ -90,9 +90,10 @@ export function createCandle(scene: THREE.Scene, cake: THREE.Object3D, model: Fi
       });
       return { dirs, grip };
     },
-    hold(c, q, grip, frac = 0.3) {
+    hold(c, q, grip, frac = 0.3, lean = 0) {
       // La vela va derecha en el cuerpo: su eje es el "arriba" del chizito (eje X de la raíz).
       const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+      if (lean) axis.applyAxisAngle(rootPoint([1, 0, 0]).sub(rootPoint([0, 0, 0])).applyQuaternion(q).normalize(), lean);
       place(rootPoint(grip).applyQuaternion(q).add(c).addScaledVector(axis, -HEIGHT * frac), new THREE.Quaternion().setFromUnitVectors(up, axis));
     },
     stand: (at, tilt) => place(at, tilt ?? new THREE.Quaternion()),

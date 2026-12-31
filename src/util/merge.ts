@@ -41,3 +41,13 @@ export function bakeStatic(group: THREE.Object3D, name: string): THREE.Group {
   }
   return out;
 }
+
+/** Pinta una geometría entera de un color (por vértice), para fusionarla con otras en una sola malla. */
+export function paint(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+  const c = new THREE.Color(hex);
+  const n = g.getAttribute('position').count;
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}

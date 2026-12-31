@@ -847,7 +847,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       case 'hit': {
         const victim = (1 - e.by) as 0 | 1;
         const at = P3(e.at[0], e.at[1]);
-        const big = e.damage >= 12 || e.heavy;
+        const big = e.damage >= 12 || e.heavy || !!e.open; // el golpe en el momento justo se ve y suena como los fuertes
         const strong = big && !e.blocked;
         if (strong) {
           aber = 1;
@@ -871,7 +871,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         shake = Math.max(shake, e.blocked ? 0.0008 : 0.0012 + e.damage * 0.00022);
         // Sólo el número (no todos los golpes llevan palabra): azul si lo tapó, rojizo si cortó.
         const label = '';
-        if (e.damage >= 8 || e.chain) hud.popup(e.at[0], e.at[1] + 0.008, `−${Math.max(1, Math.round(e.damage))}`, label, e.blocked ? 'block' : e.kind === 'heavy' ? 'heavy' : e.kind === 'cut' ? 'cut' : '');
+        if (e.damage >= 8 || e.chain || e.open) hud.popup(e.at[0], e.at[1] + 0.008, `−${Math.max(1, Math.round(e.damage))}`, label, e.blocked ? 'block' : e.kind === 'heavy' ? 'heavy' : e.kind === 'cut' ? 'cut' : '');
         if (!e.blocked) hud.combo(e.by, e.combo, e.chain);
         // Palabras de historieta, no en todos los golpes (si no, no se lee ninguna): ¡JAPISH! en los que valen la pena
         // (pesados, fuertes o el cierre de una combinación), ¡PIMBA! en las patadas que entran y ¡SOPLAMOCO! en las piñas a la cara.
@@ -1078,29 +1078,31 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         set?.cheer(1);
         set?.ko(e.who !== me());
         set?.candles(true);
-        hud.announce('K.O.', '', true, 2.2);
+        hud.clearPops();
         hud.flash(0.7);
         shake = 0.009;
         aber = 1.6;
-        koInk = { at: [m.f[e.who].x, m.f[e.who].y + 0.022], left: KO_INK + 0.13, on: false };
+        koInk = { who: e.who, t: vs ? KO_SLOW - 0.16 : -1, panel: 0 };
         punch(-m.f[e.who].facing, 1.6, m.f[e.who].x);
         sparks(P3(m.f[e.who].x, m.f[e.who].y + 0.03), 60, 0xffd23f, 0.5, 0.12, 0.006);
         views[e.who].hurt(1, 0.003);
-        g.audio.play('remate', 1);
         g.audio.play('ko', 1);
         g.audio.play(e.who === me() ? 'hinchada-uh' : 'hinchada-eh', 1);
         break;
       case 'roundEnd': {
-        const who = e.winner === 'draw' ? '' : e.winner === me() ? 'GANA TU CHIZITO' : `GANA ${vs ? 'TU AMIGO' : rival().name}`;
+        const who = e.winner === 'draw' ? '' : e.winner === me() ? 'GANA TU CHIZITO' : `GANA ${theirName()}`;
         if (e.reason === 'time') hud.announce('¡TIEMPO!', e.winner === 'draw' ? 'EMPATE: RONDA EXTRA' : who, false, 2);
-        else hud.announce(e.winner === 'draw' ? '¡DOBLE K.O.!' : e.winner === me() ? '¡BIEN!' : 'AY…', who, e.winner === 1 - me(), 2);
+        else hud.announce(who || '¡DOBLE K.O.!', '', e.winner === 1 - me(), 2);
+        // Entre round y round se chicanean (los de `chat` de cada rival, uno por round).
+        chat = !vs && !m.wins.some((w) => w >= FIGHT.roundsToWin) ? (rival().chat?.[m.round - 1] ?? []).map(([at, who, text]) => ({ at, who, text })) : [];
+        chatT = 0;
         break;
       }
       case 'matchEnd': {
         const win = e.winner === me();
         // Cañón de confeti para el que gana (G5).
         { const w = m.f[e.winner]; fxOn().confetti(P3(w.x, w.y + 0.06)); }
-        hud.announce(win ? '¡GANASTE!' : 'PERDISTE', '', !win, 99);
+        hud.announce(win ? '¡GANASTE!' : `GANA ${theirName()}`, '', !win, 99);
         const buttons: { a: MenuAction; label: string; alt?: boolean }[] = [];
         if (!vs && win && level < AI_LEVELS.length) buttons.push({ a: 'next', label: `Nivel ${level + 1} ▶` });
         const story = !!controller.onClose && win && level === AI_LEVELS.length;
@@ -1110,7 +1112,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         const runText = !vs && run?.tr ? runEnd(win) : '';
         if (vs) duelEnd();
         window.setTimeout(() => {
-          if (open && m?.phase === 'over') hud.showMenu(win ? '¡GANASTE!' : 'PERDISTE', (win ? (vs ? 'Le ganaste a tu amigo.' : `Le ganaste a ${rival().name}.`) : vs ? 'Ganó tu amigo. Pedile la revancha.' : 'Probá cambiar brazos, piernas o el peso de tu chizito.') + runText, buttons);
+          if (open && m?.phase === 'over') hud.showMenu(win ? '¡GANASTE!' : `GANA ${theirName()}`, (win ? (vs ? 'Le ganaste a tu amigo.' : `Le ganaste ${`a ${rival().name}`.replace('a EL ', 'al ')}.`) : vs ? 'Ganó tu amigo. Pedile la revancha.' : 'Probá cambiar brazos, piernas o el peso de tu chizito.') + runText, buttons);
         }, 1400);
         break;
       }
@@ -1181,10 +1183,50 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   let fpInit = false;
   const fpEye = new THREE.Vector3();
   const fpDir = new THREE.Vector3();
+  /** Dónde está la CARA de un luchador y hacia dónde mira: los ojos y la boca de los rivales; en tu chizito, lo que dibujaste con ketchup. */
+  const FACE = new Set(['ojo', 'boca', 'ceja', 'dientes', 'pupila']);
+  const faceOf = (i: 0 | 1): { at: THREE.Vector3; n: THREE.Vector3; size: number } => {
+    const v = views![i];
+    const face = new THREE.Box3();
+    v.root.traverse((o) => {
+      if (o.visible && (FACE.has(o.name) || o.userData.front)) face.expandByObject(o);
+    });
+    const f = m!.f[i];
+    if (face.isEmpty()) return { at: v.head().lerp(P3(f.x, f.y), 0.65), n: new THREE.Vector3(), size: 0.03 };
+    const at = face.getCenter(new THREE.Vector3());
+    return { at, n: at.clone().sub(new THREE.Box3().setFromObject(v.root).getCenter(new THREE.Vector3())), size: Math.max(0.012, face.getSize(new THREE.Vector3()).length() * 1.25) };
+  };
+  /** El plano del K.O. (`shot`: 0 la cámara lenta, 1 y 2 las viñetas; `k` 0..1 dentro del plano): lente angular pegada a la tabla, torcida. */
+  const koCam = (shot: 0 | 1 | 2, k: number): void => {
+    const { stage } = game();
+    const cam = stage.camera;
+    const f = m!.f[koInk!.who];
+    const w = m!.f[1 - koInk!.who];
+    const dir = Math.sign(f.x - w.x) || 1; // hacia dónde sale despedido
+    const face = faceOf(koInk!.who);
+    const fist = P3(f.x - dir * 0.014, f.y + 0.012);
+    // 0 y 1: por detrás del puño que pega (enorme, en primer plano), mirando para arriba al que lo come. 2: la cara, encima.
+    const eye = fist.clone().add(new THREE.Vector3(-dir * (0.052 - 0.014 * k), -0.006 - 0.004 * k, 0.082 - 0.028 * k));
+    const at = fist.clone().lerp(face.at, 0.55);
+    if (shot === 2) {
+      at.copy(face.at);
+      eye.copy(face.n.lengthSq() > 1e-8 ? face.n.normalize() : new THREE.Vector3(-dir, 0, 0)).add(new THREE.Vector3(-dir * 0.15, 0, 0.75)).normalize().multiplyScalar(face.size * 0.95 + 0.012).add(at);
+    }
+    eye.y = Math.max(GROUND + 0.007, eye.y);
+    cam.setFocalLength(shot === 2 ? 19 : 21);
+    cam.position.copy(eye);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(at);
+    cam.rotateZ(dir * (shot === 2 ? 0.3 : -0.1 - 0.08 * k));
+    cam.updateMatrixWorld();
+    stage.dof.focusBand = 9;
+    stage.focusTarget.copy(at);
+  };
   const camera = (dt: number): void => {
     if (!m) return;
     if (present) return present.camera(dt);
     hitCam.t += dt;
+    if (koInk && !vs && koInk.t >= 0) return koCam(0, Math.min(1, koInk.t / KO_SLOW));
     const cam = game().stage.camera;
     cam.setFocalLength(42);
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
@@ -1393,23 +1435,9 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const was = { p: cam.position.clone(), q: cam.quaternion.clone(), fd: st.dof.focusDistance };
     const cv = st.renderer.domElement;
     const side = Math.min(cv.width, cv.height) * 0.8;
-    const FACE = new Set(['ojo', 'boca', 'ceja', 'dientes', 'pupila']);
-    views.forEach((v, i) => {
-      // La CARA de verdad: los ojos y la boca de los rivales; en tu chizito, lo que le dibujaste con ketchup. La cámara la mira de
-      // frente (desde el centro del cuerpo hacia la cara) y la encuadra entera.
-      const face = new THREE.Box3();
-      const body = new THREE.Box3().setFromObject(v.root);
-      v.root.traverse((o) => {
-        if (o.visible && (FACE.has(o.name) || o.userData.front)) face.expandByObject(o);
-      });
-      let h: THREE.Vector3;
-      const n = new THREE.Vector3();
-      let size = 0.03;
-      if (!face.isEmpty()) {
-        h = face.getCenter(new THREE.Vector3());
-        n.copy(h).sub(body.getCenter(new THREE.Vector3()));
-        size = Math.max(0.012, face.getSize(new THREE.Vector3()).length() * 1.25);
-      } else h = v.head().lerp(new THREE.Vector3(m!.f[i].x, m!.f[i].y + GROUND, z0), 0.65);
+    views.forEach((_, i) => {
+      // La cámara mira la cara de frente (desde el centro del cuerpo hacia la cara) y la encuadra entera.
+      const { at: h, n, size } = faceOf(i as 0 | 1);
       n.y = 0;
       // Nunca desde atrás de la escena: la cara tiene que mirar hacia la cámara de la pelea.
       if (n.lengthSq() < 1e-8 || n.z < 0) n.set(m!.f[i].facing * 0.35, 0, 1);
@@ -1457,37 +1485,77 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const { pending } = present;
     present.dispose();
     present = null;
-    hud.tips();
     for (const e of pending) onEvent(e);
     // De la última toma a la de pelea, en movimiento (no de golpe).
     camPos.copy(game().stage.camera.position);
     camInit = true;
   };
 
-  /** Segundos que dura el cuadro de historieta del K.O. (sale 0,13 s después del golpe: antes el destello deja todo blanco). */
-  const KO_INK = 1.1;
-  let koInk: { at: [number, number]; left: number; on: boolean } | null = null;
+  /** Segundos del K.O.: corte a otro ángulo con el golpe casi detenido · dos viñetas en tinta, cada una más encima. */
+  const KO_SLOW = 1.2;
+  const KO_PANEL = 0.95;
+  /** `t` corre desde que arranca la cámara lenta (−1 = todavía el congelado del impacto; contra un amigo no hay cámara lenta). */
+  let koInk: { who: 0 | 1; t: number; panel: 0 | 1 | 2 } | null = null;
+  /** Lo que se dicen al terminar un round (`at` = s desde el cartel). */
+  let chat: { at: number; who: 0 | 1; text: string }[] = [];
+  let chatT = 0;
+  const chatStep = (dt: number): void => {
+    if (!chat.length || paused) return;
+    chatT += dt;
+    const k = chat.findIndex((c) => chatT < c.at);
+    const now = chat[(k < 0 ? chat.length : k) - 1];
+    const over = chatT > chat[chat.length - 1].at + 1.9;
+    if (over) hud.sub(null), (chat = []);
+    else if (now && chatT - dt < now.at) {
+      hud.sub(now.who ? rival().name : 'TU CHIZITO', now.text);
+      game().audio.play(now.who ? rival().voice : 'chizito-voz', 0.9);
+    }
+  };
+  const theirName = (): string => (vs ? 'TU AMIGO' : rival().name);
+  /** Saca la viñeta `n` desde su ángulo (la cámara de la pelea no se entera). */
+  const koPanel = (n: 1 | 2): void => {
+    const st = game().stage;
+    const cam = st.camera;
+    const was = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.getFocalLength(), d: st.dof.focusDistance };
+    koCam(n, n === 1 ? 1.4 : 1);
+    st.dof.focusDistance = cam.position.distanceTo(st.focusTarget);
+    st.composer.render(0);
+    const f = m!.f[koInk!.who];
+    const p = project(f.x, f.y + 0.022);
+    hud.manga(inkFrame(st.renderer.domElement, p ? [p[0] / innerWidth, p[1] / innerHeight] : [0.5, 0.5]));
+    cam.setFocalLength(was.f);
+    cam.position.copy(was.p);
+    cam.quaternion.copy(was.q);
+    cam.updateMatrixWorld();
+    st.dof.focusDistance = was.d;
+    if (n === 1) hud.announce('K.O.', '', true, 2 * KO_PANEL + 0.5);
+    game().audio.play(n === 1 ? 'remate' : 'golpe-pesado', 1);
+  };
   const update = (dt: number): void => {
     if (!m || !views) return;
     const raw = dt;
     if (present && !paused) {
       if (present.step(raw)) endPresent();
-    } else if (!paused && !(koInk?.on && !vs)) {
-      const scale = m.phase === 'ko' ? 0.3 : 1;
+    } else if (!paused && !(koInk && !vs && koInk.t >= 0)) {
+      const scale = koInk && !vs ? 1 : m.phase === 'ko' ? 0.3 : 1;
       acc += dt * scale;
       let n = 0;
       while (acc >= FIGHT.dt && n < 6) {
         acc -= FIGHT.dt;
         n++;
+        const hit = koInk && !vs && m.hitstop === 0;
         if (!vs) step(readInput());
         else if (!stepVs()) { acc = 0; break; }
+        // El golpe final ya salió del congelado: de acá al paso siguiente (de parado a volando hacia atrás) se tarda KO_SLOW.
+        if (hit && koInk) { koInk.t = acc = 0; hud.bare(); break; }
       }
       if (m.phase === 'fight') {
         fightT += dt;
         if (fightT > 7) hud.hideKeys();
       }
     }
-    const t = m.hitstop > 0 ? 1 : Math.min(1, acc / FIGHT.dt);
+    const kk = koInk && !vs && koInk.t >= 0 ? Math.min(1, koInk.t / KO_SLOW) : -1;
+    const t = kk >= 0 ? 0.3 * kk + 0.7 * kk * kk : m.hitstop > 0 ? 1 : Math.min(1, acc / FIGHT.dt);
     fpK += ((camMode === 2 && !present && m.phase !== 'ko' ? 1 : 0) - fpK) * Math.min(1, raw * 6);
     if (prev && cur) views.forEach((v, i) => {
       const p = present ? present.pose(i as 0 | 1, cur![i]) : blendPose(prev![i], cur![i], t);
@@ -1519,16 +1587,15 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     fx(raw);
     drawTrails();
     hud.update(m, raw, project);
-    // K.O.: la pelea queda congelada un segundo, dibujada como historieta (contra un amigo sigue atrás: van sincronizados).
-    if (koInk && (koInk.left -= raw) <= KO_INK) {
-      if (!koInk.on) {
-        koInk.on = true;
-        const st = game().stage;
-        const p = project(koInk.at[0], koInk.at[1]);
-        st.composer.render(0);
-        hud.manga(inkFrame(st.renderer.domElement, p ? [p[0] / innerWidth, p[1] / innerHeight] : [0.5, 0.5]));
-      }
-      if (koInk.left <= 0) hud.manga(koInk = null);
+    chatStep(raw);
+    // K.O.: dos viñetas de historieta con la pelea congelada (contra un amigo sigue atrás: van sincronizados y sin cámara lenta).
+    if (koInk) {
+      if (koInk.t >= 0) koInk.t += raw;
+      const n = Math.floor((koInk.t - KO_SLOW) / KO_PANEL) + 1;
+      if (n > 2) {
+        hud.manga(koInk = null);
+        camInit = false; // corte de vuelta a la cámara de siempre: ahí se lo ve caer
+      } else if (n > koInk.panel) koPanel((koInk.panel = n as 1 | 2));
     }
     perf(raw);
   };
@@ -1563,6 +1630,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
     m = createMatch(me() === 0 ? [model, bro] : [bro, model]);
     hud.manga(koInk = null);
+    if (chat.length) hud.sub(null), (chat = []);
     lg.length = 0;
     // La corrida sigue si es el rival siguiente al que acaba de ganar; arranca de nuevo con el primero; si no, no cuenta.
     const s0 = seed;
@@ -1577,7 +1645,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
     ai = newAi(seed++, level);
     hud.me = me();
-    hud.show(!vs ? [model.name, bro.name] : me() === 0 ? ['TU CHIZITO', 'TU AMIGO'] : ['TU AMIGO', 'TU CHIZITO'], warnings(m.f[me()]));
+    hud.show(!vs ? [model.name, bro.name] : me() === 0 ? ['TU CHIZITO', 'TU AMIGO'] : ['TU AMIGO', 'TU CHIZITO']);
     // Cuántas extremidades hay en cada cuadrante del chizito (lo que maneja cada botón).
     const f0 = m.f[me()];
     const count = (q: Quad): number => (q[1] === 'A' ? f0.arms : [...f0.legs, ...f0.pegs]).filter((k) => model!.limbs[k].side === q[0]).length;
@@ -1593,7 +1661,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       present = new Presentation({ stage: game().stage, hud, audio: game().audio, set, views, m, z0, fx: fxOn(), black }, level, [...m.events]);
     } else {
       playSong();
-      hud.tips();
       for (const e of m.events) onEvent(e);
     }
     cur = [poseOf(m.f[0]), poseOf(m.f[1])];
@@ -1602,21 +1669,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   };
 
   let healTipAt = 0;
-  const warnings = (f: Match['f'][number]): string[] => {
-    const md = f.model;
-    const w: string[] = [];
-    const fixed = md.limbs.filter((l) => l.rigid).length;
-    if (!md.limbs.length) w.push('Tu criatura no tiene palitos: clavale brazos y piernas para pelear');
-    else {
-      if (f.legs.length === 0) w.push('Sin piernas: se arrastra y no puede saltar (clavá palitos abajo, apuntando al piso)');
-      else if (f.jump === 0) w.push('Pesa más de lo que aguantan sus piernas: camina lento y no puede saltar');
-      if (f.legs.length === 1) w.push('Una sola pierna: avanza a saltitos');
-      if (f.arms.length === 0) w.push('Sin brazos: no da piñas ni se puede cubrir');
-      if (fixed) w.push(`${fixed === 1 ? 'Una pieza queda fija' : `${fixed} piezas quedan fijas`} (chupetín o atraviesa el chizito): no gira sola; pega con el cuerpo entero`);
-      if (f.heavyLoad > 0.4) w.push('Lo que tiene clavado pesa más que el chizito: camina lento, carga lento y si pifia queda girando');
-    }
-    return w;
-  };
 
   // ── Sala contra un amigo ──
   /** Mi luchador tal como se arma ahora (el frente de la pelea es la CARA que marca la F: +Z del chizito, arriba = su eje largo). */

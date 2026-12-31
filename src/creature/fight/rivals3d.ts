@@ -87,7 +87,7 @@ function holder(from: readonly number[], to: readonly number[]): { g: THREE.Grou
   return { g, L: dir.length() };
 }
 
-// ───────────────────────── HUEVO RE DURO ─────────────────────────
+// ───────────────────────── HUEVO REDURO ─────────────────────────
 
 let eggMats: Record<string, THREE.Material> | null = null;
 function eggMaterials(): Record<string, THREE.Material> {
@@ -100,10 +100,8 @@ function eggMaterials(): Record<string, THREE.Material> {
       clearcoatRoughness: 0.22,
       sheen: 0.4,
       sheenColor: col('#ffffff'),
-      transmission: 0.1,
-      thickness: 0.02,
-      attenuationColor: col('#fff4dc'),
-      attenuationDistance: 0.06,
+      emissive: col('#fff4dc'), // apenas traslúcida (sin `transmission`: ver chupetin.ts)
+      emissiveIntensity: 0.05,
     }),
     // Espárrago: piel cerosa, con brillo suave.
     aspa: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35, sheen: 0.35, sheenColor: col('#e6f5c8') }),
@@ -303,7 +301,7 @@ ${sh.vertexShader}`
   g.userData.whip = u;
 }
 
-/** HUEVO RE DURO pelado: clara lisa y gelatinosa, brazos largos de espárrago, patas de tallo y cara de aceituna y morrón. */
+/** HUEVO REDURO pelado: clara lisa y gelatinosa, brazos largos de espárrago, patas de tallo y cara de aceituna y morrón. */
 export function createEgg(): THREE.Group {
   const spec = EGG;
   const M = eggMaterials();

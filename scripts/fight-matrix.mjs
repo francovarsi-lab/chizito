@@ -1,6 +1,6 @@
 // Matriz de balance (T1 del plan): arquetipo × rival (nivel 1, 2, 3) × bot × semillas → % de victorias, duración media y
 // daño medio por golpe. Sin navegador. Arquetipos: `node scripts/make-archetypes.mjs`.
-// Uso: node scripts/fight-matrix.mjs [semillas=20] [arquetipo…]
+// Uso: node scripts/fight-matrix.mjs [semillas=20] [arquetipo…]   (BOTS=humano,listo para medir sólo esos)
 import { createServer } from 'vite';
 import fs from 'node:fs';
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
@@ -30,6 +30,27 @@ try {
     },
     // La misma IA que maneja a los rivales, en su mejor nivel.
     ia: (m, mem) => aiInput(m, (mem.ai ??= newAi(mem.seed * 7 + 1, 3)), 0),
+    // Una PERSONA que ya jugó un rato: ve lo de hace 16 cuadros (~270 ms), se cubre cuando ve venir algo (2 de cada 3), pega cuando el otro queda
+    // abierto y, si no pasa nada, tira una piña suelta cada tanto. No lee el tipo de ataque al milímetro ni ataja justo.
+    humano: (m, mem) => {
+      const me = m.f[0], foe = m.f[1];
+      const past = (mem.past ??= []);
+      const cd = foe.mv && MOVES[foe.mv.id], last = cd?.hits.at(-1);
+      past.push({ wind: !!(cd && last && foe.mv.t <= last.to), low: cd?.guard === 'low' && foe.mv.t > 6, brk: cd?.guard === 'break' && foe.mv.t > 6, open: !!(cd && last && foe.mv.t > last.to) || foe.lock > 6 || foe.stun > 4 || foe.dizzyT > 20 });
+      const seen = past.length > 16 ? past.shift() : past[0];
+      const near = gapOf(m), reach = reachOf(me), dir = toward(m);
+      mem.t = (mem.t ?? 0) + 1;
+      const rnd = () => ((mem.r = ((mem.r ?? mem.seed * 9301 + 49297) * 9301 + 49297) % 233280) / 233280);
+      if (m.phase !== 'fight' || me.stun > 0) return { x: 0 };
+      if (seen.wind && !mem.was) mem.reads = rnd() < 0.66;
+      mem.was = seen.wind;
+      if (seen.wind && mem.reads && near < 0.13) return seen.low ? { x: 0, up: mem.t % 12 === 0 } : seen.brk ? { x: -dir } : { x: 0, guard: true };
+      if (me.meter >= FIGHT.power.max && near < reach * 1.5) return { x: 0, power: true };
+      if (near > reach * 1.05) return { x: dir };
+      if ((mem.wait = (mem.wait ?? 0) - 1) > 0) return { x: 0 };
+      if (seen.open || rnd() < 0.03) { mem.wait = seen.open ? 16 : 30; mem.k = !mem.k; return { x: 0, quad: mem.k ? 'LA' : 'RA' }; }
+      return { x: 0 };
+    },
     // Juega bien: bloquea lo que ve venir, castiga cuando el rival queda trabado, usa el poder lleno y pega con cadencia.
     // Juega bien con todo el sistema: lee los ataques del rival (ataja lo que se bloquea, salta lo bajo, se aleja de lo que rompe
     // la guardia), castiga con golpes CARGADOS (revientan la quinoa) y usa el poder (media barra o llena).
@@ -72,6 +93,8 @@ try {
     },
   };
 
+  const botIds = Object.keys(BOTS).filter((b) => !process.env.BOTS || process.env.BOTS.split(',').includes(b));
+
   const run = (P, level, bot, seed) => {
     const m = createMatch([P, rivalFighter(level)]);
     const ai = newAi(seed * 31 + level, level);
@@ -105,7 +128,7 @@ try {
     for (const id of ids) {
       const P = fighterFromSnapshot(JSON.parse(fs.readFileSync(`${DIR}/${id}.snapshot.json`, 'utf8')));
       P.power = 'queso'; // como en el juego (mount.ts)
-      for (const bot of Object.keys(BOTS)) for (const level of [1, 2, 3]) out.push({ id, g: P.mass * 1000, bot, level, ...cell(P, bot, level) });
+      for (const bot of botIds) for (const level of [1, 2, 3]) out.push({ id, g: P.mass * 1000, bot, level, ...cell(P, bot, level) });
     }
     process.stdout.write(JSON.stringify(out));
   } else {
@@ -120,13 +143,13 @@ try {
     console.log(`Matriz: ${seeds} semillas por celda. Celda = % victorias · duración media · daño medio por golpe acertado (nuestro / rival)\n`);
     console.log('| arquetipo | g | bot | nivel 1 | nivel 2 | nivel 3 |');
     console.log('|---|---|---|---|---|---|');
-    for (const id of ids) for (const bot of Object.keys(BOTS)) {
+    for (const id of ids) for (const bot of botIds) {
       const r = rows.filter((x) => x.id === id && x.bot === bot).sort((a, b) => a.level - b.level);
       console.log(`| ${id} | ${r[0].g.toFixed(1)} | ${bot} | ${r.map((c) => `${pct(c.win)} · ${c.secs.toFixed(0)} s · ${c.dmg[0].toFixed(1)} / ${c.dmg[1].toFixed(1)}`).join(' | ')} |`);
     }
     // Promedios por bot y nivel, y quién se sale 15 puntos del promedio (objetivo 4.7 del plan).
     console.log('\nPromedio de victorias por bot (nivel 1 / 2 / 3):');
-    for (const bot of Object.keys(BOTS)) {
+    for (const bot of botIds) {
       const avg = [1, 2, 3].map((l) => { const r = rows.filter((x) => x.bot === bot && x.level === l); return r.reduce((a, x) => a + x.win, 0) / r.length; });
       const out = rows.filter((x) => x.bot === bot && Math.abs(x.win - avg[x.level - 1]) > 0.15).map((x) => `${x.id}@${x.level} ${pct(x.win)}`);
       console.log(`- ${bot}: ${avg.map(pct).join(' / ')}${out.length ? ` · a más de 15 puntos del promedio: ${out.join(', ')}` : ''}`);

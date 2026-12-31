@@ -8,7 +8,7 @@ export function cheapen(root: THREE.Object3D): void {
   const done = new Map<THREE.Material, THREE.Material>();
   const swap = (m: THREE.Material): THREE.Material => {
     const p = m as THREE.MeshPhysicalMaterial;
-    if (!p.isMeshPhysicalMaterial || p.transmission > 0 || Object.hasOwn(p, 'onBeforeCompile')) return m;
+    if (!p.isMeshPhysicalMaterial || p.transparent || Object.hasOwn(p, 'onBeforeCompile')) return m;
     let s = done.get(m) as THREE.MeshStandardMaterial | undefined;
     if (!s) {
       s = new THREE.MeshStandardMaterial().copy(p);

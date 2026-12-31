@@ -94,12 +94,12 @@ export function broccoliGeometry(seed: number, eyes: boolean, detail = 3): THREE
 export const broccoliMaterial = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
 
 /** Tres o cuatro brócolis TIRADOS uno sobre otro, como muñecos olvidados (para un plato de `radius`). Una sola malla. */
-export function broccoliPile(seed: number, radius: number): THREE.BufferGeometry {
+export function broccoliPile(seed: number, radius: number, detail = 3): THREE.BufferGeometry {
   const rnd = mulberry32(seed * 131 + 3);
   const n = 3 + Math.floor(rnd() * 2);
   const all: THREE.BufferGeometry[] = [];
   for (let i = 0; i < n; i++) {
-    const g = broccoliGeometry(seed * 10 + i, rnd() < 0.7);
+    const g = broccoliGeometry(seed * 10 + i, rnd() < 0.7, detail);
     // Acostado boca arriba (los ojos al techo) o de costado; la copa apoya sobre el plato.
     const roll = (rnd() - 0.5) * 1.7;
     const top = i === n - 1 && n > 3;
