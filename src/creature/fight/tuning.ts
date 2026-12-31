@@ -87,6 +87,10 @@ export const FIGHT = {
   jumpRef: 0.4,
   jumpClamp: [0.3, 0.85] as const,
   jumpMinCarry: 0.6,
+  /** m/s: lo mínimo que se despega cualquiera al querer saltar (demasiado pesado o sin piernas: un saltito de nada). */
+  tryJump: 0.17,
+  /** Cuánto frena al caminar cada chizito de peso de más (`heavyLoad`). */
+  loadSlow: 1.1,
   squat: { base: 3, slow: 5 },
   /** Saltito de una sola pierna al avanzar. */
   hopSpeed: 0.26,
@@ -171,8 +175,8 @@ export const FIGHT = {
    *  Un golpe a menos de sweepH del piso y sweepR del montón lo desparrama. */
   grains: { burstPower: 1.05, absorb: 0.75, stuck: 4, life: 480, pickR: 0.02, spill: 0.034, back: 0.08, sweepH: 0.022, sweepR: 0.014 },
   getUpInv: 10,
-  /** Doble toque de flecha (dentro de `taps` cuadros) = PASITO de `dist` en `frames`; hacia atrás, invulnerable `backInv`. */
-  dash: { taps: 12, frames: 10, dist: 0.03, backInv: 6 },
+  /** Doble toque de flecha (dentro de `taps` cuadros) = PASITO de `dist` en `frames`; hacia atrás, invulnerable `backInv`.. Gancho y barrida se tiran hacia adelante `moveFrames`. */
+  dash: { taps: 12, frames: 10, dist: 0.03, backInv: 6, moveFrames: 15 },
   /** ATAJADA: guardia apretada hasta `window` cuadros antes del impacto → sin daño, el otro abierto `open`, + `meter` de poder. */
   parry: { window: 6, open: 24, meter: 25 },
   /** GUARDIA ROTA: `blocks` bloqueos en `window` cuadros → `frames` sin poder cubrirse. */
@@ -319,7 +323,7 @@ export const FIGHT = {
  *  queso    TU CHIZITO: NUBE DE QUESO, sopla el polvito naranja de su cáscara: marea al rival si está cerca.
  *  Cada rival tiene DOS (media barra / llena): EL BROCOLOCO arbolitos (tira ramitos de la copa) / RAÍCES (brotan de la tabla bajo el rival: se salta o se sale);
  *  HUEVO rodada / cáscaras (se descascara y las tira en abanico); QUINOA rearme / avalancha (ola de granos por la tabla: se salta).
- *  rodada   HUEVO REDURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
+ *  rodada   HUEVO REDURO: HUEVO REVUELTO, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
  */
 export const POWERS = {
   queso: { name: 'NUBE DE QUESO', wind: 14, go: 26, reach: 0.075, ahead: 0.03, dmg: 4, dizzy: 80, guardDizzy: 0 },
@@ -335,7 +339,7 @@ export const POWERS = {
   // Barra llena: una OLA gigante de granos (alto `h`, más alta que el chizito) que nace de la quinoa y barre la tabla; sólo se
   // esquiva SALTANDO (a más de `jumpH`). Pega una vez, MUY fuerte, y voltea.
   avalancha: { name: '¡TSUNAMI DE QUINOA!', wind: 30, go: 40, speed: 0.26, dmg: 18, r: 0.022, h: 0.05, jumpH: 0.012, life: 150, stun: 46, kb: 0.32 },
-  rodada: { name: '¡HUEVAZO RODANTE!', wind: 22, go: 48, speed: 0.4, dmg: 13, kb: 0.5, stun: 34 },
+  rodada: { name: '¡HUEVO REVUELTO!', wind: 22, go: 48, speed: 0.4, spin: 38, dmg: 13, kb: 0.5, stun: 34 },
   // Media barra: ¡REAGRUPARSE! (la bola "no se veía"): se frena `go` cuadros (2,3 s: tiene que NOTARSE el torbellino) y absorbe TODOS los granos perdidos (los montoncitos
   // de la tabla vuelven volando, × `pileMul`) más `heal` de vida repartida. Quieto y expuesto: un golpe sin cubrirse lo corta.
   rearme: { name: '¡REAGRUPARSE!', wind: 14, go: 140, heal: 8, pileMul: 2 },

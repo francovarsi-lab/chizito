@@ -10,6 +10,7 @@ import { loadBroccoliParts } from '../creature/fight/brocoli';
 import { createMatch, IDLE, stepMatch } from '../creature/fight/engine';
 import { qAxis, qMul, qRot, type Q } from '../creature/fight/quat';
 import { rivalFighter, type FighterModel } from '../creature/fight/fighter';
+import { GRAIN } from '../creature/fight/rivals3d';
 import { rivalView, type FighterView } from '../creature/fight/render';
 import { BOARD, GROUND, makeBoard, preloadFightSet } from '../creature/fight/stage';
 import { createAdult, type HandPose } from './adult';
@@ -168,8 +169,8 @@ export async function createAmbush(scene: THREE.Scene, mine: FighterModel, z0: n
     return p;
   });
   // La QUINOA se vuelca por el borde como arena: cada grano cae, queda en el montón y el montón se levanta.
-  const NG = 420;
-  const grains = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(0.0021, 7, 5).scale(1, 0.72, 1)), keep(new THREE.MeshStandardMaterial({ color: '#ecd9a4', roughness: 0.6 })), NG);
+  const NG = 2600;
+  const grains = new THREE.InstancedMesh(keep(new THREE.SphereGeometry(GRAIN * 1.15, 5, 3).scale(1, 0.72, 1)), keep(new THREE.MeshStandardMaterial({ color: '#ecd9a4', roughness: 0.6 })), NG);
   grains.frustumCulled = false;
   grains.castShadow = true;
   group.add(grains);

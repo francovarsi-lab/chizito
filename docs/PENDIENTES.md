@@ -22,19 +22,20 @@ ese lugar, tiene un motivo para estar ahí y el jugador lo agarra o lo arma.
   Contesta la pregunta 1 del cuestionario: pelean por quién se come.
 
 ## 4. El armado para pelear
-- ☐ El menú de elegir elementos tiene que tener justificación y explicar cómo combinar ("si es muy pesado, sos lento"). Muy breve, y TAPANDO la
+- ☑ El menú de elegir elementos tiene que tener justificación y explicar cómo combinar ("si es muy pesado, sos lento"). Muy breve, y TAPANDO la
   vista: si no, nadie lo lee.
 
 ## 5. La pelea
-- ☐ Quinoa: los granos que la arman son de tamaños muy distintos y parecen arvejas. En la presentación aparece ENTERA, sólo la sombra.
-- ☐ Brócoli: dobla brazos y piernas; apoyado en sus dos patas (parece que flota); cuerpo = tronco angosto + árbol ancho; noqueado, el tronco queda
+- ☑ Quinoa: los granos que la arman son de tamaños muy distintos y parecen arvejas. En la presentación aparece ENTERA, sólo la sombra.
+- ☑ Brócoli: dobla brazos y piernas; apoyado en sus dos patas (parece que flota); cuerpo = tronco angosto + árbol ancho; noqueado, el tronco queda
   paralelo al piso y TOCÁNDOLO.
-- ☐ K.O. todo en cómic: la cámara lenta ya es en blanco y negro. Sin cambio de cámara, sin pausa: un solo movimiento fluido.
-- ☐ Barra: "OLOR A PATA" desde cero; a los 50 se puede usar; más adelante se activa la CALESITA DEL DOLOR.
-- ☐ "Huevazo rodante" pasa a HUEVO REVUELTO y gira más rápido, rodando: no sobre su propio eje como la calesita.
-- ☐ Pesado: más lento (más penalización), pero SIEMPRE intenta saltar.
-- ☐ Sacar los controles de abajo que explican combos: no funciona ninguno, no taclea ni tira a nadie al piso. Revisar por qué.
-- ☐ Cubrirse resta daño de los poderes del otro (lluvia de arbolitos y tsunami sacaban lo mismo).
+- ☑ K.O. todo en cómic: la cámara lenta ya es en blanco y negro. Sin cambio de cámara, sin pausa: un solo movimiento fluido.
+- ☑ Barra: "OLOR A PATA" desde cero; a los 50 se puede usar; más adelante se activa la CALESITA DEL DOLOR.
+- ☑ "Huevazo rodante" pasa a HUEVO REVUELTO y gira más rápido, rodando: no sobre su propio eje como la calesita.
+- ☑ Pesado: más lento (más penalización), pero SIEMPRE intenta saltar.
+- ☑ Sacar los controles de abajo que explican combos: no funciona ninguno, no taclea ni tira a nadie al piso. Por qué: agachado no tenía envión y desde donde se pelea no llegaban; ahora barrida y gancho
+  se tiran hacia adelante y funcionan (no se anuncian en pantalla).
+- ☑ Cubrirse resta daño de los poderes del otro (lluvia de arbolitos y tsunami sacaban lo mismo).
 
 ## 6. Después de la pelea (guion)
 1. ☐ El chizito ganó y parece que cumplió: se mete con la vela en el bowl.

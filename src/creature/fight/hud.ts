@@ -124,10 +124,10 @@ const css = `
 #cfh .boom{position:absolute;width:0;height:0;z-index:1;pointer-events:none;animation:cfh-boom .24s linear both}#cfh .boom svg{position:absolute;left:-150px;top:-150px;width:300px;height:300px;overflow:visible}
 @keyframes cfh-boom{0%{transform:scale(.35);opacity:1}22%{transform:scale(1.18)}45%{transform:scale(1)}72%{transform:scale(1.04);opacity:1}100%{transform:scale(1.25);opacity:0}}
 #cfh .lines{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0}#cfh .lines.on{animation:cfh-lines .3s steps(4) both}@keyframes cfh-lines{0%{opacity:.85}60%{opacity:.6}100%{opacity:0}}
-#cfh .manga{position:absolute;inset:0;pointer-events:none;display:none;z-index:4}#cfh .ann{z-index:5}#cfh .manga.on{display:block;animation:cfh-manga .16s ease-out}#cfh.ink .ann{top:4%}#cfh.ink .top,#cfh.ink .pad,#cfh.ink .ctl,#cfh.ink .mute{opacity:0!important}#cfh .manga canvas{display:block;width:100%;height:100%;object-fit:cover}@keyframes cfh-manga{from{transform:scale(1.12)}}
+#cfh .ann{z-index:5}#cfh.ink .boom{filter:grayscale(1) contrast(1.6)}#cfh.ink .ann{filter:grayscale(1) contrast(2.2)}#cfh.ink .ann{top:4%}#cfh.ink .top,#cfh.ink .pad,#cfh.ink .ctl,#cfh.ink .mute,#cfh.ink .status,#cfh.ink .combo{opacity:0!important}
 #cfh .bar.hit{animation:cfh-bar .28s linear}@keyframes cfh-bar{0%{translate:0 0;filter:brightness(2.2)}20%{translate:-9px 4px}40%{translate:8px -3px}60%{translate:-5px 2px}80%{translate:3px 0;filter:none}100%{translate:0 0}}
 #cfh .danger{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 22vh 2vh rgba(255,20,40,.75);transition:opacity .4s}#cfh.low .danger{opacity:1;animation:cfh-danger .75s ease-in-out infinite}@keyframes cfh-danger{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){#cfh .manga{animation:none!important}#cfh .lines{display:none!important}}
+@media (prefers-reduced-motion:reduce){#cfh .lines{display:none!important}}
 `;
 
 export type MenuAction = 'resume' | 'again' | 'next' | 'exit';
@@ -172,7 +172,7 @@ export class FightHud {
     const r = document.createElement('div');
     r.id = 'cfh';
     r.hidden = true;
-    const side = (s: 'l' | 'r') => `<div class="side ${s}"><div class="bar"><b></b><i></i><div class="shine"></div></div><div class="gauges"><div class="gauge pow"><i></i><span>PODER</span></div></div><div class="meta"><i class="face"></i><div class="name"></div><div class="pips"></div></div></div>`;
+    const side = (s: 'l' | 'r') => `<div class="side ${s}"><div class="bar"><b></b><i></i><div class="shine"></div></div><div class="gauges"><div class="gauge pow"><i></i><span></span></div></div><div class="meta"><i class="face"></i><div class="name"></div><div class="pips"></div></div></div>`;
     r.innerHTML = `<div class="top">${side('l')}<div><div class="clock">90</div><div class="round">ROUND 1</div></div>${side('r')}</div>
 <div class="status l"></div><div class="status r"></div><div class="combo l"></div><div class="combo r"></div>
 <div class="ann"></div><div class="flash"></div>
@@ -180,7 +180,7 @@ export class FightHud {
 <div class="pad"><div class="cap"><div class="ln" style="top:19%"></div><div class="ln" style="top:62.5%"></div><div class="vl"></div><div class="hd">cabeza</div>
 <div class="q" data-q="LA" style="left:0;top:19%;width:50%;height:43.5%"></div><div class="q" data-q="RA" style="left:50%;top:19%;width:50%;height:43.5%"></div>
 <div class="q" data-q="LL" style="left:0;top:62.5%;width:50%;height:37.5%"></div><div class="q" data-q="RL" style="left:50%;top:62.5%;width:50%;height:37.5%"></div></div></div>
-<div class="danger"></div><div class="lines"></div><div class="manga"></div><div class="bars"></div><div class="subs"><b></b><span></span></div><div class="intro"><h1></h1><p></p></div><div class="skip">cualquier tecla para saltear la presentación</div>
+<div class="danger"></div><div class="lines"></div><div class="bars"></div><div class="subs"><b></b><span></span></div><div class="intro"><h1></h1><p></p></div><div class="skip">cualquier tecla para saltear la presentación</div>
 <div class="menu"><div class="card"></div></div>`;
     host.appendChild(r);
     this.root = r;
@@ -308,16 +308,9 @@ export class FightHud {
     el.classList.add('on');
   }
 
-  /** El cuadro de historieta del golpe que noquea (`ink.ts`), a pantalla completa; `null` lo saca. */
-  /** Cámara lenta del golpe final: la pantalla queda limpia (`manga(null)` la devuelve). */
-  bare(): void {
-    this.root.classList.add('ink');
-  }
-  manga(frame: HTMLCanvasElement | null): void {
-    const el = this.root.querySelector<HTMLElement>('.manga')!;
-    el.classList.toggle('on', !!frame);
-    this.root.classList.toggle('ink', !!frame);
-    el.replaceChildren(...(frame ? [frame] : []));
+  /** Cámara lenta del golpe final: la pantalla queda limpia. */
+  bare(on: boolean): void {
+    this.root.classList.toggle('ink', on);
   }
 
   /**
@@ -415,7 +408,7 @@ export class FightHud {
   showMenu(title: string, sub: string, buttons: { a: MenuAction; label: string; alt?: boolean }[], withKeys = false): void {
     const card = this.menu.querySelector('.card') as HTMLElement;
     const grid = withKeys
-      ? `<div class="grid"><span><kbd>Q</kbd> <kbd>W</kbd></span><span>brazos izquierdos / derechos (como armaste el chizito, de frente): cada toque usa el siguiente de ese lado</span><span><kbd>A</kbd> <kbd>S</kbd></span><span>piernas izquierdas / derechas (la parte de abajo del chizito)</span><span><kbd>Q</kbd> mantener</span><span>GOLPE CARGADO: el brazo tiembla atrás y pega hasta 1,6 veces. Tocar y soltar = golpe RÁPIDO</span><span><kbd>↓</kbd>+<kbd>Q</kbd></span><span>GANCHO: levanta al rival y lo podés seguir en el aire (3 golpes)</span><span><kbd>↓</kbd>+<kbd>A</kbd></span><span>BARRIDA: lo tira al piso</span><span><kbd>→</kbd><kbd>→</kbd></span><span>PASITO (hacia atrás, esquiva)</span><span><kbd>D</kbd></span><span>guardia (mantener): los brazos tapan. Apretada justo antes del golpe = BLOQUEADO (no recibís nada y el otro queda abierto). 4 bloqueos seguidos rompen la guardia</span><span><kbd>E</kbd></span><span>PODER: con media barra, OLOR A PATA (marea y lo deja quieto, no saca vida: pegale); con la barra llena, la CALESITA DEL DOLOR (tres vueltas que pegan). Justo después de acertar sale como remate. La barra se llena pegando y recibiendo</span><span><kbd>V</kbd></span><span>cámara: lateral, aérea o primera persona</span><span><kbd>Esc</kbd></span><span>pausa</span><span><kbd>←</kbd><kbd>→</kbd></span><span>moverse</span><span><kbd>↑</kbd></span><span>saltar (brazo en el aire = en picada)</span><span><kbd>↓</kbd></span><span>agacharse</span><span><kbd>Q</kbd> <kbd>W</kbd></span><span>UNO-DOS: si la piña acierta, otra enseguida (con 3 brazos, RÁFAGA)</span><span><kbd>Q</kbd> <kbd>A</kbd></span><span>PIÑA Y PATADA: si la piña acierta, patada parado en la otra pierna</span><span><kbd>D</kbd> → <kbd>Q</kbd></span><span>CONTRA: bloqueá y soltá una piña enseguida</span><span>cabeza</span><span>lo que tenga arriba pesa y protege</span></div>`
+      ? `<div class="grid"><span><kbd>Q</kbd> <kbd>W</kbd></span><span>brazos izquierdos / derechos</span><span><kbd>A</kbd> <kbd>S</kbd></span><span>piernas izquierdas / derechas</span><span>mantener</span><span>golpe cargado: más lento, pega más</span><span><kbd>D</kbd></span><span>cubrirse: frena los golpes y casi todo lo que sacan los poderes</span><span><kbd>E</kbd></span><span>OLOR A PATA con media barra; CALESITA DEL DOLOR con la barra llena</span><span><kbd>←</kbd> <kbd>→</kbd></span><span>moverse; dos toques, un pasito</span><span><kbd>↑</kbd></span><span>saltar</span><span><kbd>↓</kbd></span><span>agacharse</span><span><kbd>V</kbd></span><span>cambiar la cámara</span><span><kbd>Esc</kbd></span><span>pausa</span></div>`
       : '';
     card.innerHTML = `<h2>${title}</h2><p>${sub}</p>${buttons.map((b, i) => `<button data-a="${b.a}" class="${b.alt ? 'alt' : ''}${i === 0 ? ' sel' : ''}">${b.label}</button>`).join('')}${grid}`;
     this.menuSel = 0;
@@ -489,8 +482,9 @@ export class FightHud {
       const k2 = mine ? 'olor' : f.model.power2;
       const half = !full && !!k2 && f.meter >= FIGHT.powerUse.half;
       const you = i === this.me;
-      const name = (k: PowerKind | undefined): string => (k ? POWERS[k].name.replace(/[¡!]/g, '') : 'PODER');
-      const label = full ? name(mine ? 'trompo' : f.model.power) + (you ? ' · E' : '') : half ? name(k2) + (you ? ' · E' : '') : 'PODER';
+      const name = (k: PowerKind | undefined): string => (k ? POWERS[k].name.replace(/[¡!]/g, '') : '');
+      // El nombre del poder está desde cero (no "PODER"); la E aparece cuando ya se puede usar.
+      const label = name(full ? (mine ? 'trompo' : f.model.power) : (k2 ?? f.model.power)) + (you && (full || half) ? ' · E' : '');
       this.pows[i].classList.toggle('full', full);
       this.pows[i].classList.toggle('half', half);
       const sp = this.pows[i].lastElementChild as HTMLElement;

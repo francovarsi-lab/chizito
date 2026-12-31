@@ -218,6 +218,10 @@ try {
     const h = fight(heavyA);
     const a = fight(A);
     ok(a.f[0].jump > 0 && h.f[0].jump === 0, 'con 15 g de más ya no salta');
+    let peak = 0;
+    const y0 = h.f[0].y;
+    for (let i = 0; i < 60; i++) { stepMatch(h, [{ x: 0, up: i === 0 }, { x: 0 }]); peak = Math.max(peak, h.f[0].y - y0); }
+    ok(peak > 0.001 && peak < 0.02, `pero lo INTENTA: apenas se despega (${(peak * 1000).toFixed(1)} mm)`);
     ok(h.f[0].speed < a.f[0].speed * 0.6, `y camina mucho más lento (${(h.f[0].speed * 100).toFixed(1)} vs ${(a.f[0].speed * 100).toFixed(1)} cm/s)`);
   }
 
@@ -801,6 +805,21 @@ try {
     ok(cas.ev.some((e) => e.type === 'powerHit' && e.kind === 'cascaras'), 'el HUEVO (barra llena) tira CÁSCARAS y pegan');
     const ava = run(mine, rivalFighter(3), 0.12, 160);
     ok(ava.ev.some((e) => e.type === 'powerHit' && e.kind === 'avalancha'), 'la QUINOA (barra llena) larga el TSUNAMI y pega al que no salta');
+    {
+      // Cubrirse resta daño de los poderes (Franco: "si me cubro, me saca lo mismo").
+      const lost = (foe, gap, meter, guard) => {
+        const m = createMatch([mine, foe]);
+        for (let i = 0; i < FIGHT.introFrames; i++) stepMatch(m, [{ x: 0 }, { x: 0 }]);
+        m.f[1].x = m.f[0].x + gap;
+        m.f[1].meter = meter;
+        for (let i = 0; i < 260; i++) stepMatch(m, [{ x: 0, guard }, { x: 0, power: i === 0 }]);
+        return 100 - m.f[0].hp;
+      };
+      for (const [name, foe, gap, meter] of [['arbolitos', broccoliFighter(1), 0.1, H], ['tsunami', rivalFighter(3), 0.12, FIGHT.power.max], ['raíces', broccoliFighter(1), 0.1, FIGHT.power.max]]) {
+        const [open, held] = [lost(foe, gap, meter, false), lost(foe, gap, meter, true)];
+        ok(open > 0 && held < open * 0.7, `cubierto, ${name} saca menos (${held.toFixed(1)} contra ${open.toFixed(1)})`);
+      }
+    }
     const egg = run(mine, rivalFighter(2), 0.14, 120, H);
     ok(egg.moved > 0.05 && egg.ev.some((e) => e.type === 'powerHit' && e.kind === 'rodada'), `el HUEVO rueda contra el rival y lo golpea (${(egg.moved * 100).toFixed(1)} cm)`);
     ok(egg.m.f[1].roll === 0, 'después de rodar queda parado (vuelta entera)');
@@ -880,7 +899,7 @@ try {
   {
     const box = fighterFromSnapshot(JSON.parse(fs.readFileSync('src/creature/fixtures/arq/boxeador.snapshot.json', 'utf8')));
     // Pega con Q manteniéndolo `hold` cuadros (con `down` = gancho/barrida); el rival quieto a `gap`. Devuelve el primer golpe.
-    const press = (P, quad, hold, { gap = 0.045, down = false, foeGuard = false, frames = 120 } = {}) => {
+    const press = (P, quad, hold, { gap = 0.045, down = false, foeGuard = false, frames = 120, loose = false } = {}) => {
       const m = fight(P);
       const pin = () => { m.f[1].x = m.f[0].x + gap; };
       for (let i = 0; i < 20; i++) { pin(); stepMatch(m, [{ x: 0 }, { x: 0, guard: foeGuard }]); }
@@ -888,7 +907,7 @@ try {
       const ev = [];
       for (let i = 0; i < frames && !hit; i++) {
         if (!foeGuard) m.f[1].stun = Math.max(m.f[1].stun, 2);
-        pin();
+        if (!loose || i === 0) pin();
         stepMatch(m, [{ x: 0, down, quad: i === 0 ? quad : undefined, ...(hold >= 0 ? { quadHeld: i < hold ? quad : null } : {}) }, { x: 0, guard: foeGuard }]);
         for (const e of m.events) { ev.push(e); if (e.type === 'hit' && e.by === 0) { hit = e; at = i; } }
       }
@@ -908,6 +927,9 @@ try {
     // Barrida: derriba y el derribado no recibe.
     const sw = press(box, 'LL', 0, { down: true, gap: 0.04, frames: 160 });
     ok(sw.ev.some((e) => e.type === 'down') && sw.m.f[1].down > 0, 'barrida (↓ + A) derriba');
+    // Desde donde se pelea de verdad (6 cm) y con cualquiera de las dos piernas; el gancho, igual.
+    for (const [q, what] of [['LL', 'down'], ['RL', 'down'], ['LA', 'launch'], ['RA', 'launch']])
+      ok(press(box, q, 0, { down: true, gap: 0.06, frames: 160, loose: true }).ev.some((e) => e.type === what), `↓ + ${q} a 6 cm: ${what === 'down' ? 'derriba' : 'levanta'}`);
     // Pasito: doble toque de flecha.
     const d = fight(box);
     d.f[1].x = d.f[0].x + 0.2;

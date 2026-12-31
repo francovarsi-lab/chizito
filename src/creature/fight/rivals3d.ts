@@ -263,37 +263,43 @@ function asparagus(L: number, r: number, inner: number, withTip: boolean, seed: 
  * del brazo, con y a lo largo) y le da materiales propios con un shader que dobla en las articulaciones y = L/3 y 2L/3 (`uJ1`,
  * `uJ2`: vector de giro). Los ángulos los mueve `render.ts` con un resorte.
  */
-function whipify(g: THREE.Group, L: number): void {
-  const u = { uJ1: { value: new THREE.Vector3() }, uJ2: { value: new THREE.Vector3() }, uLen: { value: L } };
+/** `soft`: largo (m del modelo) en el que se reparte el doblez a cada lado del codo. */
+export function whipify(g: THREE.Group, L: number, soft = 0.003): void {
+  const u = { uJ1: { value: new THREE.Vector3() }, uJ2: { value: new THREE.Vector3() }, uLen: { value: L }, uSoft: { value: soft } };
   const mats = new Map<THREE.Material, THREE.Material>();
-  g.updateMatrix();
+  g.updateMatrixWorld(true);
+  const toG = g.matrixWorld.clone().invert();
+  // Todo al marco del brazo, esté a la profundidad que esté (la zanahoria del GLB viene dentro de un grupo girado).
   g.traverse((o) => {
+    if (o === g) return;
+    const at = toG.clone().multiply(o.matrixWorld);
+    o.position.set(0, 0, 0);
+    o.quaternion.identity();
+    o.scale.set(1, 1, 1);
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    m.updateMatrix();
-    m.geometry = m.geometry.clone().applyMatrix4(m.matrix);
-    m.position.set(0, 0, 0);
-    m.quaternion.identity();
-    m.scale.set(1, 1, 1);
+    m.geometry = m.geometry.clone().applyMatrix4(at);
     m.userData.ownGeometry = true;
     const src = m.material as THREE.Material;
     let mat = mats.get(src);
     if (!mat) {
       mat = src.clone();
-      mat.onBeforeCompile = (sh) => {
+      const inner = src.onBeforeCompile; // `clone()` no lo copia (la zanahoria se tiñe ahí)
+      mat.onBeforeCompile = (sh, gl) => {
+        inner.call(mat!, sh, gl);
         Object.assign(sh.uniforms, u);
-        sh.vertexShader = `uniform vec3 uJ1; uniform vec3 uJ2; uniform float uLen;
+        sh.vertexShader = `uniform vec3 uJ1; uniform vec3 uJ2; uniform float uLen; uniform float uSoft;
 vec3 rotv(vec3 v, vec3 r) { float a = length(r); if (a < 1e-5) return v; vec3 k = r / a; return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1.0 - cos(a)); }
 vec3 whipP(vec3 p) { float j1 = uLen * 0.48, j2 = uLen * 0.75; vec3 q = p;
-  q = mix(q, rotv(q - vec3(0.0, j2, 0.0), uJ2) + vec3(0.0, j2, 0.0), smoothstep(j2 - 0.003, j2 + 0.003, p.y));
-  q = mix(q, rotv(q - vec3(0.0, j1, 0.0), uJ1) + vec3(0.0, j1, 0.0), smoothstep(j1 - 0.003, j1 + 0.003, p.y)); return q; }
+  q = mix(q, rotv(q - vec3(0.0, j2, 0.0), uJ2) + vec3(0.0, j2, 0.0), smoothstep(j2 - uSoft, j2 + uSoft, p.y));
+  q = mix(q, rotv(q - vec3(0.0, j1, 0.0), uJ1) + vec3(0.0, j1, 0.0), smoothstep(j1 - uSoft, j1 + uSoft, p.y)); return q; }
 vec3 whipN(vec3 n, vec3 p) { float j1 = uLen * 0.48, j2 = uLen * 0.75;
-  n = mix(n, rotv(n, uJ2), smoothstep(j2 - 0.003, j2 + 0.003, p.y)); return mix(n, rotv(n, uJ1), smoothstep(j1 - 0.003, j1 + 0.003, p.y)); }
+  n = mix(n, rotv(n, uJ2), smoothstep(j2 - uSoft, j2 + uSoft, p.y)); return mix(n, rotv(n, uJ1), smoothstep(j1 - uSoft, j1 + uSoft, p.y)); }
 ${sh.vertexShader}`
           .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = whipN(objectNormal, position);')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = whipP(position);');
       };
-      mat.customProgramCacheKey = () => 'whip';
+      mat.customProgramCacheKey = () => `whip${inner.toString()}`;
       mats.set(src, mat);
     }
     m.material = mat;
@@ -429,13 +435,15 @@ function quinoaMaterials(): Record<string, THREE.Material> {
   return quinoaMats;
 }
 
+/** Radio (m) de UN grano: el mismo en el cuerpo, en los que vuelan y en la ola (de tamaños distintos parecían arvejas). */
+export const GRAIN = 0.00056;
 const GRAIN_COLORS = [col('#ebdfc3'), col('#e3d3b0'), col('#93412e'), col('#6e2c22'), col('#2b2522')];
 const grainColor = (r: number): THREE.Color => GRAIN_COLORS[r < 0.42 ? 0 : r < 0.62 ? 1 : r < 0.76 ? 2 : r < 0.84 ? 3 : 4];
 
 /** Granos de quinoa sobre una superficie: un InstancedMesh de discos chatos, cada uno apoyado según su normal. */
 /** Granos sueltos en la tabla (los que saltan al reventar la quinoa): una sola malla instanciada, en coordenadas de mundo. */
 export function looseGrains(max: number): THREE.InstancedMesh {
-  const geo = new THREE.SphereGeometry(1, 6, 4);
+  const geo = new THREE.SphereGeometry(1, 5, 3);
   geo.scale(1, 0.62, 1);
   const mesh = new THREE.InstancedMesh(geo, quinoaMaterials().grain, max);
   const rnd = mulberry32(3);
@@ -445,9 +453,9 @@ export function looseGrains(max: number): THREE.InstancedMesh {
   return mesh;
 }
 
-function grains(points: { p: THREE.Vector3; n: THREE.Vector3 }[], seed: number, size = 0.00078): THREE.InstancedMesh {
+function grains(points: { p: THREE.Vector3; n: THREE.Vector3 }[], seed: number, size = GRAIN): THREE.InstancedMesh {
   const rnd = mulberry32(seed);
-  const geo = new THREE.SphereGeometry(1, 6, 4);
+  const geo = new THREE.SphereGeometry(1, 5, 3);
   geo.scale(1, 0.62, 1);
   const mesh = new THREE.InstancedMesh(geo, quinoaMaterials().grain, points.length);
   const m = new THREE.Matrix4();
@@ -458,7 +466,7 @@ function grains(points: { p: THREE.Vector3; n: THREE.Vector3 }[], seed: number, 
     q.setFromUnitVectors(up, n);
     twist.setFromAxisAngle(up, rnd() * Math.PI);
     q.multiply(twist);
-    const s = size * (0.8 + rnd() * 0.45);
+    const s = size * (0.92 + rnd() * 0.16);
     m.compose(p.clone().addScaledVector(n, s * 0.3), q, new THREE.Vector3(s, s, s));
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, grainColor(rnd()));
@@ -514,7 +522,7 @@ function quinoaLimb(L: number, r0: number, r1: number, inner: number, seed: numb
   const up: { p: THREE.Vector3; n: THREE.Vector3 }[] = [];
   const lo: { p: THREE.Vector3; n: THREE.Vector3 }[] = [];
   const len = L + inner;
-  const N = Math.round((len * (r0 + r1) * Math.PI) / 0.0000021);
+  const N = Math.round((len * (r0 + r1) * Math.PI) / 0.0000011);
   for (let i = 0; i < N; i++) {
     const t = (i + 0.5) / N;
     const a = i * 2.39996;
@@ -526,16 +534,16 @@ function quinoaLimb(L: number, r0: number, r1: number, inner: number, seed: numb
   }
   // Una bola de granos en el codo (tapa la unión al doblarse).
   const rj = rAt(J) * 1.04;
-  for (let i = 0; i < 120; i++) {
-    const yy = 1 - (2 * (i + 0.5)) / 120;
+  for (let i = 0; i < 230; i++) {
+    const yy = 1 - (2 * (i + 0.5)) / 230;
     const rr = Math.sqrt(1 - yy * yy);
     const a = i * 2.39996;
     const n = new THREE.Vector3(Math.cos(a) * rr, yy, Math.sin(a) * rr);
     lo.push({ p: n.clone().multiplyScalar(rj), n });
   }
   // La punta redondeada (puño / pie).
-  for (let i = 0; i < 160; i++) {
-    const yy = (i + 0.5) / 160;
+  for (let i = 0; i < 310; i++) {
+    const yy = (i + 0.5) / 310;
     const rr = Math.sqrt(1 - yy * yy);
     const a = i * 2.39996;
     const n = new THREE.Vector3(Math.cos(a) * rr, yy, Math.sin(a) * rr);
@@ -572,7 +580,7 @@ export function createQuinoa(): THREE.Group {
   const MOUTH = { y: 0.0375, w: 0.0115, h: 0.0062 };
   const inMouth = (p: THREE.Vector3): boolean => p.z > 0 && ((p.x / (MOUTH.w * 1.05)) ** 2 + ((p.y - MOUTH.y) / (MOUTH.h * 1.1)) ** 2 < 1);
   // Granos del cuerpo en orden mezclado: al perder vida se dibujan menos (`count`) y se achica parejo, no de abajo para arriba.
-  const pts = ellipsoidPoints(rx, ry, rz, spec.cy, 6200, inMouth);
+  const pts = ellipsoidPoints(rx, ry, rz, spec.cy, 11800, inMouth);
   const sh = mulberry32(99);
   for (let i = pts.length - 1; i > 0; i--) {
     const j = Math.floor(sh() * (i + 1));

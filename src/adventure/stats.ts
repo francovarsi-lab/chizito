@@ -9,7 +9,7 @@ export function buildNotes(model: FighterModel): string[] {
   if (!model.limbs.length) return ['Sin palitos no puede pegar'];
   if (!f.arms.length) w.push('Sin brazos no da piñas ni se cubre');
   if (!f.legs.length) w.push('Sin piernas se arrastra y no salta');
-  else if (f.jump === 0) w.push('Pesa más de lo que aguantan las piernas: lento y sin salto');
+  else if (f.jump === 0) w.push('Pesa más de lo que aguantan las piernas: muy lento y salta apenas');
   else if (f.legs.length === 1) w.push('Con una sola pierna va a los saltitos');
   if (f.heavyLoad > 0.4) w.push('Va muy pesado: pega fuerte, pero lento, y si pifia da la vuelta entera');
   else if (model.limbs.some((l) => l.rigid)) w.push('Lo que lo atraviesa queda fijo: pega con el cuerpo entero');

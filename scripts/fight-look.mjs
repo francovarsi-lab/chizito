@@ -45,7 +45,7 @@ const ok = await p.evaluate(([key, swing, min]) => {
 }, [key, Number(process.env.SWING ?? 0), Number(process.env.MIN ?? 3)]);
 if (!ok) console.log('no acertó ninguno');
 // Las animaciones del HUD van con el reloj de verdad y acá un cuadro tarda segundos: quedan congeladas a la mitad.
-await p.addStyleTag({ content: `${process.env.NOINK ? '#cfh .manga{display:none!important}' : ''}#cfh .boom{animation:none!important${process.env.SINHUD ? ';display:none' : ''}}#cfh .lines{${process.env.SWING ? 'display:none' : ''}}#cfh .lines.on{animation:none!important;opacity:.7}` });
+await p.addStyleTag({ content: `#cfh .boom{animation:none!important${process.env.SINHUD ? ';display:none' : ''}}#cfh .lines{${process.env.SWING ? 'display:none' : ''}}#cfh .lines.on{animation:none!important;opacity:.7}` });
 let t = 0;
 for (const at of list.split(',').map(Number)) {
   // Los del medio no se dibujan: con el WebGL por software tardan segundos cada uno.

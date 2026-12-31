@@ -489,7 +489,7 @@ function makeFighter(model: FighterModel, x: number, facing: 1 | -1): FighterSta
   // Las piernas articuladas no cuentan: son las que cargan.
   const legMass = legs.reduce((sum, k) => sum + model.limbs[k].mass, 0);
   f.heavyLoad = Math.max(0, (model.mass - model.bodyMass - legMass) / model.bodyMass - 0.6);
-  f.speed /= 1 + 0.7 * f.heavyLoad;
+  f.speed /= 1 + FIGHT.loadSlow * f.heavyLoad;
   f.jump = f.jump / (1 + f.heavyLoad);
   // Apoyarlo en el piso antes del primer cuadro.
   settle(f);
@@ -932,10 +932,25 @@ function limp(f: FighterState, k: number, tilt = f.tilt, hAt?: number): Q {
  * Noqueado = cadáver: cada extremidad va DERECHO a su pose floja final (la del cuerpo ya acostado, ±90°), sin fuerza ni
  * vueltas: se calcula una vez al caer y se llega con una caída que sólo frena (nunca se pasa ni se acomoda en el piso).
  */
+/**
+ * Cómo queda tirado: acostado, apoyado en sus DOS puntas. El que es más ancho arriba (el brócoli) no queda paralelo con el tronco en el aire: la
+ * copa hace de almohada y el pie del tronco baja hasta tocar la tabla.
+ */
+function koTilt(f: FighterState): number {
+  const sg = Math.sign(Math.abs(f.tilt) > 0.05 ? f.tilt : f.wt || -1);
+  const low = (T: number, up: boolean): number => {
+    let y = Infinity;
+    for (const b of f.model.body) for (const e of [b.a, b.b]) if (e[1] > 0 === up) y = Math.min(y, -fwd(f, e) * Math.sin(T) + e[1] * Math.cos(T) - b.r);
+    return y;
+  };
+  for (let a = Math.PI / 2; a > 0.7; a -= 0.02) if (low(sg * a, false) <= low(sg * a, true) + 5e-4) return sg * a;
+  return (sg * Math.PI) / 2;
+}
+
 function koSettle(f: FighterState, k: number): void {
   const s = f.limbs[k];
   if (!s.koQ) {
-    const T = (Math.sign(Math.abs(f.tilt) > 0.05 ? f.tilt : f.wt || -1) * Math.PI) / 2;
+    const T = koTilt(f);
     const yOf = (p: V3): number => -fwd(f, p) * Math.sin(T) + p[1] * Math.cos(T);
     let low = Infinity;
     for (const b of f.model.body) for (const e of [b.a, b.b]) low = Math.min(low, yOf(e) - b.r);
@@ -980,13 +995,16 @@ function soak(m: Match, b: FighterState, dmg: number): number {
   return dmg * mul;
 }
 
+/** Cubierto de verdad: la guardia arriba (brazos o escudo) y los pies en la tabla. */
+const covered = (b: FighterState): boolean => b.guard >= FIGHT.guardReady && b.grounded && (b.arms.length > 0 || !!b.shieldPose);
+
 /** Un poder (o un grano) le pega a `1 − i`. Se puede bloquear con la guardia de frente. */
 function powerHit(m: Match, i: 0 | 1, kind: PowerKind, at: [number, number], dmg: number, o: { kb: number; up: number; stun: number; dizzy?: number; blocked?: boolean }): void {
   const a = m.f[i];
   const b = m.f[1 - i];
   const dir = Math.sign(b.x - a.x) || a.facing;
   const fromFront = dir === -b.facing;
-  const blocked = o.blocked ?? (b.guard >= FIGHT.guardReady && b.grounded && b.arms.length > 0 && fromFront);
+  const blocked = o.blocked ?? (covered(b) && fromFront);
   const d = soak(m, b, dmg * (blocked ? FIGHT.chip * 2 : 1));
   b.hp = Math.max(0, b.hp - d);
   b.lastHurt = m.frame;
@@ -1118,7 +1136,7 @@ function stepPower(m: Match, i: 0 | 1): void {
     const P = POWERS.rodada;
     if (!pw.hit) {
       f.vx = f.facing * P.speed;
-      f.roll += (P.speed / 0.02) * dt;
+      f.roll += P.spin * dt;
       const ra = Math.max(...f.model.body.map((b) => b.r));
       const rb = Math.max(...foe.model.body.map((b) => b.r));
       // Si el otro saltó, el huevo pasa por abajo.
@@ -1364,9 +1382,11 @@ function stepGround(m: Match): void {
       // Saltando se esquiva; parado encima, lo agarran: queda clavado al piso un rato.
       const hit = !b.ko && b.grounded && b.inv <= 0 && Math.abs(b.x - r.x) < R.r;
       if (hit) {
-        powerHit(m, r.by, 'raices', [r.x, 0.01], R.dmg, { kb: 0, up: 0, stun: R.stun, blocked: false });
+        // Vienen de abajo: la guardia ayuda mire para donde mire (menos daño y la mitad del tiempo atado).
+        const blocked = covered(b);
+        powerHit(m, r.by, 'raices', [r.x, 0.01], R.dmg, { kb: 0, up: 0, stun: R.stun, blocked });
         b.vx = 0;
-        b.rooted = R.hold;
+        b.rooted = blocked ? Math.round(R.hold / 2) : R.hold;
         r.held = true;
         // Las raíces se cierran SOBRE el atrapado (antes los lazos quedaban donde cayó el poder, al costado: "no hay visual").
         r.x = b.x;
@@ -1418,7 +1438,7 @@ function stepShots(m: Match): void {
       const P = POWERS.avalancha;
       if (!sh.hit && !b.ko && b.inv <= 0 && Math.abs(b.x - sh.x) < sh.r && (b.grounded || b.y < P.jumpH)) {
         sh.hit = true;
-        powerHit(m, sh.by, 'avalancha', [sh.x, 0.012], sh.dmg, { kb: P.kb, up: 0.25, stun: P.stun, blocked: false });
+        powerHit(m, sh.by, 'avalancha', [sh.x, 0.012], sh.dmg, { kb: P.kb, up: 0.25, stun: P.stun });
       }
       if (--sh.life <= 0 || Math.abs(sh.x) > FIGHT.arenaHalf + 0.03) m.shots.splice(n, 1);
       continue;
@@ -1433,7 +1453,7 @@ function stepShots(m: Match): void {
     }
     if (hit) {
       // Lo que cae de arriba (arbolitos meciéndose) lo tapa la guardia venga de donde venga.
-      const blocked = b.guard >= FIGHT.guardReady && b.grounded && b.arms.length > 0 && (sh.kind === 'arbolitos' || Math.sign(sh.vx) === -b.facing);
+      const blocked = covered(b) && (sh.kind === 'arbolitos' || Math.sign(sh.vx) === -b.facing);
       if (sh.kind === 'carozo') powerHit(m, sh.by, 'carozo', [sh.x, sh.y], sh.dmg, { kb: 0.2, up: 0, stun: 12, dizzy: POWERS.carozo.dizzy, blocked });
       else powerHit(m, sh.by, sh.kind ?? 'cascaras', [sh.x, sh.y], sh.dmg, { kb: sh.kind === 'arbolitos' ? 0.015 : 0.05, up: 0, stun: sh.kind === 'arbolitos' ? 0 : 5, blocked });
     }
@@ -1520,12 +1540,13 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
   // ↓ + brazo = GANCHO, ↓ + pierna = BARRIDA.
   if (input.quad) f.buffer = { kind: input.quad[1] === 'L' ? 'kick' : f.grounded ? 'arm' : 'air', t: FIGHT.buffer, quad: input.quad, move: input.down && f.grounded ? (input.quad[1] === 'L' ? 'sweep' : 'upper') : 'normal' };
   if (input.kick) f.buffer = { kind: 'kick', t: FIGHT.buffer };
-  // Saltar necesita piernas que aguanten el peso (`f.jump` es 0 si no). Primero se agacha (las piernas lentas tardan más) y
+  // Saltar necesita piernas que aguanten el peso (`f.jump` es 0 si no), pero SIEMPRE lo intenta: demasiado pesado, se agacha más
+  // rato y apenas se despega de la tabla. Primero se agacha (las piernas lentas tardan más) y
   // recién ahí despega: el salto se lee y se puede castigar.
   if (f.rooted > 0) f.rooted--;
-  if (input.up && f.grounded && !guardHeld && f.jump > 0 && f.squat <= 0 && !busy && f.rooted <= 0) f.squat = f.squatN;
+  if (input.up && f.grounded && !guardHeld && f.squat <= 0 && !busy && f.rooted <= 0) f.squat = f.jump > FIGHT.tryJump ? f.squatN : Math.round(f.squatN * 1.5);
   if (f.squat > 0 && --f.squat === 0 && f.grounded && !f.ko) {
-    f.vy = f.jump;
+    f.vy = Math.max(f.jump, FIGHT.tryJump);
     f.vx += input.x * f.speed * 0.4;
     f.grounded = false;
     m.events.push({ type: 'jump', who: i });
@@ -1597,7 +1618,7 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
   // La vuelta de carnero termina en una vuelta entera (así queda parado, no de cabeza).
   if (f.roll !== 0 && f.pw?.phase !== 'go') {
     const end = Math.ceil(f.roll / (Math.PI * 2) - 1e-6) * Math.PI * 2;
-    f.roll = Math.min(end, f.roll + 14 * dt);
+    f.roll = Math.min(end, f.roll + POWERS.rodada.spin * dt);
     if (f.roll >= end) f.roll = 0;
   }
 
@@ -1652,6 +1673,12 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
       const lead = clamp(goal, s.phi - 1.5, s.phi + ahead);
       react += drive(f, k, qAxis(s.axis, lead), g, boost);
     };
+    // GANCHO y BARRIDA se tiran hacia el otro desde que se cargan hasta que pegan: agachado no tenía envión y desde donde se pelea no
+    // llegaban nunca (si el pasito salía recién al soltar, la patada pasaba antes que el cuerpo).
+    if (s.move !== 'normal' && !s.landed && (s.phase === 'strike' || (s.phase === 'windup' && s.t < FIGHT.dash.moveFrames)) && f.grounded && f.rooted <= 0) {
+      f.dash = 1;
+      f.dashDir = f.facing;
+    }
     if (s.phase === 'windup') {
       const H = FIGHT.hold;
       if (s.hold >= 0 && !s.released) {
@@ -1916,7 +1943,7 @@ function stepFighter(m: Match, i: 0 | 1, inp: FightInput): void {
     // que de verdad toca la mesa: el cuerpo, una aceituna, un palito. Antes quedaba frenado a 86° y apuntalado en el aire.
     // El primer medio segundo se desploma (las piernas ya no lo sostienen); después rueda hasta su reposo.
     // Cae ACOSTADO (de espaldas o de frente, hacia donde ya se iba), no de cabeza sobre su parte más pesada.
-    const target = (Math.sign(Math.abs(f.tilt) > 0.05 ? f.tilt : f.wt || -1) * Math.PI) / 2;
+    const target = koTilt(f);
     const K = W * FIGHT.balanceH * 3 * FIGHT.koFall;
     tau = -K * (f.tilt - target) - 2 * 0.7 * Math.sqrt(K * f.It) * f.wt;
   } else {
@@ -2072,13 +2099,15 @@ function resolveHits(m: Match): void {
         const blocker = blockers.find((q) => segD(q.x, q.y, ox, oy, px, py) < q.r + reach);
         let shield: string | null = null;
         if (!blocker) for (const sp of shields) if (segD(sp.x, sp.y, ox, oy, px, py) < sp.r + reach) shield = sp.piece;
-        const body = !blocker && !shield && bodies.some((q) => segSegD(ox, oy, px, py, q.ax, q.ay, q.bx, q.by) < q.r + reach);
+        // La BARRIDA también engancha las piernas (el cuerpo queda más arriba de lo que barre).
+        const legs = s.move === 'sweep' && b.grounded && b.legs.some((q) => b.model.limbs[q].points.some((o, n) => !o.inside && segD(b.cur[q][2 * n], b.cur[q][2 * n + 1], ox, oy, px, py) < o.r + reach));
+        const body = legs || !blocker && !shield && bodies.some((q) => segSegD(ox, oy, px, py, q.ax, q.ay, q.bx, q.by) < q.r + reach);
         if (!blocker && !shield && !body) continue;
         const vx = (px - a.prev[k][2 * j]) / dt - b.vx;
         const vy = (py - a.prev[k][2 * j + 1]) / dt - b.vy;
         const speed = Math.hypot(vx, vy);
         if (speed < FIGHT.minHitSpeed) continue;
-        applyHit(m, i, k, j, px, py, speed, shield, blocker ? blocker.limb : null);
+        applyHit(m, i, k, j, px, py, speed, legs ? null : shield, blocker && !legs ? blocker.limb : null);
         return;
       }
     });
@@ -2198,10 +2227,12 @@ function applyHit(m: Match, i: 0 | 1, k: number, j: number, px: number, py: numb
     // Un golpe gastado por aporrear (`worn`) no llega a cortar: el sangrado premia el golpe limpio, no el ritmo ciego.
     if (kind === 'cut' && s.worn >= FIGHT.bleed.minWorn && b.bleed.length < FIGHT.bleed.max) b.bleed.push(FIGHT.bleed.frames);
     if (b.juggle >= 0 && !b.grounded) b.juggle++;
-    if (s.move === 'sweep' && b.grounded) {
-      b.down = FIGHT.sweepDown;
-      m.events.push({ type: 'down', who: (1 - i) as 0 | 1 });
-    }
+  }
+  // Un pie enganchado tira a cualquiera, también a la quinoa (que se traga los golpes rápidos).
+  if (!blocked && s.move === 'sweep' && b.grounded) {
+    b.down = FIGHT.sweepDown;
+    b.mv = null;
+    m.events.push({ type: 'down', who: (1 - i) as 0 | 1 });
   }
   dmg = soak(m, b, dmg);
   b.hp = Math.max(0, b.hp - dmg);

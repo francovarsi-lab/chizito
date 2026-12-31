@@ -15,7 +15,7 @@ export interface CoachStep {
   /** Cambia de paso cuando cambia (el cartel sale una vez por `card.id`). */
   id: string;
   /** Cartel que tapa la vista: `id` propio, para qué (`goal`), qué hacer, color y botones [acción, texto, letra chica]. Sin botones: DALE. */
-  card?: { id: string; text: string; goal?: string; color?: string; buttons?: [string, string, string?][] };
+  card?: { id: string; text: string; goal?: string; /** Renglones cortos debajo del título (HTML propio). */ list?: string[]; color?: string; buttons?: [string, string, string?][] };
   /** Lo único que se puede tocar, y qué hacer (una o dos palabras). */
   holes?: Hole[];
   label?: string;
@@ -44,6 +44,9 @@ const css = `
 #coach .card p{margin:0 0 -8px;padding:9px 20px 8px;border-radius:12px;background:#0d1024;font:800 clamp(18px,2vw,28px)/1 var(--text);letter-spacing:.04em;animation:coach-in .4s .03s both}
 #coach .tag{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:none;font:400 clamp(20px,2.1vw,30px)/1 var(--display);color:#fff;-webkit-text-stroke:.2em #0d1024;paint-order:stroke fill}
 #coach .card h2{margin:0;max-width:92vw;font:400 clamp(50px,8vw,124px)/.95 var(--display);color:#fff;-webkit-text-stroke:.14em #0d1024;paint-order:stroke fill;text-shadow:0 .09em 0 #0d1024;animation:coach-in .42s .06s cubic-bezier(.2,1.6,.4,1) both}
+#coach .card ul{margin:0;padding:0;list-style:none;display:grid;gap:12px;animation:coach-in .4s .1s both}#coach .card ul:empty{display:none}
+#coach .card li{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px 24px 10px;border-radius:14px;background:#0d1024;font:800 clamp(20px,2.3vw,32px)/1.1 var(--text)}#coach .card li b{color:#ffd23f}
+#coach .card.listed h2{font-size:clamp(40px,5.6vw,84px)}
 @keyframes coach-in{from{opacity:0;transform:scale(1.9) rotate(-5deg)}}
 #coach button{border:0;cursor:pointer;font:400 26px/1 var(--display);color:#0d1024;background:linear-gradient(#fff7a8,#ffd23f 50%,#ff9f1c);border-radius:18px;padding:15px 34px 13px;box-shadow:0 0 0 3px #fff,0 0 0 6px #0d1024,0 6px 0 6px #0d1024}
 #coach button:hover{transform:translateY(-2px)}#coach button:active{transform:translateY(3px)}#coach button:focus-visible{outline:4px solid #2f9fd4;outline-offset:8px}
@@ -68,7 +71,7 @@ export class Coach {
     st.textContent = css;
     document.head.append(st);
     this.el.id = 'coach';
-    this.el.innerHTML = `<div class="dim"></div><div class="rings"></div><div class="hand">${HAND}</div><div class="label"></div><div class="foot"></div><div class="card" role="dialog"><p></p><h2></h2><div class="btns"></div></div><button class="skip" data-a="skip">SALTAR</button>`;
+    this.el.innerHTML = `<div class="dim"></div><div class="rings"></div><div class="hand">${HAND}</div><div class="label"></div><div class="foot"></div><div class="card" role="dialog"><p></p><h2></h2><ul></ul><div class="btns"></div></div><button class="skip" data-a="skip">SALTAR</button>`;
     document.body.append(this.el);
     this.el.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
@@ -86,6 +89,11 @@ export class Coach {
       e.stopImmediatePropagation();
       if (!e.repeat) this.el.querySelector<HTMLElement>('.card .btns button')?.click();
     }, true);
+  }
+
+  /** Ya se leyó ese cartel. */
+  read(id: string): boolean {
+    return this.seen.has(id);
   }
 
   get open(): boolean {
@@ -115,6 +123,8 @@ export class Coach {
       q('.card').style.setProperty('--c', s.card!.color ?? '#2f7fe0');
       q('.card p').textContent = s.card!.goal ?? '';
       q('.card h2').textContent = s.card!.text;
+      q('.card ul').innerHTML = (s.card!.list ?? []).map((l) => `<li>${l}</li>`).join('');
+      q('.card').classList.toggle('listed', !!s.card!.list);
       q('.card .btns').innerHTML = (s.card!.buttons ?? [['ok', 'DALE']]).map(([a, t, sm]) => `<button data-a="${a}">${t}${sm ? `<small>${sm}</small>` : ''}</button>`).join('');
       return;
     }

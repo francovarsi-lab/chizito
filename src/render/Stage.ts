@@ -147,7 +147,8 @@ export class Stage {
     const grain = new NoiseEffect({ blendFunction: BlendFunction.SOFT_LIGHT, premultiply: false });
     grain.blendMode.opacity.value = 0.035;
     this.composer.addPass(new EffectPass(this.camera, this.aberration, bloom, tone, look, vignette));
-    this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), grain));
+    this.finish = new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), grain);
+    this.composer.addPass(this.finish);
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -155,6 +156,15 @@ export class Stage {
     // Arranca donde quedó la última vez, menos uno (si aquella vez fue un tirón suelto, se recupera solo).
     const asked = new URLSearchParams(location.search).get('calidad');
     this.setQuality(Number(asked ?? (this.autoQuality ? Number(localStorage.getItem(QUALITY_KEY) ?? 0) - 1 : 0)));
+  }
+
+  private readonly finish: EffectPass;
+  /** Pasada opcional sobre la imagen terminada (la tinta del K.O.); apagada no cuesta nada. */
+  setOverlay(pass: EffectPass, on: boolean): void {
+    if (!this.composer.passes.includes(pass)) this.composer.addPass(pass);
+    pass.enabled = on;
+    pass.renderToScreen = on;
+    this.finish.renderToScreen = !on;
   }
 
   /**

@@ -1,85 +1,65 @@
-const W = 1280;
+import { Uniform, Vector2 } from 'three';
+import { Effect, EffectAttribute } from 'postprocessing';
 
 /**
- * EL K.O. EN HISTORIETA: el cuadro del juego pasado a tinta en blanco y negro (planos de negro y blanco, trama de puntos en los medios
- * tonos, contorno negro) con líneas de velocidad que apuntan al golpe. Es el ÚNICO lugar del juego con este estilo (Franco).
- * `at` = dónde fue el golpe, 0..1 desde arriba a la izquierda.
+ * EL K.O. EN HISTORIETA, EN MOVIMIENTO: la imagen del juego pasada a tinta en blanco y negro (planos de negro y blanco, trama de puntos en los
+ * medios tonos, contorno negro) con líneas de velocidad que apuntan al golpe. Va en la placa, sobre cada cuadro: la cámara lenta entera es cómic,
+ * sin pausas ni viñetas quietas. Es el ÚNICO lugar del juego con este estilo (Franco).
  */
-export function inkFrame(src: HTMLCanvasElement, at: [number, number]): HTMLCanvasElement {
-  const H = Math.round((W * src.height) / src.width);
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.filter = 'blur(1.4px)'; // sin esto cada miga y cada grano de sal son un manchón
-  g.drawImage(src, 0, 0, W, H);
-  g.filter = 'none';
-  const img = g.getImageData(0, 0, W, H);
-  const px = img.data;
-  const n = W * H;
-  const lum = new Float32Array(n);
-  const hist = new Uint32Array(256);
-  for (let i = 0; i < n; i++) {
-    const v = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
-    lum[i] = v;
-    hist[v | 0]++;
+export class InkEffect extends Effect {
+  constructor() {
+    super(
+      'InkEffect',
+      /* glsl */ `
+      uniform float k, seed;
+      uniform vec2 at;
+      vec3 look(const in vec2 p) { return pow(clamp(texture2D(inputBuffer, p).rgb, 0.0, 1.0), vec3(1.0 / 2.2)); }
+      float gray(const in vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+      float rnd(const in float n) { return fract(sin(n * 12.9898 + seed * 78.233) * 43758.5453); }
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        float s = resolution.y / 720.0; // medidas en píxeles de una pantalla de 720: se ve igual a cualquier resolución
+        vec2 px = texelSize * s;
+        // Apenas borroso: sin esto cada miga y cada grano de sal son un manchón. De los mismos cuatro puntos sale el contorno, que
+        // mira el COLOR (la cara de ketchup sobre el amarillo).
+        vec3 l = look(uv - vec2(1.3, 0.0) * px), r = look(uv + vec2(1.3, 0.0) * px);
+        vec3 d = look(uv - vec2(0.0, 1.3) * px), u = look(uv + vec2(0.0, 1.3) * px);
+        float lum = gray((l + r + d + u) * 0.2 + look(uv) * 0.2);
+        vec3 g = abs(r - l) + abs(u - d);
+        // Promedio de alrededor: en lo muy iluminado también se tienen que leer la cara y el volumen.
+        float near = 0.0;
+        for (int i = 0; i < 12; i++) {
+          float a = float(i) * 2.4;
+          near += gray(look(uv + vec2(cos(a), sin(a)) * (10.0 + 4.0 * float(i)) * px));
+        }
+        near /= 12.0;
+        // La pelea es de noche: se estira desde lo oscuro, si no saldría todo negro.
+        float v = 0.6 * pow(clamp((lum - 0.09) / 0.62, 0.0, 1.0), 0.8) + 0.4 * clamp(0.5 + (lum - near) * 2.3, 0.0, 1.0);
+        // Trama a 45°: puntos negros que crecen con la sombra.
+        vec2 q = uv * resolution / s;
+        vec2 cell = vec2(q.x + q.y, q.y - q.x) / 7.6;
+        float dots = length(cell - floor(cell + 0.5)) * 1.42;
+        float t = v > 0.58 ? 1.0 : v < 0.2 ? 0.0 : smoothstep(-0.12, 0.12, dots - (0.62 - v) * 1.9);
+        t *= 1.0 - smoothstep(0.15, 0.22, max(g.r, max(g.g, g.b)));
+        // Líneas de velocidad: cuñas blancas con borde negro, del marco hacia el golpe.
+        vec2 w = (uv - at) * vec2(resolution.x / resolution.y, 1.0);
+        float rad = length(w);
+        float an = (atan(w.y, w.x) / 6.2831853 + 0.5) * 84.0;
+        float id = floor(an);
+        float from = 0.52 + 0.3 * rnd(id);
+        float side = (0.08 + 0.3 * rnd(id + 200.0)) * smoothstep(from, from + 0.3, rad) - abs(fract(an) - 0.5);
+        float edge = 1.6 * s / resolution.y * 84.0 / (6.2831853 * max(rad, 0.05));
+        if (rnd(id + 400.0) < 0.7 && side > -edge && rad > from) t = side > 0.0 ? 1.0 : 0.0;
+        outputColor = vec4(mix(inputColor.rgb, vec3(t), k), inputColor.a);
+      }
+    `,
+      {
+        attributes: EffectAttribute.CONVOLUTION,
+        uniforms: new Map<string, Uniform<number | Vector2>>([
+          ['k', new Uniform(0)],
+          ['seed', new Uniform(0)],
+          ['at', new Uniform(new Vector2(0.5, 0.5))],
+        ]),
+      },
+    );
   }
-  // La pelea es de noche: se estira del 10 % más oscuro al 3 % más claro, si no saldría todo negro.
-  const at100 = (k: number): number => {
-    let s = 0;
-    for (let v = 0; v < 256; v++) if ((s += hist[v]) >= n * k) return v;
-    return 255;
-  };
-  const lo = at100(0.1);
-  const span = Math.max(30, at100(0.97) - lo);
-  const out = new Uint8ClampedArray(n).fill(255);
-  // Promedio de alrededor (la foto achicada): en lo muy iluminado también se tienen que leer la cara y el volumen.
-  const sw = 32;
-  const sh = 18;
-  const small = document.createElement('canvas');
-  small.width = sw;
-  small.height = sh;
-  const sg = small.getContext('2d')!;
-  sg.imageSmoothingQuality = 'high';
-  sg.drawImage(src, 0, 0, sw, sh);
-  g.filter = 'blur(24px)';
-  g.drawImage(small, 0, 0, W, H);
-  g.filter = 'none';
-  const around = g.getImageData(0, 0, W, H).data;
-  for (let y = 1; y < H - 1; y++) {
-    for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x;
-      const near = 0.3 * around[i * 4] + 0.59 * around[i * 4 + 1] + 0.11 * around[i * 4 + 2];
-      const v = 0.6 * Math.pow(Math.max(0, Math.min(1, (lum[i] - lo) / span)), 0.8) + 0.4 * Math.max(0, Math.min(1, 0.5 + (lum[i] - near) / 110));
-      // Trama a 45°: puntos negros que crecen con la sombra.
-      const a = (x + y) / 9.9;
-      const b = (y - x) / 9.9;
-      const cell = Math.hypot(a - Math.round(a), b - Math.round(b)) * 1.42;
-      let t = v > 0.58 ? 255 : v < 0.2 ? 0 : cell < (0.62 - v) * 1.9 ? 0 : 255;
-      // Contorno: los bordes de COLOR también cuentan (la cara de ketchup sobre el amarillo).
-      let e = 0;
-      for (let k = 0; k < 3; k++) e = Math.max(e, Math.abs(px[(i + 1) * 4 + k] - px[(i - 1) * 4 + k]) + Math.abs(px[(i + W) * 4 + k] - px[(i - W) * 4 + k]));
-      if (e > 46) t = 0;
-      out[i] = t;
-    }
-  }
-  for (let i = 0; i < n; i++) px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = out[i];
-  g.putImageData(img, 0, 0);
-  // Líneas de velocidad: cuñas blancas con borde negro, del marco hacia el golpe.
-  const [cx, cy] = [at[0] * W, at[1] * H];
-  g.fillStyle = '#fff';
-  g.strokeStyle = '#000';
-  g.lineWidth = 2;
-  for (let a = 0; a < Math.PI * 2; a += 0.05 + Math.random() * 0.11) {
-    const w = 0.006 + Math.random() * 0.02;
-    const r = H * (0.5 + Math.random() * 0.28);
-    g.beginPath();
-    g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-    g.lineTo(cx + Math.cos(a - w) * W * 1.5, cy + Math.sin(a - w) * W * 1.5);
-    g.lineTo(cx + Math.cos(a + w) * W * 1.5, cy + Math.sin(a + w) * W * 1.5);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  return c;
 }

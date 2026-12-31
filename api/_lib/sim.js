@@ -111,6 +111,10 @@ const FIGHT = {
 	jumpRef: .4,
 	jumpClamp: [.3, .85],
 	jumpMinCarry: .6,
+	/** m/s: lo mínimo que se despega cualquiera al querer saltar (demasiado pesado o sin piernas: un saltito de nada). */
+	tryJump: .17,
+	/** Cuánto frena al caminar cada chizito de peso de más (`heavyLoad`). */
+	loadSlow: 1.1,
 	squat: {
 		base: 3,
 		slow: 5
@@ -240,12 +244,13 @@ const FIGHT = {
 		sweepR: .014
 	},
 	getUpInv: 10,
-	/** Doble toque de flecha (dentro de `taps` cuadros) = PASITO de `dist` en `frames`; hacia atrás, invulnerable `backInv`. */
+	/** Doble toque de flecha (dentro de `taps` cuadros) = PASITO de `dist` en `frames`; hacia atrás, invulnerable `backInv`.. Gancho y barrida se tiran hacia adelante `moveFrames`. */
 	dash: {
 		taps: 12,
 		frames: 10,
 		dist: .03,
-		backInv: 6
+		backInv: 6,
+		moveFrames: 15
 	},
 	/** ATAJADA: guardia apretada hasta `window` cuadros antes del impacto → sin daño, el otro abierto `open`, + `meter` de poder. */
 	parry: {
@@ -478,7 +483,7 @@ const FIGHT = {
 *  queso    TU CHIZITO: NUBE DE QUESO, sopla el polvito naranja de su cáscara: marea al rival si está cerca.
 *  Cada rival tiene DOS (media barra / llena): EL BROCOLOCO arbolitos (tira ramitos de la copa) / RAÍCES (brotan de la tabla bajo el rival: se salta o se sale);
 *  HUEVO rodada / cáscaras (se descascara y las tira en abanico); QUINOA rearme / avalancha (ola de granos por la tabla: se salta).
-*  rodada   HUEVO REDURO: HUEVAZO RODANTE, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
+*  rodada   HUEVO REDURO: HUEVO REVUELTO, se hace bola y rueda contra el rival (los huevos ruedan): se salta o se bloquea.
 */
 const POWERS = {
 	queso: {
@@ -546,10 +551,11 @@ const POWERS = {
 		kb: .32
 	},
 	rodada: {
-		name: "¡HUEVAZO RODANTE!",
+		name: "¡HUEVO REVUELTO!",
 		wind: 22,
 		go: 48,
 		speed: .4,
+		spin: 38,
 		dmg: 13,
 		kb: .5,
 		stun: 34
@@ -2104,7 +2110,7 @@ function makeFighter(model, x, facing) {
 	};
 	const legMass = legs.reduce((sum, k) => sum + model.limbs[k].mass, 0);
 	f.heavyLoad = Math.max(0, (model.mass - model.bodyMass - legMass) / model.bodyMass - .6);
-	f.speed /= 1 + .7 * f.heavyLoad;
+	f.speed /= 1 + FIGHT.loadSlow * f.heavyLoad;
 	f.jump = f.jump / (1 + f.heavyLoad);
 	settle(f);
 	f.prev = f.cur.map((a) => a.slice());
@@ -2550,10 +2556,24 @@ function limp(f, k, tilt = f.tilt, hAt) {
 * Noqueado = cadáver: cada extremidad va DERECHO a su pose floja final (la del cuerpo ya acostado, ±90°), sin fuerza ni
 * vueltas: se calcula una vez al caer y se llega con una caída que sólo frena (nunca se pasa ni se acomoda en el piso).
 */
+/**
+* Cómo queda tirado: acostado, apoyado en sus DOS puntas. El que es más ancho arriba (el brócoli) no queda paralelo con el tronco en el aire: la
+* copa hace de almohada y el pie del tronco baja hasta tocar la tabla.
+*/
+function koTilt(f) {
+	const sg = Math.sign(Math.abs(f.tilt) > .05 ? f.tilt : f.wt || -1);
+	const low = (T, up) => {
+		let y = Infinity;
+		for (const b of f.model.body) for (const e of [b.a, b.b]) if (e[1] > 0 === up) y = Math.min(y, -fwd(f, e) * Math.sin(T) + e[1] * Math.cos(T) - b.r);
+		return y;
+	};
+	for (let a = Math.PI / 2; a > .7; a -= .02) if (low(sg * a, false) <= low(sg * a, true) + 5e-4) return sg * a;
+	return sg * Math.PI / 2;
+}
 function koSettle(f, k) {
 	const s = f.limbs[k];
 	if (!s.koQ) {
-		const T = Math.sign(Math.abs(f.tilt) > .05 ? f.tilt : f.wt || -1) * Math.PI / 2;
+		const T = koTilt(f);
 		const yOf = (p) => -fwd(f, p) * Math.sin(T) + p[1] * Math.cos(T);
 		let low = Infinity;
 		for (const b of f.model.body) for (const e of [b.a, b.b]) low = Math.min(low, yOf(e) - b.r);
@@ -2601,13 +2621,15 @@ function soak(m, b, dmg) {
 	}
 	return dmg * mul;
 }
+/** Cubierto de verdad: la guardia arriba (brazos o escudo) y los pies en la tabla. */
+const covered = (b) => b.guard >= FIGHT.guardReady && b.grounded && (b.arms.length > 0 || !!b.shieldPose);
 /** Un poder (o un grano) le pega a `1 − i`. Se puede bloquear con la guardia de frente. */
 function powerHit(m, i, kind, at, dmg, o) {
 	const a = m.f[i];
 	const b = m.f[1 - i];
 	const dir = Math.sign(b.x - a.x) || a.facing;
 	const fromFront = dir === -b.facing;
-	const blocked = o.blocked ?? (b.guard >= FIGHT.guardReady && b.grounded && b.arms.length > 0 && fromFront);
+	const blocked = o.blocked ?? (covered(b) && fromFront);
 	const d = soak(m, b, dmg * (blocked ? FIGHT.chip * 2 : 1));
 	b.hp = Math.max(0, b.hp - d);
 	b.lastHurt = m.frame;
@@ -2809,7 +2831,7 @@ function stepPower(m, i) {
 		const P = POWERS.rodada;
 		if (!pw.hit) {
 			f.vx = f.facing * P.speed;
-			f.roll += P.speed / .02 * dt;
+			f.roll += P.spin * dt;
 			const ra = Math.max(...f.model.body.map((b) => b.r));
 			if (gap < ra + Math.max(...foe.model.body.map((b) => b.r)) + .008 && (foe.grounded || foe.air < 4) && Math.sign(foe.x - f.x) === f.facing) {
 				pw.hit = true;
@@ -3125,14 +3147,15 @@ function stepGround(m) {
 			const b = m.f[1 - r.by];
 			const hit = !b.ko && b.grounded && b.inv <= 0 && Math.abs(b.x - r.x) < R.r;
 			if (hit) {
+				const blocked = covered(b);
 				powerHit(m, r.by, "raices", [r.x, .01], R.dmg, {
 					kb: 0,
 					up: 0,
 					stun: R.stun,
-					blocked: false
+					blocked
 				});
 				b.vx = 0;
-				b.rooted = R.hold;
+				b.rooted = blocked ? Math.round(R.hold / 2) : R.hold;
 				r.held = true;
 				r.x = b.x;
 			}
@@ -3188,8 +3211,7 @@ function stepShots(m) {
 				powerHit(m, sh.by, "avalancha", [sh.x, .012], sh.dmg, {
 					kb: P.kb,
 					up: .25,
-					stun: P.stun,
-					blocked: false
+					stun: P.stun
 				});
 			}
 			if (--sh.life <= 0 || Math.abs(sh.x) > FIGHT.arenaHalf + .03) m.shots.splice(n, 1);
@@ -3202,7 +3224,7 @@ function stepShots(m) {
 			if (segD(sh.x, sh.y, A[0], A[1], B[0], B[1]) < c.r + sh.r) hit = true;
 		}
 		if (hit) {
-			const blocked = b.guard >= FIGHT.guardReady && b.grounded && b.arms.length > 0 && (sh.kind === "arbolitos" || Math.sign(sh.vx) === -b.facing);
+			const blocked = covered(b) && (sh.kind === "arbolitos" || Math.sign(sh.vx) === -b.facing);
 			if (sh.kind === "carozo") powerHit(m, sh.by, "carozo", [sh.x, sh.y], sh.dmg, {
 				kb: .2,
 				up: 0,
@@ -3311,9 +3333,9 @@ function stepFighter(m, i, inp) {
 		t: FIGHT.buffer
 	};
 	if (f.rooted > 0) f.rooted--;
-	if (input.up && f.grounded && !guardHeld && f.jump > 0 && f.squat <= 0 && !busy && f.rooted <= 0) f.squat = f.squatN;
+	if (input.up && f.grounded && !guardHeld && f.squat <= 0 && !busy && f.rooted <= 0) f.squat = f.jump > FIGHT.tryJump ? f.squatN : Math.round(f.squatN * 1.5);
 	if (f.squat > 0 && --f.squat === 0 && f.grounded && !f.ko) {
-		f.vy = f.jump;
+		f.vy = Math.max(f.jump, FIGHT.tryJump);
 		f.vx += input.x * f.speed * .4;
 		f.grounded = false;
 		m.events.push({
@@ -3394,7 +3416,7 @@ function stepFighter(m, i, inp) {
 	if (f.pw) stepPower(m, i);
 	if (f.roll !== 0 && f.pw?.phase !== "go") {
 		const end = Math.ceil(f.roll / (Math.PI * 2) - 1e-6) * Math.PI * 2;
-		f.roll = Math.min(end, f.roll + 14 * dt);
+		f.roll = Math.min(end, f.roll + POWERS.rodada.spin * dt);
 		if (f.roll >= end) f.roll = 0;
 	}
 	const gaitAmp = Math.abs(f.vx) > .01 && f.grounded ? FIGHT.gait * clamp(Math.abs(f.vx) / Math.max(f.speed, .001), .3, 1) : 0;
@@ -3437,6 +3459,10 @@ function stepFighter(m, i, inp) {
 			const lead = clamp(goal, s.phi - 1.5, s.phi + ahead);
 			react += drive(f, k, qAxis(s.axis, lead), g, boost);
 		};
+		if (s.move !== "normal" && !s.landed && (s.phase === "strike" || s.phase === "windup" && s.t < FIGHT.dash.moveFrames) && f.grounded && f.rooted <= 0) {
+			f.dash = 1;
+			f.dashDir = f.facing;
+		}
 		if (s.phase === "windup") {
 			const H = FIGHT.hold;
 			if (s.hold >= 0 && !s.released) {
@@ -3665,7 +3691,7 @@ function stepFighter(m, i, inp) {
 		const K = W * FIGHT.balanceH * 3;
 		tau = -K * (f.tilt - target) - 1.6 * Math.sqrt(K * f.It) * f.wt;
 	} else if (f.ko) {
-		const target = Math.sign(Math.abs(f.tilt) > .05 ? f.tilt : f.wt || -1) * Math.PI / 2;
+		const target = koTilt(f);
 		const K = W * FIGHT.balanceH * 3 * FIGHT.koFall;
 		tau = -K * (f.tilt - target) - 1.4 * Math.sqrt(K * f.It) * f.wt;
 	} else {
@@ -3819,13 +3845,14 @@ function resolveHits(m) {
 				if (!blocker) {
 					for (const sp of shields) if (segD(sp.x, sp.y, ox, oy, px, py) < sp.r + reach) shield = sp.piece;
 				}
-				const body = !blocker && !shield && bodies.some((q) => segSegD(ox, oy, px, py, q.ax, q.ay, q.bx, q.by) < q.r + reach);
+				const legs = s.move === "sweep" && b.grounded && b.legs.some((q) => b.model.limbs[q].points.some((o, n) => !o.inside && segD(b.cur[q][2 * n], b.cur[q][2 * n + 1], ox, oy, px, py) < o.r + reach));
+				const body = legs || !blocker && !shield && bodies.some((q) => segSegD(ox, oy, px, py, q.ax, q.ay, q.bx, q.by) < q.r + reach);
 				if (!blocker && !shield && !body) continue;
 				const vx = (px - a.prev[k][2 * j]) / dt - b.vx;
 				const vy = (py - a.prev[k][2 * j + 1]) / dt - b.vy;
 				const speed = Math.hypot(vx, vy);
 				if (speed < FIGHT.minHitSpeed) continue;
-				applyHit(m, i, k, j, px, py, speed, shield, blocker ? blocker.limb : null);
+				applyHit(m, i, k, j, px, py, speed, legs ? null : shield, blocker && !legs ? blocker.limb : null);
 				return;
 			}
 		});
@@ -3964,13 +3991,14 @@ function applyHit(m, i, k, j, px, py, speed, shield, blockedBy) {
 		}
 		if (kind === "cut" && s.worn >= FIGHT.bleed.minWorn && b.bleed.length < FIGHT.bleed.max) b.bleed.push(FIGHT.bleed.frames);
 		if (b.juggle >= 0 && !b.grounded) b.juggle++;
-		if (s.move === "sweep" && b.grounded) {
-			b.down = FIGHT.sweepDown;
-			m.events.push({
-				type: "down",
-				who: 1 - i
-			});
-		}
+	}
+	if (!blocked && s.move === "sweep" && b.grounded) {
+		b.down = FIGHT.sweepDown;
+		b.mv = null;
+		m.events.push({
+			type: "down",
+			who: 1 - i
+		});
 	}
 	dmg = soak(m, b, dmg);
 	b.hp = Math.max(0, b.hp - dmg);

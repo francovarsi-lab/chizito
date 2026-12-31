@@ -6,7 +6,9 @@ import type { V3 } from '../types';
 import { BROCCOLI_TOP, createBrocoli, syncCrownClip, type BroccoliParts } from './brocoli';
 import { createEgg, createQuinoa } from './rivals3d';
 import { BROCCOLI_CY, BROCCOLI_K, EGG, QUINOA, type FighterModel } from './fighter';
-import type { Q } from './quat';
+import type { Q } from './quat'
+import { GROUND } from './stage';
+import { buildBlob } from '../../adventure/blob';;
 
 /** Lo que el render necesita de un luchador en un instante (se mezcla entre dos pasos para que el movimiento sea fluido). */
 export interface RenderPose {
@@ -75,6 +77,8 @@ export interface FighterView {
   /** `dead`: noqueado (ojos cerrados, sin pupila ni brillo, boca floja). `sick` (0..1): olió el olor a pata (asco: ojos
    *  entrecerrados y torcidos, cejas arriba, boca fruncida que tiembla). */
   face?(open: number, brow: number, dead?: boolean, sick?: number, effort?: number): void;
+  /** Sólo la SOMBRA: todo el cuerpo negro (la presentación de la quinoa). */
+  shadow?(on: boolean): void;
   /** Sólo las extremidades (giro de cada una en el marco del luchador), con el cuerpo donde ya esté: lo usa la AVENTURA. */
   limbs?(qs: Q[]): void;
   dispose(): void;
@@ -133,6 +137,8 @@ class Squash {
 }
 
 /** Destello blanco (emisivo) y vibración del que recibe un golpe. Guarda y devuelve el emisivo original de cada material. */
+const BLACK = new THREE.MeshBasicMaterial({ color: '#050406' });
+
 class Hurt {
   // Cada malla recibe su PROPIA copia del material: el original es compartido (bowl de chizitos, otros palitos) y el
   // destello no tiene que encenderlos. Mismos parámetros → mismo programa de shader, no compila nada nuevo.
@@ -395,6 +401,15 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
   const carrots = model.limbs.map((_, i) => ({ obj: inner.children[i], base: inner.children[i].quaternion.clone() }));
   // Brazos de látigo (huevo): cada tramo llega tarde y se pasa (resorte sobre la velocidad de giro del brazo), tope 25° por tramo.
   const k_ = (c: (typeof carrots)[number]): number => carrots.indexOf(c);
+  let lit: Map<THREE.Mesh, THREE.Material | THREE.Material[]> | null = null;
+  // Sombra de contacto bajo cada pie (brócoli): el foco cenital tira la de la copa hacia adelante y sin esto parecía flotar.
+  const contact = carrots.map(() => {
+    const b = buildBlob('#120a14');
+    b.scale.setScalar(0.0052);
+    b.visible = false;
+    return b;
+  });
+  const foot = new THREE.Vector3(), foot2 = new THREE.Vector3(), foot3 = new THREE.Vector3();
   const whips = carrots.map((c) => {
     const u = c.obj.children[0]?.userData.whip as { uJ1: { value: THREE.Vector3 }; uJ2: { value: THREE.Vector3 } } | undefined;
     // Quinoa: codo/rodilla ('q-codo'); huevo: el látigo del espárrago. Los dos se doblan como un CODO de verdad: sobre UN eje,
@@ -407,8 +422,10 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
     if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0);
     axis.normalize();
     // Flexión de reposo: codos doblados (puños adelante), rodillas apenas.
-    const rest = elbow ? (arm ? 0.75 : 0.25) : 0.7;
-    return { u, elbow, axis, rest, arm, prev: c.obj.quaternion.clone(), th: rest, v: 0, t: Math.random() * 6 };
+    // Brócoli: codo y rodilla sin mover la punta (el largo y el ángulo se compensan): el pie sigue pisando donde pisa y lo que pega es lo que se ve.
+    const pinned = c.obj.children[0]?.userData.joint as { L: number; R: number } | undefined;
+    const rest = elbow ? (arm ? 0.75 : 0.25) : pinned ? (arm ? 1.05 : 0.6) : 0.7;
+    return { pinned, u, elbow, axis, rest, arm, prev: c.obj.quaternion.clone(), th: rest, v: 0, t: Math.random() * 6 };
   });
   // Estirarse (quinoa): sólo el tramo de arriba se alarga como masa; el codo y el puño se corren hacia afuera y quedan REDONDOS.
   // El largo sigue al motor con un resorte que se pasa y rebota (se lee elástico, no una escala rígida).
@@ -592,6 +609,7 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
         .multiply(base);
       outer.matrixWorldNeedsUpdate = true;
       outer.updateMatrixWorld(true);
+      for (const b of contact) if (b.parent !== outer.parent && outer.parent) outer.parent.add(b);
       syncCrownClip(inner);
       const charging = p.power === 'rearme';
       // Sin granos flotando: al reagruparse los granos se JUNTAN en los puños (crecen).
@@ -602,6 +620,7 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
         const k = w.elbow.scale.x + (want - w.elbow.scale.x) * Math.min(1, dt * 8);
         w.elbow.scale.setScalar(k);
       }
+      let gap = Infinity;
       carrots.forEach((c, k) => {
         const q = p.qs[k];
         // Giro en el marco del luchador llevado al del modelo: Bᵀ · q · B.
@@ -648,9 +667,41 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
             w.u.uJ1.value.copy(w.axis).multiplyScalar(w.th * 0.85);
             w.u.uJ2.value.copy(w.axis).multiplyScalar(w.th * 0.15);
           }
+          if (w.pinned) {
+            const a = Math.min(w.th, 1.35);
+            w.u!.uJ1.value.copy(w.axis).multiplyScalar(a);
+            w.u!.uJ2.value.set(0, 0, 0);
+            const x = 0.48 + 0.52 * Math.cos(a), y = 0.52 * Math.sin(a);
+            c.obj.quaternion.multiply(tq.setFromAxisAngle(w.axis, -Math.atan2(y, x)));
+            const s = 1 / Math.hypot(x, y);
+            c.obj.children[0].scale.setScalar(s);
+            if (!w.arm) {
+              // Punto más bajo del corte del pie, en el mundo.
+              c.obj.updateMatrixWorld(true);
+              const e = c.obj.matrixWorld.elements;
+              const d = foot.set(0, 1, 0).applyAxisAngle(w.axis, a);
+              const n = foot2.set(0, 1, 0).cross(d).cross(foot3.set(0, 1, 0)).normalize(); // hacia dónde dobla
+              const px = n.x * y * s * w.pinned.L, py = x * s * w.pinned.L, pz = n.z * y * s * w.pinned.L;
+              const sh = contact[k];
+              sh.position.set(e[0] * px + e[4] * py + e[8] * pz + e[12], GROUND + 0.0004, e[2] * px + e[6] * py + e[10] * pz + e[14]);
+              const E = e[1] * px + e[5] * py + e[9] * pz + e[13];
+              const dir = d.transformDirection(c.obj.matrixWorld);
+              const air = (E - w.pinned.R * s * Math.hypot(e[4], e[5], e[6]) * Math.sqrt(Math.max(0, 1 - dir.y * dir.y)) - GROUND);
+              gap = Math.min(gap, air);
+              sh.visible = (p.hp ?? 100) > 0;
+              (sh.material as THREE.MeshBasicMaterial).opacity = 0.62 * Math.max(0, 1 - air / 0.012);
+            }
+          }
           if (w.elbow) w.elbow.quaternion.setFromAxisAngle(w.axis, w.th);
         }
       });
+      // Los pies PISAN la tabla (el motor deja medio radio de aire: se leía como que flotaba); en el aire no se toca.
+      if (gap < 0.006 && gap > -0.004 && (p.hp ?? 100) > 0) {
+        outer.matrix.elements[13] -= gap * Math.min(1, (0.006 - gap) / 0.003);
+        outer.matrixWorldNeedsUpdate = true;
+        outer.updateMatrixWorld(true);
+        syncCrownClip(inner);
+      }
     },
     bump(st) {
       squash.kick(st * jelly);
@@ -659,6 +710,21 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
     hurt(f, sh) {
       hurt.flash = Math.max(hurt.flash, f);
       hurt.shake = Math.max(hurt.shake, sh);
+    },
+    shadow(on) {
+      if (on === !!lit) return;
+      if (on) {
+        lit = new Map();
+        inner.traverse((o) => {
+          const me = o as THREE.Mesh;
+          if (!me.isMesh) return;
+          lit!.set(me, me.material);
+          me.material = BLACK;
+        });
+      } else {
+        lit!.forEach((mt, me) => (me.material = mt));
+        lit = null;
+      }
     },
     chip: () => null,
     shatter: () => null,
@@ -700,6 +766,12 @@ function modelView(scene: THREE.Scene, model: FighterModel, inner: THREE.Group, 
     },
     dispose() {
       hurt.restore();
+      for (const b of contact) {
+        b.removeFromParent();
+        b.geometry.dispose();
+        (b.material as THREE.MeshBasicMaterial).alphaMap?.dispose();
+        (b.material as THREE.Material).dispose();
+      }
       outer.removeFromParent();
       outer.traverse((o) => {
         const m = o as THREE.Mesh;

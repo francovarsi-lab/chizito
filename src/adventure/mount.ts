@@ -1572,7 +1572,11 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     const go: CoachStep = { id: 'go', label: '¡DALE!', holes: [{ x: b.x + b.width / 2, y: b.y + b.height / 2, rx: b.width / 2 + 16, ry: b.height / 2 + 16 }] };
     const card = { id: `stage${level}`, text: st.para, goal: st.goal ?? 'ARMÁ EL CHIZITO', color: st.color };
     if (level === FLY) return { ...go, card: { ...card, buttons: Object.entries(PAPER_TEXT).map(([k, [n, d]]) => [k, n, d]) } };
-    if (level === WAR) return { id: 'war', card };
+    if (level === WAR) {
+      // Por qué se arma otra vez, y cómo combinar: dos carteles que tapan la vista (sueltos por la pantalla nadie los lee).
+      if (!coach.read('war-why')) return { id: 'war', card: { id: 'war-why', goal: 'LOS TUYOS TE GRITAN DESDE EL BOWL', text: '¡ARMATE CON LO QUE HAY EN LA MESA!', color: st.color } };
+      return { id: 'war', card: { id: 'war-how', text: 'CÓMO COMBINAR', color: st.color, list: ['<b>PALITO + ACEITUNA EN LA PUNTA</b> pega más fuerte', '<b>PAPITAS Y NACHOS</b> son escudos', '<b>MUY PESADO</b> = MUY LENTO'] } };
+    }
     // Piernas y brazos: palitos (pedido de Franco: "por ahora que sean sólo palitos").
     const rods = ['palito'];
     const rodLabel = 'PALITO';

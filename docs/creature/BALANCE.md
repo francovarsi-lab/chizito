@@ -8,6 +8,11 @@ ve venir, castiga cuando el rival queda trabado, usa el poder lleno, pega cada 2
 Objetivo (plan 4.7): `listo` 45–70 % al nivel 1, 30–55 % al 2, 15–40 % al 3; aporreando ≤ 25 % al 1 y ≤ 10 % al 2 y 3;
 ningún arquetipo 15 puntos arriba del promedio.
 
+## Lectura después de la tanda del 2026-12-31 (8 semillas)
+Pesado = más lento (`loadSlow`), cubrirse resta daño de TODOS los poderes, barrida y gancho llegan. Nivel 1 / 2 / 3:
+`aporrea` 79 / 2 / 4 · `ia` 100 / 36 / 11 · `humano` 100 / 80 / 50 · `listo` 100 / 84 / 75. Antes: 71 / 1 / 0 · 100 / 33 / 9 · 100 / 86 / 56 ·
+100 / 90 / 79. Todo dentro de ±8 puntos: la dificultad no cambió de forma apreciable.
+
 ## Lectura después de cortar el chupetín aporreado (2026-11-20)
 Promedio (20 semillas): `listo` **99 % / 74 % / 76 %**; aporreando **51 % / 0 % / 4 %** (antes 86 / 14 / 14).
 - **Causa del salto del aporreo** (46 → 86 % en el nivel 1, y doble chupetín 100 % en el 2 y el 3): desde que la IA "no corta la

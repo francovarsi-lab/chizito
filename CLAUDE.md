@@ -754,6 +754,17 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
     corrida a la ladera (ojos cerrados, boca floja), los brazos y patas se funden en el montón y el núcleo se aplasta adentro
     (`mound` en `modelView`; `face` suma el corrimiento a boca y cejas). Se rearma al empezar otro round.
 
+- TANDA 2026-12-31 (pedidos de Franco; pisa lo anterior; qué falta: `docs/PENDIENTES.md`):
+  - K.O.: UNA secuencia sin cortes de cámara. Desde el golpe final TODO es cómic en blanco y negro (también los textos y Effekseer), en cámara
+    lenta, y después vuelve el color. `InkEffect` (GPU) en la última pasada de `Stage`. No volver a las viñetas con cortes.
+  - Barra: dice OLOR A PATA desde cero y CALESITA DEL DOLOR en la segunda mitad. HUEVO REVUELTO (ex rodante) rueda más rápido.
+  - Los combos NO se explican en CONTROLES. Barrida (↓ + A/S) y gancho (↓ + Q/W) se tiran hacia adelante mientras cargan (`dash.moveFrames`): sin eso
+    no llegaban. Cubrirse resta daño de TODOS los poderes (`covered`). Pesado = más lento (`loadSlow`) pero SIEMPRE intenta saltar (`tryJump`).
+  - BROCOLOCO: zanahorias que doblan en codo y rodilla (`whipify` sobre la malla GLB; `pinned` en render.ts: la punta queda donde la tiene el motor),
+    pies sobre la tabla con sombra de contacto; noqueado apoya copa y tronco (`koTilt`). QUINOA: granos chicos y parejos (`GRAIN`), en la presentación
+    entra ENTERA en silueta.
+  - ARMADO PARA PELEAR: dos carteles que tapan la vista (`war-why`, `war-how`); `CoachStep.card.list` = renglones.
+
 ## Ranking semanal (2026-11-29) — `docs/RANKING.md`
 - `fight/run.ts` (puro): puntaje de la CORRIDA (los 3 rivales seguidos desde el primero), repetición (entradas que cambian, por
   cuadro) y re-simulación; `fight/ranking.ts` (botón RANKING, apodo, envío). `mount.ts` graba en `step` (corrida) y en `stepVs`

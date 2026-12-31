@@ -23,13 +23,14 @@ import { deviceId, mountRanking, nickname, submitDuel, submitRun } from './ranki
 import type { CreatureSnapshot } from '../types';
 import { FightHud, type MenuAction } from './hud';
 import { blendPose, creatureView, rivalView, type FighterView, type RenderPose } from './render';
-import { createEgg, createQuinoa, looseGrains } from './rivals3d';
+import { createEgg, createQuinoa, GRAIN, looseGrains } from './rivals3d';
 import { FightFx } from './fx';
 import { enterFightSet, GROUND, prewarmFight, type FightSet } from './stage';
 import { AI_LEVELS, FIGHT, POWERS } from './tuning';
 import { hashMatch, Lockstep, newRoom, openLink, packMatch, unpackMatch, type Link, type NetMsg } from './net';
 import { makeCandle, Presentation, SONG_CUES } from './present';
-import { inkFrame } from './ink';
+import { EffectPass } from 'postprocessing';
+import { InkEffect } from './ink';
 import { Efk } from './efk';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Quad } from '../zones';
@@ -212,9 +213,9 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
     // E: el poder (solo con la barra llena; si no, se avisa cuánto falta).
     const power = took('KeyE');
-    if (power && f && m!.phase === 'fight' && f.meter < FIGHT.power.max && m!.frame - lastHint > 30) {
+    if (power && f && m!.phase === 'fight' && f.meter < FIGHT.powerUse.half && m!.frame - lastHint > 30) {
       lastHint = m!.frame;
-      hud.popup(f.x, f.y + 0.07, `PODER AL ${Math.floor(f.meter)} %`, '', 'hint');
+      hud.popup(f.x, f.y + 0.07, `OLOR A PATA AL ${Math.floor((100 * f.meter) / FIGHT.powerUse.half)} %`, '', 'hint');
     }
     const inp: FightInput = { x, up: took('ArrowUp', 'Space'), down: held('ArrowDown'), punch: took('KeyZ', 'KeyJ'), kick: took('KeyX', 'KeyK'), guard: held('KeyD', 'KeyC', 'KeyL'), quad, power, quadHeld: held('KeyQ') ? 'LA' : held('KeyW') ? 'RA' : held('KeyA') ? 'LL' : held('KeyS') ? 'RL' : null };
     edges.clear();
@@ -225,7 +226,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   /** Punto del plano de la pelea (y del motor) en el mundo: el piso es la tabla. */
   const P3 = (x: number, y: number, dz = 0.008): THREE.Vector3 => new THREE.Vector3(x, y + GROUND, z0 + dz);
   // Granos sueltos de la quinoa (T8): saltan al reventarla, quedan en la tabla y vuelven volando cuando los reabsorbe.
-  const LOOSE_MAX = 900;
+  const LOOSE_MAX = 1800;
   let loose: THREE.InstancedMesh | null = null;
   // st: 0 vuela, 1 quieto en la tabla, 2 vuelve directo, 3 se va de la tabla, 4 TORBELLINO (gira en espiral hacia la quinoa: a, r, h).
   const lg: { pile: number; who: 0 | 1; p: THREE.Vector3; v: THREE.Vector3; st: 0 | 1 | 2 | 3 | 4 | 5; t: number; s: number; a?: number; r?: number; h?: number; o?: THREE.Vector3 }[] = [];
@@ -237,10 +238,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       loose = looseGrains(LOOSE_MAX);
       game().stage.scene.add(loose);
     }
-    const k = Math.min(n * 5, LOOSE_MAX - lg.length);
+    const k = Math.min(n * 10, LOOSE_MAX - lg.length);
     for (let i = 0; i < k; i++) {
       const r = Math.random;
-      lg.push({ pile, who, p: P3(at[0], at[1], 0.004 + r() * 0.01), v: new THREE.Vector3((x - at[0]) * 2.2 + (r() - 0.5) * 0.1, 0.25 + r() * 0.25, (r() - 0.5) * 0.08), st: 0, t: 0, s: 0.0007 + r() * 0.0004 });
+      lg.push({ pile, who, p: P3(at[0], at[1], 0.004 + r() * 0.01), v: new THREE.Vector3((x - at[0]) * 2.2 + (r() - 0.5) * 0.1, 0.25 + r() * 0.25, (r() - 0.5) * 0.08), st: 0, t: 0, s: GRAIN * (0.95 + r() * 0.2) });
     }
   };
   const updateGrains = (dt: number): void => {
@@ -354,7 +355,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   const GRAIN_COLS = ['#ebdfc3', '#e3d3b0', '#93412e', '#2b2522', '#f1e6cc'];
   /** TSUNAMI: cientos de granos formando una ola que se enrosca hacia adelante (marco: x hacia donde avanza, y arriba). */
   const waveMesh = (H: number): THREE.InstancedMesh => {
-    const N = 1600;
+    const N = 5200;
     const im = new THREE.InstancedMesh(grainGeo, new THREE.MeshStandardMaterial({ roughness: 0.5 }), N);
     const mtx = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -369,7 +370,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       const curl = s > 0.6 ? (s - 0.6) / 0.4 : 0;
       const x = -0.05 + 0.06 * s + curl * curl * H * 0.5 * (y / H);
       q.setFromEuler(new THREE.Euler(rnd() * 6, rnd() * 6, rnd() * 6));
-      const sc = 0.0011 + rnd() * 0.0008;
+      const sc = GRAIN * (0.95 + rnd() * 0.2);
       mtx.compose(new THREE.Vector3(x, y, z * (1 - 0.4 * (y / H))), q, new THREE.Vector3(sc, sc, sc));
       im.setMatrixAt(i, mtx);
       im.setColorAt(i, c.set(GRAIN_COLS[i % GRAIN_COLS.length]));
@@ -762,9 +763,9 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       if (f.pw?.kind === 'rearme' && f.pw.phase === 'go') {
         if (!loose) spawnGrains(i as 0 | 1, [f.x, 0], f.x, 0, -1);
         for (const g of lg) if (g.who === i && (g.st === 1 || g.st === 2)) { g.st = 4; g.a = Math.atan2((g.p.z - z0) / 0.7, g.p.x - f.x); g.r = Math.min(0.14, Math.hypot(g.p.x - f.x, (g.p.z - z0) / 0.7)); g.h = 0; g.t = 0; }
-        for (let n = 0; n < 12 && lg.length < LOOSE_MAX; n++) {
+        for (let n = 0; n < 26 && lg.length < LOOSE_MAX; n++) {
           const r = Math.random;
-          lg.push({ pile: -1, who: i as 0 | 1, p: P3(f.x, 0), v: new THREE.Vector3(), st: 4, t: 0, s: 0.0011 + r() * 0.0006, a: r() * 6.28, r: 0.06 + r() * 0.08, h: 0 });
+          lg.push({ pile: -1, who: i as 0 | 1, p: P3(f.x, 0), v: new THREE.Vector3(), st: 4, t: 0, s: GRAIN * (0.95 + r() * 0.2), a: r() * 6.28, r: 0.06 + r() * 0.08, h: 0 });
         }
         // Polvito AL RAS siguiendo los dos brazos de la espiral (antes subía y se leía como partículas en el aire).
         const a = f.pw.t * 0.3;
@@ -1082,8 +1083,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         hud.flash(0.7);
         shake = 0.009;
         aber = 1.6;
-        koInk = { who: e.who, t: vs ? KO_SLOW - 0.16 : -1, panel: 0 };
-        punch(-m.f[e.who].facing, 1.6, m.f[e.who].x);
+        ko = { who: e.who, t: 0 };
+        inkAt(e.who);
+        hud.bare(true);
+        punch(-m.f[e.who].facing, 0.7, m.f[e.who].x);
         sparks(P3(m.f[e.who].x, m.f[e.who].y + 0.03), 60, 0xffd23f, 0.5, 0.12, 0.006);
         views[e.who].hurt(1, 0.003);
         g.audio.play('ko', 1);
@@ -1163,8 +1166,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
   };
 
   // ── Cámara de pelea: lateral, sigue el medio de los dos y se aleja o acerca para que entren con aire ──
-  // Cámara de espectáculo (G4): acercamiento breve en golpes fuertes, corte al que tira el súper (0,6 s, inclinado 2°) y giro
-  // de 20° alrededor del que cae en el KO (en cámara lenta).
+  // Cámara de espectáculo (G4): acercamiento breve en golpes fuertes, corte al que tira el súper (0,6 s, inclinado 2°). En el
+  // K.O. es la MISMA cámara, que se acerca despacio al que cae: sin cortes ni cambio de ángulo (Franco).
   /** Golpe de cámara: `t` corre desde el impacto; `k` fuerza; `dir` hacia dónde empujó; `x` dónde fue. */
   let hitCam = { t: 9, k: 0, dir: 1, x: 0 };
   const punch = (dir: number, k: number, x: number): void => {
@@ -1196,37 +1199,10 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const at = face.getCenter(new THREE.Vector3());
     return { at, n: at.clone().sub(new THREE.Box3().setFromObject(v.root).getCenter(new THREE.Vector3())), size: Math.max(0.012, face.getSize(new THREE.Vector3()).length() * 1.25) };
   };
-  /** El plano del K.O. (`shot`: 0 la cámara lenta, 1 y 2 las viñetas; `k` 0..1 dentro del plano): lente angular pegada a la tabla, torcida. */
-  const koCam = (shot: 0 | 1 | 2, k: number): void => {
-    const { stage } = game();
-    const cam = stage.camera;
-    const f = m!.f[koInk!.who];
-    const w = m!.f[1 - koInk!.who];
-    const dir = Math.sign(f.x - w.x) || 1; // hacia dónde sale despedido
-    const face = faceOf(koInk!.who);
-    const fist = P3(f.x - dir * 0.014, f.y + 0.012);
-    // 0 y 1: por detrás del puño que pega (enorme, en primer plano), mirando para arriba al que lo come. 2: la cara, encima.
-    const eye = fist.clone().add(new THREE.Vector3(-dir * (0.052 - 0.014 * k), -0.006 - 0.004 * k, 0.082 - 0.028 * k));
-    const at = fist.clone().lerp(face.at, 0.55);
-    if (shot === 2) {
-      at.copy(face.at);
-      eye.copy(face.n.lengthSq() > 1e-8 ? face.n.normalize() : new THREE.Vector3(-dir, 0, 0)).add(new THREE.Vector3(-dir * 0.15, 0, 0.75)).normalize().multiplyScalar(face.size * 0.95 + 0.012).add(at);
-    }
-    eye.y = Math.max(GROUND + 0.007, eye.y);
-    cam.setFocalLength(shot === 2 ? 19 : 21);
-    cam.position.copy(eye);
-    cam.up.set(0, 1, 0);
-    cam.lookAt(at);
-    cam.rotateZ(dir * (shot === 2 ? 0.3 : -0.1 - 0.08 * k));
-    cam.updateMatrixWorld();
-    stage.dof.focusBand = 9;
-    stage.focusTarget.copy(at);
-  };
   const camera = (dt: number): void => {
     if (!m) return;
     if (present) return present.camera(dt);
     hitCam.t += dt;
-    if (koInk && !vs && koInk.t >= 0) return koCam(0, Math.min(1, koInk.t / KO_SLOW));
     const cam = game().stage.camera;
     cam.setFocalLength(42);
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
@@ -1267,14 +1243,6 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     const elev = THREE.MathUtils.degToRad(camCut ? 6 : aerial ? 38 : 11);
     const tp = new THREE.Vector3(mid, GROUND + lookY + D * Math.sin(elev), z0 + D * Math.cos(elev));
     const tl = new THREE.Vector3(mid, GROUND + lookY, z0);
-    if (m.phase === 'ko') {
-      const loser = m.f.find((f) => f.ko);
-      if (loser) {
-        const ang = THREE.MathUtils.degToRad(20) * Math.min(1, m.phaseT / 70) * -loser.facing;
-        const piv = new THREE.Vector3(loser.x, tp.y, z0);
-        tp.sub(piv).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(piv);
-      }
-    }
     // PRIMERA PERSONA: atrás y apenas arriba de la cabeza de tu chizito, mirando al rival (se ve el borde de tu cabeza y los
     // brazos cuando pegan). En el KO y en los cortes vuelve la lateral.
     if (camMode === 2 && !camCut && m.phase !== 'ko' && views) {
@@ -1491,11 +1459,36 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     camInit = true;
   };
 
-  /** Segundos del K.O.: corte a otro ángulo con el golpe casi detenido · dos viñetas en tinta, cada una más encima. */
-  const KO_SLOW = 1.2;
-  const KO_PANEL = 0.95;
-  /** `t` corre desde que arranca la cámara lenta (−1 = todavía el congelado del impacto; contra un amigo no hay cámara lenta). */
-  let koInk: { who: 0 | 1; t: number; panel: 0 | 1 | 2 } | null = null;
+  /**
+   * EL K.O.: un solo movimiento, sin cortes ni pausas (Franco). Desde el golpe todo es cómic en blanco y negro (`ink.ts`), casi detenido, y va
+   * tomando velocidad mientras cae; el color vuelve de a poco cuando ya está en el piso. Segundos: `slow` casi quieto · `ink` fin del cómic.
+   */
+  const KO = { slow: 0.9, ramp: 1.5, ink: 2.9, fade: 0.45, from: 0.1, to: 0.6 };
+  const koSpeed = (t: number): number => {
+    const k = Math.min(1, Math.max(0, (t - KO.slow) / KO.ramp));
+    return KO.from + (KO.to - KO.from) * k * k * (3 - 2 * k);
+  };
+  let ko: { who: 0 | 1; t: number } | null = null;
+  const ink = new InkEffect();
+  let inkPass: EffectPass | null = null;
+  const inkSet = (name: string, v: number): void => { ink.uniforms.get(name)!.value = v; };
+  /** Prende o apaga el cómic. `warm`: un cuadro con mezcla 0, para que la placa lo compile al abrir y no en pleno golpe. */
+  const inkOn = (on: boolean, warm = false): void => {
+    if (!on && !inkPass) return;
+    const st = game().stage;
+    inkSet('k', on && !warm ? 1 : 0);
+    st.setOverlay((inkPass ??= new EffectPass(st.camera, ink)), on);
+  };
+  /** Las líneas de velocidad apuntan al que cae, que se mueve. */
+  const inkAt = (who: 0 | 1): void => {
+    const p = project(m!.f[who].x, m!.f[who].y + 0.022);
+    if (p) (ink.uniforms.get('at')!.value as THREE.Vector2).set(p[0] / innerWidth, 1 - p[1] / innerHeight);
+  };
+  const koEnd = (): void => {
+    ko = null;
+    inkOn(false);
+    hud.bare(false);
+  };
   /** Lo que se dicen al terminar un round (`at` = s desde el cartel). */
   let chat: { at: number; who: 0 | 1; text: string }[] = [];
   let chatT = 0;
@@ -1512,50 +1505,29 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     }
   };
   const theirName = (): string => (vs ? 'TU AMIGO' : rival().name);
-  /** Saca la viñeta `n` desde su ángulo (la cámara de la pelea no se entera). */
-  const koPanel = (n: 1 | 2): void => {
-    const st = game().stage;
-    const cam = st.camera;
-    const was = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.getFocalLength(), d: st.dof.focusDistance };
-    koCam(n, n === 1 ? 1.4 : 1);
-    st.dof.focusDistance = cam.position.distanceTo(st.focusTarget);
-    st.composer.render(0);
-    const f = m!.f[koInk!.who];
-    const p = project(f.x, f.y + 0.022);
-    hud.manga(inkFrame(st.renderer.domElement, p ? [p[0] / innerWidth, p[1] / innerHeight] : [0.5, 0.5]));
-    cam.setFocalLength(was.f);
-    cam.position.copy(was.p);
-    cam.quaternion.copy(was.q);
-    cam.updateMatrixWorld();
-    st.dof.focusDistance = was.d;
-    if (n === 1) hud.announce('K.O.', '', true, 2 * KO_PANEL + 0.5);
-    game().audio.play(n === 1 ? 'remate' : 'golpe-pesado', 1);
-  };
   const update = (dt: number): void => {
     if (!m || !views) return;
     const raw = dt;
     if (present && !paused) {
       if (present.step(raw)) endPresent();
-    } else if (!paused && !(koInk && !vs && koInk.t >= 0)) {
-      const scale = koInk && !vs ? 1 : m.phase === 'ko' ? 0.3 : 1;
+    } else if (!paused) {
+      const scale = ko ? koSpeed(ko.t) : m.phase === 'ko' ? KO.to : 1;
       acc += dt * scale;
       let n = 0;
       while (acc >= FIGHT.dt && n < 6) {
         acc -= FIGHT.dt;
         n++;
-        const hit = koInk && !vs && m.hitstop === 0;
         if (!vs) step(readInput());
         else if (!stepVs()) { acc = 0; break; }
-        // El golpe final ya salió del congelado: de acá al paso siguiente (de parado a volando hacia atrás) se tarda KO_SLOW.
-        if (hit && koInk) { koInk.t = acc = 0; hud.bare(); break; }
+        // El golpe final no se congela: la cámara lenta YA es la pausa (contra un amigo no se saltea nada, van sincronizados).
+        if (ko && !vs && ko.t === 0) for (let h = 0; h < 30 && m.hitstop > 0; h++) step({ x: 0 });
       }
       if (m.phase === 'fight') {
         fightT += dt;
         if (fightT > 7) hud.hideKeys();
       }
     }
-    const kk = koInk && !vs && koInk.t >= 0 ? Math.min(1, koInk.t / KO_SLOW) : -1;
-    const t = kk >= 0 ? 0.3 * kk + 0.7 * kk * kk : m.hitstop > 0 ? 1 : Math.min(1, acc / FIGHT.dt);
+    const t = m.hitstop > 0 ? 1 : Math.min(1, acc / FIGHT.dt);
     fpK += ((camMode === 2 && !present && m.phase !== 'ko' ? 1 : 0) - fpK) * Math.min(1, raw * 6);
     if (prev && cur) views.forEach((v, i) => {
       const p = present ? present.pose(i as 0 | 1, cur![i]) : blendPose(prev![i], cur![i], t);
@@ -1588,14 +1560,18 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
     drawTrails();
     hud.update(m, raw, project);
     chatStep(raw);
-    // K.O.: dos viñetas de historieta con la pelea congelada (contra un amigo sigue atrás: van sincronizados y sin cámara lenta).
-    if (koInk) {
-      if (koInk.t >= 0) koInk.t += raw;
-      const n = Math.floor((koInk.t - KO_SLOW) / KO_PANEL) + 1;
-      if (n > 2) {
-        hud.manga(koInk = null);
-        camInit = false; // corte de vuelta a la cámara de siempre: ahí se lo ve caer
-      } else if (n > koInk.panel) koPanel((koInk.panel = n as 1 | 2));
+    if (ko && !paused) {
+      if (ko.t === 0) inkOn(true);
+      const was = ko.t;
+      ko.t += raw;
+      if (was < 0.5 && ko.t >= 0.5) {
+        hud.announce('K.O.', '', true, KO.ink - 0.5);
+        game().audio.play('remate', 1);
+      }
+      inkSet('k', Math.min(1, Math.max(0, (KO.ink + KO.fade - ko.t) / KO.fade)));
+      inkSet('seed', Math.floor(ko.t * 7)); // las líneas "hierven" como dibujadas a mano
+      inkAt(ko.who);
+      if (ko.t >= KO.ink + KO.fade) koEnd();
     }
     perf(raw);
   };
@@ -1629,7 +1605,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       viewLevel = level;
     }
     m = createMatch(me() === 0 ? [model, bro] : [bro, model]);
-    hud.manga(koInk = null);
+    koEnd();
     if (chat.length) hud.sub(null), (chat = []);
     lg.length = 0;
     // La corrida sigue si es el rival siguiente al que acaba de ganar; arranca de nuevo con el primero; si no, no cuenta.
@@ -2024,6 +2000,8 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
         render(dt);
       };
       restart(level, wantsPresent() && !vs);
+      inkOn(true, true);
+      window.setTimeout(() => !ko && inkOn(false), 400);
       // Sin presentación, la cámara viaja del constructor a la pelea; con presentación, la primera toma entra al corte.
       tween = present ? null : { t: 0, from: { pos: saved.pos.clone(), quat: saved.quat.clone() } };
     },
@@ -2033,7 +2011,7 @@ export function mountFight(deps: { pieces: PieceRegistry; game: () => Game; host
       const won = !vs && level === AI_LEVELS.length && m?.phase === 'over' && m.winner === me();
       paused = false;
       keys.clear();
-      hud.manga(koInk = null);
+      koEnd();
       hud.hide();
       black.style.opacity = '0';
       present?.dispose();

@@ -10,6 +10,7 @@ import { prepareGlb } from '../../assets/AssetRegistry';
 import { probeFile } from '../../assets/probe';
 import { mulberry32, Simplex3 } from '../../util/noise';
 import { SKETCH } from './fighter';
+import { whipify } from './rivals3d';
 
 /** Modelos 3D de EL BROCOLOCO (generados en Higgsfield desde el arte aprobado): cuerpo (copa + tallo + cara) y una zanahoria real. */
 export interface BroccoliParts {
@@ -81,7 +82,18 @@ function fromParts(parts: BroccoliParts, level: number): THREE.Group {
     c.rotation.x = Math.PI / 2;
     c.scale.set(L * 0.8, L * 0.8, L + inner);
     c.position.y = (L - inner) / 2;
-    holder.add(c);
+    // CODO y RODILLA: la zanahoria se dobla a media altura (`render.ts`); sin eso se movía como un muñeco de palitos.
+    const bend = new THREE.Group();
+    bend.add(c);
+    whipify(bend, L, 0.16);
+    // Radio del corte de abajo (el pie): `render.ts` lo apoya entero en la tabla.
+    let R = 0;
+    bend.traverse((o) => {
+      const at = (o as THREE.Mesh).geometry?.getAttribute('position');
+      if (at) for (let i = 0; i < at.count; i++) if (at.getY(i) > L * 0.92) R = Math.max(R, Math.hypot(at.getX(i), at.getZ(i)));
+    });
+    bend.userData.joint = { L, R };
+    holder.add(bend);
     root.add(holder);
   }
   root.add(stalk());

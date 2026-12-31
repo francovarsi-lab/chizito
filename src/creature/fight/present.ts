@@ -62,8 +62,7 @@ export const SONG_CUES: Record<number, Cues> = {
     dark: 'Somos un montón.', voice: 'quinoa-frase1', end: 17,
     takes: [
       { at: 0, shot: 'vela' },
-      { at: 2, shot: 'pies' },
-      { at: 3.8, shot: 'silueta' },
+      { at: 2, shot: 'silueta' },
       { at: 4.68, shot: 'revela', text: 'Desde los cerros vengo bajando' },
       { at: 7.26, shot: 'canta', text: 'entonando esta canción' },
       { at: 9.4, shot: 'poder' },
@@ -175,7 +174,9 @@ export class Presentation {
     const u = t - take.at;
     const reveal = this.start('revela');
     const dark = this.start('silueta');
-    const feet = this.start('pies');
+    // La quinoa entra ENTERA, sólo la sombra (sin plano de los pies): los pasos y la voz van con la silueta.
+    const whole = this.start('pies') === Infinity;
+    const feet = Math.min(this.start('pies'), dark);
     this.shake *= Math.exp(-dt * 9);
     black.style.opacity = String(1 - smooth((t - 0.1) / 0.5));
 
@@ -195,6 +196,8 @@ export class Presentation {
     if (!lit && t >= dark) set.rim(smooth((t - dark) * 4) * 0.8);
     set.candle(flame.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, i ? 0.006 : 0.016, 0).addScaledVector(n, 0.012)), on ? (i ? 0.06 : 0.045) * flick : 0);
 
+    views[1].shadow?.(whole && take.shot === 'silueta');
+
     // ── Carteles y letra ──
     if (take.shot === 'revela' && u > 0.25) hud.present(1, cue.name, cue.tag);
     else if (take.shot === 'pinas' && u > HERO) {
@@ -205,7 +208,7 @@ export class Presentation {
     else hud.present(1);
     if (take.text) hud.sub(lit ? cue.name : '¿ ? ?', take.text);
     else if (take.shot === 'vela' && u > 0.5) hud.sub('TU CHIZITO', '¿Quién anda ahí?');
-    else if (take.shot === 'pies' && u > 0.3) hud.sub('¿ ? ?', cue.dark);
+    else if (t < reveal && t >= feet + 0.3 && (whole || take.shot === 'pies')) hud.sub('¿ ? ?', cue.dark);
     else hud.sub(null);
 
     // ── Golpes, pasos y sonidos ──
@@ -213,7 +216,7 @@ export class Presentation {
     this.once('quien', 0.5, () => audio.play('chizito-voz', 0.8));
     [0.45, 0.85].forEach((k, j) => this.once(`lejos${j}`, feet * k, () => { this.shake = 0.0012; audio.play('pisada', 0.5); }));
     this.once('voz', feet + 0.3, () => audio.play(cue.voice, 1));
-    STEPS.filter((at) => feet + at < dark).forEach((at, j) => this.once(`paso${j}`, feet + at, () => {
+    STEPS.filter((at) => feet + at < (whole ? reveal : dark)).forEach((at, j) => this.once(`paso${j}`, feet + at, () => {
       this.shake = 0.0035;
       audio.play('pisada', 1);
       fx.puff(new THREE.Vector3(m.f[1].x, GROUND + 0.002, this.c.z0), 5, 0x6a5a48, 0.004, 0.02, 0.006);
@@ -298,7 +301,7 @@ export class Presentation {
       if (u > HERO) arms.forEach((k) => raise(k, smooth((u - HERO) * 5), 0.4));
       return { ...base, qs, tilt: base.tilt + 0.05 * Math.sin(u * 9) };
     }
-    if (shot === 'pies') {
+    if (shot === 'pies' || (shot === 'silueta' && this.start('pies') === Infinity)) {
       // Entra a pasos de gigante: avanza de a saltos cortos y se balancea con cada uno.
       const done = STEPS.reduce((s, p) => s + smooth((u - p + 0.22) / 0.22), 0) / STEPS.length;
       const air = Math.max(...STEPS.map((p) => Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (u - p + 0.22) / 0.22))))));
@@ -349,6 +352,11 @@ export class Presentation {
       case 'silueta':
         pos = from(this.along(1, 0.5), 0.17 + r * 2 - 0.03 * k, 0.03, -0.018);
         look = this.along(1, 0.55);
+        if (this.start('pies') === Infinity) {
+          // Entera, de los pies a la cabeza, y cada vez más cerca.
+          pos = from(this.along(1, 0.5), 0.3 + r * 2 - 0.07 * k, 0.03, -0.012);
+          look = this.along(1, 0.2);
+        }
         focal = 40;
         rate = 5;
         break;
@@ -446,5 +454,6 @@ export class Presentation {
     set.candle(null, 0);
     this.candle.removeFromParent();
     views[1].face?.(0, 0);
+    views[1].shadow?.(false);
   }
 }
