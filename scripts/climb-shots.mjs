@@ -1,4 +1,4 @@
-// Capturas de la torta (con `npx vite --port 5173`), una hoja por escena: node scripts/climb-shots.mjs <dir> escalada|cima|arriba|bajada|tapado|vuelo|emboscada
+// Capturas de la torta (con `npx vite --port 5173`), una hoja por escena: node scripts/climb-shots.mjs <dir> escalada|resbala|cima|arriba|bajada|apagada|vuelo|emboscada
 // (se pueden correr a la vez). Arma sola la criatura: cara, dos piernas y dos brazos.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ const [W, H] = (process.env.TAM ?? '640x360').split('x').map(Number);
 const page = await browser.newPage({ viewport: { width: W, height: H } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-const down = ['arriba', 'bajada', 'tapado', 'vuelo', 'emboscada'].includes(part);
+const down = ['arriba', 'bajada', 'apagada', 'vuelo', 'emboscada'].includes(part);
 await page.goto(`${url}?capture&seed=3&mision=${down ? 3 : 2}&calidad=${process.env.CALIDAD ?? 3}`);
 await page.waitForFunction(() => document.body.dataset.ready && window.__adv, null, { timeout: 180000 });
 await page.evaluate(() => { document.getElementById('boot')?.remove(); document.body.classList.add('ready'); });
@@ -41,7 +41,8 @@ const cheat = (w) => page.evaluate((w) => void window.__adv.climb().cheat(w), w)
 await page.waitForTimeout(300);
 await page.evaluate(() => window.__adv.open());
 await run(4);
-if (part !== 'escalada') for (let i = 0; i < 80 && !(await page.evaluate(() => !!window.__adv.climb())); i++) await run(4, 1 / 15); // (sale del armado y corta a la torta)
+if (!down) { await run(20); await page.evaluate(() => { const o = window.__adv.mission().steps.at(-1); Object.assign(window.__adv.state(), { x: o.x, z: o.z }); }); }
+if (true) for (let i = 0; i < 80 && !(await page.evaluate(() => !!window.__adv.climb())); i++) await run(4, 1 / 15); // (sale del armado y corta a la torta)
 if (part === 'escalada') {
   await shot('1-arranca', 0.5);
   await hold(['ArrowUp'], 1.4);
@@ -60,6 +61,9 @@ if (part === 'escalada') {
   await cheat('hang');
   await shot('8-cuelga', 0.5);
   await shot('9-cae', 3.2);
+} else if (part === 'resbala') {
+  await cheat('slip');
+  for (let i = 1; i <= 18; i++) await shot(String(i).padStart(2, '0'), 0.66);
 } else if (part === 'cima') {
   await cheat('summit');
   const [a, b, n] = (process.env.TRAMO ?? '0,31,20').split(',').map(Number);
@@ -88,7 +92,7 @@ if (part === 'escalada') {
     for (let k = 0; k < 20; k++) { await page.evaluate(() => window.__adv.climb()?.debug().mode === 'run' && window.__bot()); await run(1, 1 / 30); }
     await shot(String(i).padStart(2, '0'));
   }
-} else if (part === 'tapado') {
+} else if (part === 'apagada') {
   await cheat('go');
   await cheat('at:0.4');
   await run(10, 1 / 30);

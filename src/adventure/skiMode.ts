@@ -1,9 +1,8 @@
 /**
- * LA BAJADA (motor puro: `slope.ts`; la torta derretida y la ola: `slopeView.ts`) y LA EMBOSCADA (`ambush.ts`), dibujadas.
- * La torta se le viene encima: "Brazos ya no necesito": se saca los dos palitos de los brazos, se los pone en los pies y la vela queda
- * clavada en la espalda. LA OLA LO PERSIGUE: si lo alcanza, lo tapa (asoma la vela, que se apaga) y se empieza de nuevo. No hay reloj. En
- * la última rampa sale volando, cae en el mantel y la ola se frena a un centímetro. Después corre al bowl y le salen al cruce.
- * ESPACIO saltea las escenas.
+ * LA BAJADA (motor puro: `slope.ts`; la torta derretida: `slopeView.ts`) y LA EMBOSCADA (`ambush.ts`), dibujadas.
+ * "¿Y ahora… cómo bajo?" Entre el yogur asoma una ALMENDRA, de las mismas con las que trepó: se para arriba y baja como en una tabla, con la vela en
+ * alto. No lo persigue nada: se cuida LA LLAMA (cada grieta la achica; a la segunda se apaga y se empieza de nuevo). En la última rampa sale
+ * volando y cae en el mantel. Después corre al bowl y le salen al cruce. ESPACIO saltea las escenas.
  */
 import * as THREE from 'three';
 import { CONFIG } from '../config';
@@ -18,6 +17,9 @@ import { limbRig } from './rig';
 import { createShots, crowdOf } from './shots';
 import { createSlopeRun, SLOPE, stepSlope, type SlopeInput, type SlopeState } from './slope';
 
+/** Cuánto se para de costado en la tabla (rad): la cara queda hacia la cámara de los planos de costado. */
+const STANCE = 1.15;
+
 const CSS = `
 #adv.sloping .eye,#adv.sloping .clock,#adv.sloping .goal{display:none}
 #adv .nite{position:absolute;inset:0;background:#05060d;opacity:0;pointer-events:none}
@@ -27,11 +29,28 @@ const sm = THREE.MathUtils.smoothstep;
 const lerp = THREE.MathUtils.lerp;
 const clamp = THREE.MathUtils.clamp;
 const UP = new THREE.Vector3(0, 1, 0);
-/** Arriba (s): mira para abajo · se mira los brazos · se los saca · ya son esquíes · viene la ola · sale. */
-const TOP = { arms: 1.5, swap: 3, on: 3.8, wave: 4.1, go: 5.9 };
-/** El vuelo de la última rampa (s): cae · se da vuelta · la ola se frena · habla · le contestan · se vuelve a poner los brazos · sigue. */
-const FLY = { land: 1.5, turn: 2.1, stop: 2.5, say: 2.9, again: 4.4, arms: 5.6, end: 6.2 };
-const CAUGHT = 2;
+/** Arriba (s): mira para abajo · ve la almendra · se sube de un salto · ya está arriba · sale. */
+const TOP = { see: 1.6, step: 3.3, on: 3.75, go: 5 };
+/** El vuelo de la última rampa (s): cae · habla · le contestan · sigue. */
+const FLY = { land: 1.5, say: 2.1, again: 3.5, end: 4.9 };
+/** Lo que se ve la vela apagada antes de empezar de nuevo (s). */
+const OUT = 2;
+/** La tabla: media tabla a lo largo, media a lo ancho y alto entero (m). */
+const BOARD = { l: 0.0225, w: 0.0115, h: 0.0062 };
+
+/** Una almendra: ovalada, una punta fina y la otra redonda, con las vetas a lo largo. */
+function almondBoard(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, 48, 24);
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const thin = 1 - 0.42 * sm(x, 0, 1);
+    const vein = 1 + 0.035 * Math.sin(Math.atan2(y, z) * 17 + x * 1.5) * (1 - x * x);
+    p.setXYZ(i, x * BOARD.l, y * BOARD.h * 0.5 * thin * vein, z * BOARD.w * thin * vein);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 export function startSki(ctx: ClimbCtx): ClimbMode {
   const g = ctx.game();
@@ -66,63 +85,48 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
   const { limbs, poseLimbs, tipOf } = limbRig(ctx);
   const legs = limbs.map((l, k) => ({ l, k })).filter(({ l }) => l.role === 'leg').map(({ k }) => k);
 
-  // ── LOS BRAZOS SON LOS ESQUÍES: los mismos dos palitos (copias sueltas: los de verdad siguen siendo del cuerpo y se esconden). ──
-  const sticks = limbs.filter((l) => l.role === 'arm' && !l.rigid).slice(0, 2).map((l) => {
-    const src = g.construction.get(l.id)!.object;
-    const o = src.clone(true);
-    const mats: THREE.Material[] = [];
-    o.traverse((c) => {
-      const m = c as THREE.Mesh;
-      if (!m.isMesh) return;
-      const was = m.material as THREE.Material;
-      const mine = was.clone();
-      // `clone()` no copia el shader propio; y el recorte de "lo que queda adentro del cuerpo" acá no va.
-      mine.onBeforeCompile = was.onBeforeCompile;
-      mine.customProgramCacheKey = was.customProgramCacheKey;
-      mine.clippingPlanes = null;
-      m.material = mine;
-      m.castShadow = true;
-      mats.push(mine);
-    });
-    o.visible = false;
-    scene.add(o);
-    return { src, o, mats, len: l.reach + 0.008 };
+  // ── LA TABLA: una almendra de la torta. Estaba ahí, medio hundida en el yogur, desde antes de que él la mire; al lado, otras más chicas. ──
+  const board = new THREE.Mesh(almondBoard(), new THREE.MeshStandardMaterial({ color: '#b06a33', roughness: 0.6 }));
+  board.castShadow = board.receiveShadow = true;
+  const nuts = [[0.115, -0.05, 0.6], [0.16, 0.062, 0.5], [0.05, -0.062, 0.55], [0.26, -0.07, 0.6]].map(([s, w, k]) => {
+    const m = new THREE.Mesh(board.geometry, board.material);
+    m.scale.setScalar(k);
+    m.position.copy(hill.point(s, w));
+    m.quaternion.setFromUnitVectors(UP, hill.normal(s, w)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, w * 90, 0.2)));
+    return m;
   });
-  /** 0 = brazos, 1 = esquíes en los pies (`feet`), yendo hacia `dir` sobre un plano de normal `n`. */
-  const skis = (on: number, feet: THREE.Vector3[], dir: THREE.Vector3, n: THREE.Vector3): void => {
-    const x = new THREE.Vector3().crossVectors(dir, n).normalize();
-    const z = new THREE.Vector3().crossVectors(n, x).normalize();
-    // La vara va a lo largo de su Y.
-    const flat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z, new THREE.Vector3().crossVectors(x, z)));
-    sticks.forEach(({ src, o, len }, i) => {
-      src.visible = on <= 0;
-      o.visible = on > 0;
-      if (on <= 0 || !feet[i]) return;
-      src.matrixWorld.decompose(o.position, o.quaternion, o.scale);
-      const k = sm(on, 0, 1);
-      o.position.lerp(feet[i].clone().addScaledVector(z, -len * 0.42).addScaledVector(n, 0.0018), k).addScaledVector(UP, 0.03 * Math.sin(k * Math.PI));
-      o.quaternion.slerp(flat, k);
-    });
-    hill.feet(feet, x);
+  scene.add(board, ...nuts);
+  /** Dónde está hundida antes de que se suba. */
+  const boardAt = hill.point(0.105, 0.012);
+  const boardQ = new THREE.Quaternion().setFromUnitVectors(UP, hill.normal(0.105, 0.012)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0.7, 0.3)));
+  /** 0 = hundida en el yogur, 1 = bajo los pies (`c` = el medio de los dos), con la punta hacia `dir` sobre un plano de normal `n`. */
+  const surf = (on: number, c: THREE.Vector3, dir: THREE.Vector3, n: THREE.Vector3): void => {
+    const x = new THREE.Vector3().crossVectors(n, dir).normalize();
+    const f = new THREE.Vector3().crossVectors(x, n).normalize();
+    // Punta en +X, lomo en +Y.
+    const flat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n)));
+    board.position.copy(boardAt).lerp(c.clone().addScaledVector(n, BOARD.h * 0.5), on);
+    board.quaternion.copy(boardQ).slerp(flat, on);
+    hill.feet([c.clone().addScaledVector(x, 0.006), c.clone().addScaledVector(x, -0.006)], x);
   };
-  const front = Math.max(...ctx.model.body.map((b) => b.r)) + 0.004;
   let squat = 0;
   const body = new THREE.Vector3();
-  /** Parado (o esquiando, o corriendo con `gait`) sobre el punto `at` (plano de normal `n`), hacia `dir`. `on`: 0 brazos, 1 esquíes (y la vela en la espalda). */
-  const ride = (dt: number, at: THREE.Vector3, dir: THREE.Vector3, n: THREE.Vector3, o: { bank?: number; pitch?: number; roll?: number; lift?: number; air?: boolean; t: number; wild?: number; gait?: number; on?: number; show?: boolean }): void => {
+  /** Parado (o en la tabla, o corriendo con `gait`) sobre el punto `at` (plano de normal `n`), hacia `dir`. `on`: 0 a pie, 1 en la tabla (de costado, como en un snowboard). */
+  const ride = (dt: number, at: THREE.Vector3, dir: THREE.Vector3, n: THREE.Vector3, o: { bank?: number; pitch?: number; roll?: number; lift?: number; air?: boolean; t: number; wild?: number; gait?: number; on?: number; look?: number }): void => {
     squat = Math.max(0, squat - dt * 3.2);
     const crouch = Math.min(1, squat + 0.15 + (o.air ? 0.35 : 0));
-    const q = ctx.standing(Math.atan2(dir.x, -dir.z), o.bank ?? 0, (o.pitch ?? 0) + 0.1 + (o.roll ?? 0));
-    const c = at.clone().addScaledVector(o.roll ? n : UP, o.roll ? ctx.foot * 0.75 : ctx.foot);
     const on = o.on ?? 0;
-    const hug = candle.arms(o.lift ?? 1);
+    // La inclinación es la de la marcha; él, girado sobre su eje largo.
+    const q = ctx.standing(Math.atan2(dir.x, -dir.z), o.bank ?? 0, (o.pitch ?? 0) + 0.1 + (o.roll ?? 0)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), STANCE * on + (o.look ?? 0)));
+    const c = at.clone().addScaledVector(o.roll ? n : UP, o.roll ? ctx.foot * 0.75 : ctx.foot);
+    const lift = o.lift ?? 1;
+    const hug = candle.arms(lift);
     const pose = (k: number, sd: number, role: string): V3 | null => {
       if (role === 'head') return null;
-      if (role === 'arm' && o.show) return [1, 0.12 + 0.16 * Math.sin(o.t * 5 + sd), sd * 0.55];
       if (role === 'arm') return hug.dirs.get(k) ?? [0.1, 0.35 + 0.3 * Math.sin(o.t * 7 + k), sd];
       if (o.gait !== undefined) return [0.75 * Math.sin(o.gait + (sd > 0 ? Math.PI : 0)), -1, sd * 0.25];
       if (o.wild) return [0.7 * Math.sin(o.t * 15 + k * 3) * o.wild, -1, sd * (0.4 + 0.3 * o.wild)];
-      return [0.08 + 0.12 * sd + 0.3 * crouch, -1, sd * (0.42 + 0.35 * crouch)];
+      return [0.08 + 0.12 * sd * (1 - on) + 0.3 * crouch, -1, sd * (0.42 + 0.35 * crouch)];
     };
     const place = (): void => {
       g.pivot.position.copy(c);
@@ -136,33 +140,33 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     const plane = (p: THREE.Vector3): number => at.y - (n.x * (p.x - at.x) + n.z * (p.z - at.z)) / Math.max(0.3, n.y);
     const feet = legs.map((k) => tipOf(k, c, q));
     if (!o.roll && feet.length) {
-      const lift = Math.min(...feet.map((f) => f.y - 0.0015 - 0.0034 * on - plane(f)));
-      c.y -= lift;
-      feet.forEach((f) => (f.y -= lift));
+      const up = Math.min(...feet.map((f) => f.y - 0.0015 - BOARD.h * on - plane(f)));
+      c.y -= up;
+      feet.forEach((f) => (f.y -= up));
       place();
       // El recorte de lo que queda adentro del cuerpo se calcula con el cuerpo ya en su lugar (si no, se comía las piernas).
       poseLimbs(0, pose);
     }
     const nn = o.roll ? n.clone().applyAxisAngle(new THREE.Vector3().crossVectors(UP, dir).normalize(), o.roll) : n;
-    skis(on, feet, dir, nn);
-    // La vela, de las manos a la espalda (por arriba del hombro).
-    const b = o.show ? 1 : sm(on, 0, 0.7);
-    const grip: V3 = [lerp(hug.grip[0], -front, b), lerp(hug.grip[1], 0.004, b) + 0.02 * Math.sin(b * Math.PI), lerp(hug.grip[2], 0, b)];
-    candle.hold(c, q, grip, lerp(0.3, 0.42, b), 0.85 * b);
+    // El medio de los dos pies, bajado hasta la suela de la tabla.
+    const under = feet.length ? feet.reduce((a, f) => a.add(f), new THREE.Vector3()).divideScalar(feet.length) : at.clone();
+    if (o.roll) under.addScaledVector(nn, -BOARD.h);
+    else under.y = plane(under);
+    if (mode !== 'ambush') surf(on, under, dir, nn);
+    candle.hold(c, q, hug.grip, hug.frac);
     body.copy(c);
   };
 
   // ── Estado ──
-  let mode: 'top' | 'run' | 'caught' | 'fly' | 'ambush' | 'done' = 'top';
+  let mode: 'top' | 'run' | 'out' | 'fly' | 'ambush' | 'done' = 'top';
   let run: SlopeState = createSlopeRun();
   let tries = 0;
   let acc = 0;
   let mT = 0;
   let clock = 0;
   let bank = 0;
-  let rumble = 0;
-  /** El batido de la ola: se va frenando con ella. */
-  let churn = 0;
+  /** La llama, siguiendo a la del motor. */
+  let flame = 1;
   const go = (m: typeof mode): void => {
     mode = m;
     mT = 0;
@@ -173,7 +177,7 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     run = createSlopeRun();
     acc = 0;
     go('run');
-    ctx.say(tries ? '¡OTRA VEZ!' : '¡QUE NO TE TAPE!<small>doblá · saltá las grietas · agarrá las rampas</small>', tries ? 1 : 2.4);
+    ctx.say(tries ? '¡OTRA VEZ!' : '¡QUE NO SE APAGUE!<small>doblá · saltá las grietas · agarrá las rampas</small>', tries ? 1 : 2.4);
     audio('esqui', 0.7);
   };
 
@@ -208,12 +212,10 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
         hill.splash(at(), 26, 0.4);
         crumbs.emit(body, UP, 4);
         audio('chizito-voz', 0.8);
-        ctx.subtitle('—¡No, no, no, no!', 1);
+        if (run.flame) ctx.say('¡LA LLAMA!', 0.9);
       }
-      if (e.type === 'caught') {
-        go('caught');
-        audio('derrite', 1);
-        audio('golpe-pesado', 0.9);
+      if (e.type === 'out') {
+        go('out');
         shots.shake(0.03);
       }
       if (e.type === 'end') go('fly');
@@ -221,84 +223,67 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
   };
 
   const V = (o: THREE.Vector3, f: number, r: number, y: number): THREE.Vector3 => o.clone().addScaledVector(fwd, f).addScaledVector(right, r).addScaledVector(UP, y);
-  /** Cámara de la bajada: atrás, alta y separada de la torta: se ve lo que viene (arriba) y LA OLA (abajo), cada vez más cerca. */
+  /** Cámara de la bajada: atrás, alta y separada de la torta: se ve lo que viene. */
   const chase = (): [THREE.Vector3, THREE.Vector3, THREE.Vector3] => {
     const p = run;
     const w = lerp(slope.mid(p.s), p.w, 0.55);
     const n = hill.normal(p.s, slope.mid(p.s));
     const tan = new THREE.Vector3().crossVectors(right, n).normalize();
     if (tan.dot(fwd) < 0) tan.negate();
-    const near = 1 - sm(p.s - p.wave, 0.04, 0.26);
     const o = hill.point(p.s, w);
-    return [o.clone().addScaledVector(tan, -0.2 + 0.03 * near).addScaledVector(n, 0.22 + 0.08 * near), o.clone().addScaledVector(tan, 0.075 - 0.04 * near), n.clone().lerp(UP, 0.35).normalize()];
+    return [o.clone().addScaledVector(tan, -0.2).addScaledVector(n, 0.2), o.clone().addScaledVector(tan, 0.085), n.clone().lerp(UP, 0.35).normalize()];
   };
   const drawRun = (dt: number): void => {
     const p = run;
     const top = mode === 'top';
-    const lost = mode === 'caught';
+    const lost = mode === 'out';
     const t = clock;
     const { a } = slope.axis(p.s);
+    // Arriba: se sube de un salto a la almendra, que estaba un paso más adelante.
+    const hop = top ? clamp((mT - TOP.step) / (TOP.on - TOP.step), 0, 1) : 1;
     const n = hill.normal(p.s, p.w);
     const at = hill.point(p.s, p.w).addScaledVector(n, p.up);
-    // Trabado en la grieta: se hunde y patalea. Tapado por la ola: queda abajo.
-    const sunk = p.stuck > 0 ? sm(p.stuck, 0, 8) * 0.013 : 0;
-    at.addScaledVector(n, -sunk - (lost ? 0.05 * sm(mT, 0, 0.35) : 0));
+    if (top) at.lerp(boardAt, hop).addScaledVector(UP, 0.022 * Math.sin(hop * Math.PI));
+    if (mode === 'run' && p.s < 0.105) at.lerp(boardAt, 1 - sm(p.s, 0.06, 0.105));
+    // Trabado en la grieta: se hunde y patalea.
+    const sunk = lost ? 0.013 : p.stuck > 0 ? sm(p.stuck, 0, 8) * 0.013 : 0;
+    at.addScaledVector(n, -sunk);
     const yaw = Math.atan2(p.vw, Math.max(0.12, p.vs)) * 0.9;
-    const back = top ? 2.6 * sm(mT, TOP.wave + 0.1, TOP.wave + 0.4) * (1 - sm(mT, TOP.go - 0.45, TOP.go - 0.15)) : 0;
-    const dir = fwd.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(right, Math.sin(yaw)).applyAxisAngle(UP, -back);
-    bank += ((p.up > 0 ? 0 : (p.vw / SLOPE.side) * 0.42) - bank) * Math.min(1, dt * 9);
-    const on = top ? sm(mT, TOP.swap, TOP.on) : 1;
-    const peek = top ? 0.5 * sm(mT, 0.3, 0.7) * (1 - sm(mT, TOP.arms - 0.3, TOP.arms)) : 0;
-    ride(dt, at, dir, p.up > 0.004 ? n.clone().lerp(UP, 0.3).normalize() : n, { bank, pitch: a * 0.85 + peek - (p.up > 0 ? 0.25 : 0), air: p.up > 0, t, wild: p.stuck > 0 ? 1 : back ? 0.5 : 0, on, show: top && mT > TOP.arms - 0.2 });
+    const dir = fwd.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(right, Math.sin(yaw));
+    bank += ((p.up > 0 ? 0 : (p.vw / SLOPE.side) * 0.5) - bank) * Math.min(1, dt * 9);
+    const on = top ? sm(hop, 0.45, 1) : 1;
+    const peek = top ? 0.5 * sm(mT, 0.3, 0.7) * (1 - sm(mT, TOP.step - 0.4, TOP.step)) : 0;
+    once('clava', top && hop >= 1, () => ((squat = 1), audio('drop', 1), audio('esqui', 0.4), shots.shake(0.006), hill.splash(at, 14, 0.2)));
+    ride(dt, at, dir, p.up > 0.004 ? n.clone().lerp(UP, 0.3).normalize() : n, { bank, pitch: a * 0.85 + peek - (p.up > 0 ? 0.25 : 0), air: p.up > 0 || (top && hop > 0 && hop < 1), t, wild: !lost && p.stuck > 0 ? 1 : 0, on, lift: top ? 0.5 + 0.5 * on : lost ? 1 - 0.6 * sm(mT, 0.9, 1.6) : 1 });
     const [eye, look, tilt] = chase();
-    const gap = p.s - p.wave;
+    flame += ((lost ? 0 : p.flame * (p.stuck > 0 ? 0.55 : 1)) - flame) * Math.min(1, dt * (lost ? 2.4 : 6));
     if (top) {
-      const shot = mT < TOP.arms ? 0 : mT < TOP.on + 0.2 ? 1 : mT < TOP.go - 0.7 ? 2 : 3;
+      const shot = mT < TOP.see ? 0 : mT < TOP.step - 0.35 ? 1 : mT < TOP.go - 0.7 ? 2 : 3;
       const cutNow = shots.is(shot);
-      const rise = sm(mT, TOP.wave - 0.3, TOP.wave + 1.2);
-      // Por encima del hombro, la bajada · él se mira los brazos · atrás se levanta la ola · y a bajar.
+      // Por encima del hombro, la bajada · la almendra, hundida en el yogur, y él que la mira · se sube · y a bajar.
       if (shot === 0) shots.to(V(body, -0.12 + 0.02 * mT, 0.04, 0.095), V(body, 0.2, 0, -0.07), 5, 20, dt, cutNow);
-      else if (shot === 1) shots.to(V(body, 0.15, 0.06, -0.012), V(body, 0, 0, -0.012 * on), 4, 30, dt, cutNow);
-      else if (shot === 2) shots.to(V(body, 0.17, -0.07, -0.05), V(body, -0.05, 0, 0.022), 4, 23, dt, cutNow, 0.012 * Math.sin(mT * 9));
+      else if (shot === 1) shots.to(V(boardAt, 0.1 - 0.01 * (mT - TOP.see), 0.045, 0.028), V(boardAt.clone().lerp(body, 0.3), 0, 0, 0.004), 4, 30, dt, cutNow);
+      else if (shot === 2) shots.to(V(boardAt, 0.15, 0.1, 0.05), V(boardAt, 0, 0, 0.03), 4, 24, dt, cutNow);
       else shots.to(eye, look, 6, 19, dt, cutNow, 0, tilt);
-      hill.wave(p.wave + 0.24 * (1 - sm(mT, TOP.go - 0.7, TOP.go)), rise, t);
-      if (rise > 0 && mT > TOP.wave) shots.shake(0.004);
-      once('abajo', mT > 0.3, () => ctx.subtitle('¿Y ahora… cómo bajo?', 1.1));
-      once('brazos', mT > TOP.arms + 0.15, () => (audio('chizito-voz', 0.9), ctx.subtitle('—Brazos ya no necesito.', 1.6)));
-      once('saca', mT > TOP.swap, () => audio('out', 1));
-      once('clac', mT > TOP.on - 0.1, () => (audio('crack', 0.8), shots.shake(0.004)));
-      once('ola', mT > TOP.wave, () => (audio('derrite', 1), audio('retumbe', 0.8)));
-      once('no', mT > TOP.wave + 0.5, () => (audio('chizito-voz', 1), ctx.subtitle('—¡No, no, no, no!', 1.2)));
+      once('abajo', mT > 0.3, () => ctx.subtitle('—¿Y ahora… cómo bajo?', 1.2));
+      once('almendra', mT > TOP.see + 0.25, () => (audio('chizito-voz', 0.9), ctx.subtitle('—Con almendras subí…', 1.3)));
+      once('salta', hop > 0, () => audio('salto', 0.8));
+      once('bajo', mT > TOP.on + 0.1, () => (audio('chizito-voz', 1), ctx.subtitle('—…con almendra bajo.', 1.1)));
       if (mT > TOP.go) start();
     } else if (lost) {
-      const k = sm(mT, 0, 0.5);
-      hill.wave(Math.min(p.s + 0.05, p.wave + 0.12 * k), 1 - 0.35 * sm(mT, 0.2, 1), t * (1 - 0.7 * k));
-      // Asoma sólo la vela… y se apaga.
-      const nn = hill.normal(p.s, slope.mid(p.s));
-      candle.stand(hill.point(p.s, p.w).addScaledVector(nn, 0.035 + 0.012 * k), new THREE.Quaternion().setFromUnitVectors(UP, nn.clone().lerp(UP, 0.7).addScaledVector(right, 0.12 * Math.sin(mT * 7) * (1 - k)).normalize()));
-      shots.to(hill.point(p.s, p.w).addScaledVector(fwd, 0.36).addScaledVector(right, 0.1).addScaledVector(UP, 0.27), hill.point(p.s, p.w).addScaledVector(nn, 0.05), 5, 26, dt);
-      once('apaga', mT > 1.05, () => audio('apaga', 1));
-    } else {
-      shots.to(eye, look, 9, lerp(20, 16.5, sm(p.vs, SLOPE.speed, SLOPE.fast)), dt, false, -bank * 0.12, tilt);
-      hill.wave(p.wave, 1, t);
-      // Cuanto más cerca, más tiembla y más se la oye.
-      const near = 1 - sm(gap, 0.03, 0.3);
-      if (near > 0.25) shots.shake(0.0035 * near);
-      rumble -= dt;
-      if (rumble <= 0) {
-        rumble = lerp(0.9, 0.42, near);
-        audio('retumbe', 0.15 + 0.6 * near);
-      }
-      if (near > 0.72) once(`cerca${Math.floor(p.s / 0.7)}`, true, () => ctx.say('¡LA TENÉS ENCIMA!', 0.8));
-    }
-    candle.fire(lost ? 1 - sm(mT, 0.95, 1.2) || 0.001 : 1, fwd.clone().multiplyScalar(p.vs * 3));
+      // De cerca: la llama se achica hasta que queda el hilo de humo.
+      shots.to(V(body, 0.2, 0.08, 0.06), candle.tip().lerp(body, 0.5), 5, 30, dt, shots.is(9));
+      once('apaga', mT > 0.5, () => audio('apaga', 1));
+      once('nooo', mT > 0.8, () => (audio('miedo', 0.7), ctx.subtitle('—¡Se apagó…!', 1.1)));
+    } else shots.to(eye, look, 9, lerp(20, 16.5, sm(p.vs, SLOPE.speed, SLOPE.fast)), dt, false, -bank * 0.12, tilt);
+    candle.fire(Math.max(0.001, flame), fwd.clone().multiplyScalar(p.vs * 3));
     hill.frame(dt, p, top || lost ? 0 : p.stuck > 0 ? 0.8 : Math.min(1, Math.abs(p.vw) * 2.4 + 0.12 + 0.6 * p.scrape));
     shots.focus(body, 18);
     shots.sun(body);
     crumbs.update(dt);
   };
 
-  // ═════════ EL VUELO: la última rampa, el mantel, y la ola que se frena a un centímetro ═════════
+  // ═════════ EL VUELO: la última rampa y el mantel ═════════
   const lip = slope.len - SLOPE.kick;
   const landS = slope.len + 0.32;
   const drawFly = (dt: number): void => {
@@ -306,17 +291,15 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     // En el aire, cámara lenta: sale rápido, flota arriba y cae.
     const q = clamp(t / FLY.land, 0, 1);
     const k = q < 1 ? q + 0.09 * Math.sin(q * Math.PI * 2) : 1;
-    const slide = sm(t, FLY.land, FLY.land + 0.5) * 0.045;
+    const slide = sm(t, FLY.land, FLY.land + 0.5) * 0.07;
     const at = hill.point(lip, run.w).addScaledVector(UP, 0.045).lerp(hill.point(landS, slope.mid(landS)), k).addScaledVector(fwd, slide);
     at.y += 0.17 * 4 * k * (1 - k);
-    // Mira la ola frenada en la nariz y se da vuelta, hacia los suyos.
-    const turn = Math.PI * (sm(t, FLY.land + 0.1, FLY.land + 0.4) - sm(t, FLY.turn + 0.45, FLY.turn + 0.8));
-    const dir = fwd.clone().applyAxisAngle(UP, turn - 0.3 * sm(t, FLY.turn + 0.45, FLY.turn + 0.8));
+    // Frena derrapando, como en la nieve: la tabla cruzada y él de cara a los suyos.
+    const dir = fwd.clone().applyAxisAngle(UP, -1.25 * sm(t, FLY.land, FLY.land + 0.45));
     const brave = sm(t, FLY.say, FLY.say + 0.3);
-    ride(dt, at, dir, UP, { pitch: q < 1 ? -0.2 : 0.35 * Math.exp(-(t - FLY.land) * 7) - 0.12 * brave, roll: q < 1 ? Math.PI * 2 * sm(q, 0.12, 0.86) : 0, air: q < 1, t: clock, on: 1 - sm(t, FLY.arms - 0.5, FLY.arms), lift: 0.7, wild: q < 1 ? 0.25 : 0 });
-    const w = lerp(run.wave, landS + 0.045 - 0.052, sm(t, 0, FLY.stop));
-    hill.wave(w, 1 - 0.45 * sm(t, FLY.land, FLY.stop + 0.3), (churn += dt * (1 - 0.97 * sm(t, FLY.land, FLY.stop))));
-    candle.fire(1, fwd.clone().multiplyScalar(q < 1 ? 0.8 : 0));
+    ride(dt, at, dir, UP, { pitch: q < 1 ? -0.2 : 0.35 * Math.exp(-(t - FLY.land) * 7) - 0.12 * brave, roll: q < 1 ? Math.PI * 2 * sm(q, 0.12, 0.86) : 0, air: q < 1, t: clock, on: 1, wild: q < 1 ? 0.25 : 0 });
+    flame += (1 - flame) * Math.min(1, dt * 2);
+    candle.fire(flame, fwd.clone().multiplyScalar(q < 1 ? 0.8 : 0));
     once('sale', true, () => (audio('boing', 1), audio('esqui', 1), shots.shake(0.008)));
     once('cae', q >= 1, () => {
       audio('drop', 1);
@@ -325,17 +308,14 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
       shots.shake(0.015);
       hill.splash(at, 26, 0.35);
     });
-    if (t > FLY.land && t < FLY.stop) shots.shake(0.004);
-    once('para', t > FLY.stop, () => audio('retumbe', 0.6));
     once('eso', t > FLY.say, () => (audio('chizito-voz', 1), ctx.subtitle('—¿Vieron eso?', 1.3)));
     once('otra', t > FLY.again + 0.1, () => (audio('chizito-voz', 0.8), ctx.subtitle('—Hacelo de nuevo.', 1.1)));
-    once('brazos', t > FLY.arms - 0.45, () => audio('out', 0.8));
     const shot = t < FLY.land + 0.15 ? 0 : t < FLY.again ? 1 : 2;
     const cutNow = shots.is(shot);
     let focus = body;
-    // De costado, todo el salto con la ola atrás · de frente a él, con la ola frenada en la nuca · el bowl.
+    // De costado, todo el salto · de frente a él, con la torta derretida atrás · el bowl.
     if (shot === 0) shots.to(V(hill.point(lerp(lip, landS, k), 0), 0.12, 0.42, 0.075), V(body, -0.05 * (1 - k), 0, -0.012), 6, 25, dt, cutNow);
-    else if (shot === 1) shots.to(V(at, 0.17, 0.1, 0.045), V(at, -0.02, 0, 0.034), 4, 25, dt, cutNow);
+    else if (shot === 1) shots.to(V(at, 0.21, 0.11, 0.05), V(at, -0.02, 0, 0.046), 4, 25, dt, cutNow);
     else {
       const from = V(crowd.at, 0.16, 0.05, 0.1);
       if (cutNow) crowd.cast(from);
@@ -469,7 +449,7 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
       audio('caja', 1);
       shots.shake(0.02);
     });
-    // De a uno, y por qué: si los chizitos se tuestan, a los que se comen es a ellos.
+    // De a uno, y por qué (texto de Franco): el nene que hizo llorar era el único que se los iba a comer a ellos.
     once('bro', t > AMB.bro, () => {
       audio('golpe-pesado', 0.9);
       audio('retumbe', 0.8);
@@ -478,18 +458,18 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     for (const [i, d] of [0.75, 1.15].entries()) once(`bro${i}`, t > AMB.bro + d, () => (audio('pisada', 0.9), shots.shake(0.012)));
     once('sano1', t > AMB.bro + 0.3, () => {
       audio('grunido', 1);
-      ctx.subtitle('—¿A dónde vas con esa velita?', 1.5);
+      ctx.subtitle('—¿VOS hiciste llorar al niño gordo hippie?', 1.9);
     });
     for (const [i, d] of [0, 0.34, 0.58].entries()) once(`egg${i}`, t > AMB.egg + d, () => (audio('boing', 0.95 - i * 0.25), shots.shake(0.014 / (i + 1))));
     once('sano2', t > AMB.egg + 0.35, () => {
       audio('grunido', 0.8);
-      ctx.subtitle('—Si ustedes se tuestan, los comidos vamos a ser NOSOTROS.', 1.9);
+      ctx.subtitle('—Ese nene era el ÚNICO que nos iba a comer.', 1.9);
     });
     once('arena', t > AMB.qui, () => audio('poder-metralla', 0.6));
     once('sano3', t > AMB.qui + 0.95, () => {
       audio('poder-rearme', 0.8);
       audio('pelea', 1);
-      ctx.subtitle('—¡A nosotros nos van a comer!', 1.7);
+      ctx.subtitle('—En este cumpleaños no hay lugar para los dos.', 1.9);
       shots.shake(0.03);
       shots.hit(1);
     });
@@ -605,11 +585,12 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
           events();
         }
       }
-      if (mode === 'caught') {
+      if (mode === 'out') {
         ctx.edges.clear();
-        nite.style.opacity = `${sm(mT, CAUGHT - 0.35, CAUGHT)}`;
-        if (mT > CAUGHT) {
+        nite.style.opacity = `${sm(mT, OUT - 0.35, OUT)}`;
+        if (mT > OUT) {
           tries++;
+          flame = 1;
           nite.style.opacity = '0';
           start();
           shots.is(-2);
@@ -626,11 +607,9 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
       hidden.forEach((o) => (o.visible = true));
       night(0, 1);
       crumbs.clear();
-      for (const s of sticks) {
-        s.src.visible = true;
-        scene.remove(s.o);
-        s.mats.forEach((m) => m.dispose());
-      }
+      scene.remove(board, ...nuts);
+      board.geometry.dispose();
+      board.material.dispose();
       candle.dispose();
       hill.dispose();
       crowd.home();
@@ -644,13 +623,13 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     debug: () => ({ mode, t: mT, tries, run: { ...run, events: [] }, len: slope.len, slope, amb: !!amb }),
     cheat(what) {
       if (what === 'go') start();
-      if (what === 'end') start(), Object.assign(run, { s: lip - 0.02, w: slope.mid(lip), wave: lip - 0.2 });
-      if (what === 'late') run.wave = run.s;
-      if (what === 'fly') Object.assign(run, { s: lip, w: slope.mid(lip), wave: lip - 0.2 }), go('fly');
+      if (what === 'end') start(), Object.assign(run, { s: lip - 0.02, w: slope.mid(lip) });
+      if (what === 'late') Object.assign(run, { falls: 99, s: slope.cracks[0].s, w: slope.mid(slope.cracks[0].s) + ((Math.max(-1, slope.cracks[0].a) + Math.min(1, slope.cracks[0].b)) / 2) * slope.half(slope.cracks[0].s), up: 0, vup: 0, safe: 0, stuck: 0 });
+      if (what === 'fly') Object.assign(run, { s: lip, w: slope.mid(lip) }), go('fly');
       if (what === 'ambush') startAmbush();
       const f = /^at:([\d.]+)$/.exec(what);
       if (f && mode !== 'run') mT = +f[1];
-      else if (f) Object.assign(run, { s: +f[1] * slope.len, w: slope.mid(+f[1] * slope.len), wave: +f[1] * slope.len - 0.2, vs: SLOPE.speed, vw: 0, up: 0, vup: 0, stuck: 0, boost: 0 });
+      else if (f) Object.assign(run, { s: +f[1] * slope.len, w: slope.mid(+f[1] * slope.len), vs: SLOPE.speed, vw: 0, up: 0, vup: 0, stuck: 0, boost: 0 });
     },
   };
 }

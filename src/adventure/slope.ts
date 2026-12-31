@@ -1,10 +1,10 @@
 /**
  * LA BAJADA de la torta (motor puro, determinista, 60 Hz; sin three.js). La torta derretida es una lengua que llega hasta la mesa, con un
- * canal que serpentea; atrás viene LA OLA (el resto de la torta que se cae). No hay reloj: hay que llegar antes de que la ola lo tape.
+ * canal que serpentea. No lo persigue nada y no hay reloj: lo que hay que cuidar es LA LLAMA. Cada caída en una grieta la achica; a la segunda se apaga.
  * Coordenadas: `s` por la superficie, desde la cima; `w` hacia el costado (+ = a la derecha de él).
  *
  * ← → doblan (con inercia: hay que anticipar la curva), ESPACIO salta. Raspar la pared frena; caer en una GRIETA lo deja trabado; una
- * RAMPA lo hace volar y le da velocidad. Bien manejado sin rampas, la ola se queda a un paso; cada rampa compra lugar para un error.
+ * RAMPA lo hace volar y le da velocidad.
  */
 
 /** Tajo que cruza el canal: centro y medio largo; `a`…`b` = de qué lado a qué lado (−1…1 del medio ancho). */
@@ -56,7 +56,7 @@ export interface SlopeInput {
   jump?: boolean;
 }
 
-export type SlopeEvent = { type: 'jump' | 'land' | 'wall' | 'ramp' | 'crack' | 'caught' | 'end' };
+export type SlopeEvent = { type: 'jump' | 'land' | 'wall' | 'ramp' | 'crack' | 'out' | 'end' };
 
 export interface SlopeState {
   s: number;
@@ -72,11 +72,11 @@ export interface SlopeState {
   safe: number;
   /** Raspando la pared (0…1, se apaga solo). */
   scrape: number;
-  /** Dónde va el frente de la ola. */
-  wave: number;
+  /** Cuánta llama queda (0 = apagada). */
+  flame: number;
   frame: number;
   falls: number;
-  phase: 'ski' | 'caught' | 'end';
+  phase: 'ski' | 'out' | 'end';
   events: SlopeEvent[];
 }
 
@@ -89,12 +89,12 @@ export const SLOPE = {
   round: 0.18,
   ease: 3.15,
   /** Velocidad (m/s), con envión, y raspando la pared. */
-  speed: 0.25,
-  fast: 0.42,
+  speed: 0.32,
+  fast: 0.46,
   boost: 62,
   scrape: 0.6,
   accel: 3,
-  side: 0.36,
+  side: 0.4,
   grip: 6.5,
   body: 0.0105,
   jump: 0.4,
@@ -106,16 +106,9 @@ export const SLOPE = {
   rampL: 0.03,
   /** La última, de lado a lado: a esta distancia del final. */
   kick: 0.16,
-  /** La ola: ventaja al empezar; va a `slow`…`quick` veces la velocidad de él según lo lejos que quedó (`near`…`far`). */
-  gap: 0.33,
-  slow: 1,
-  quick: 1.46,
-  near: 0.05,
-  far: 0.48,
-  touch: 0.014,
-  /** Cuánto afloja por cada vez que lo tapó, y hasta dónde. */
-  mercy: 0.025,
-  kind: 0.88,
+  /** Caídas que apagan la vela, y cada cuántos intentos aguanta una más. */
+  lives: 2,
+  mercy: 2,
 };
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -220,10 +213,10 @@ export function createSlope(o: SlopeSpec): Slope {
 }
 
 export function createSlopeRun(s = 0.06): SlopeState {
-  return { s, w: 0, vs: 0.1, vw: 0, up: 0, vup: 0, boost: 0, stuck: 0, safe: 0, scrape: 0, wave: s - SLOPE.gap, frame: 0, falls: 0, phase: 'ski', events: [] };
+  return { s, w: 0, vs: 0.1, vw: 0, up: 0, vup: 0, boost: 0, stuck: 0, safe: 0, scrape: 0, flame: 1, frame: 0, falls: 0, phase: 'ski', events: [] };
 }
 
-/** `tries` = cuántas veces lo tapó ya (la ola afloja un poco). */
+/** `tries` = cuántas veces lo tapó ya se le apagó (aguanta un poco más). */
 export function stepSlope(p: SlopeState, o: Slope, inp: SlopeInput, tries = 0): void {
   const S = SLOPE;
   p.events.length = 0;
@@ -275,14 +268,15 @@ export function stepSlope(p: SlopeState, o: Slope, inp: SlopeInput, tries = 0): 
     p.vs *= 0.2;
     p.vw = 0;
     p.events.push({ type: 'crack' });
+    p.flame = Math.max(0, 1 - p.falls / (S.lives + Math.floor(tries / S.mercy)));
+    if (!p.flame) {
+      p.phase = 'out';
+      p.events.push({ type: 'out' });
+      return;
+    }
   }
-  const gap = p.s - p.wave;
-  p.wave += S.speed * (S.slow + (S.quick - S.slow) * smooth(gap, S.near, S.far)) * Math.max(S.kind, 1 - S.mercy * tries) * S.dt;
   if (p.s > o.len - S.kick) {
     p.phase = 'end';
     p.events.push({ type: 'end' });
-  } else if (p.s - p.wave < S.touch) {
-    p.phase = 'caught';
-    p.events.push({ type: 'caught' });
   }
 }

@@ -24,8 +24,8 @@ export function glowTexture(mid = '255,220,140', edge = '255,140,40'): THREE.Tex
 }
 
 export interface CandleRig {
-  /** Dirección de cada brazo que la agarra (marco del luchador) y el punto de agarre; `lift` 0 = contra el pecho, 1 = en alto. */
-  arms(lift: number): { dirs: Map<number, V3>; grip: V3 };
+  /** Dirección de cada brazo que la agarra (marco del luchador), el punto de agarre y a qué altura de la vela; `lift` 0 = adelante del pecho, 1 = en alto, sobre la frente. */
+  arms(lift: number): { dirs: Map<number, V3>; grip: V3; frac: number };
   /** La pone en el agarre, siguiendo al cuerpo (`c`, `q`); `frac` = a qué altura de la vela están las manos (0 = abajo); `lean` = cruzada (rad), como una espada en la espalda. */
   hold(c: THREE.Vector3, q: THREE.Quaternion, grip: V3, frac?: number, lean?: number): void;
   /** Suelta, parada en un punto (la base). */
@@ -69,11 +69,14 @@ export function createCandle(scene: THREE.Scene, cake: THREE.Object3D, model: Fi
   const tip = (out = new THREE.Vector3()): THREE.Vector3 => flame.getWorldPosition(out);
   return {
     arms(lift) {
-      // De costado (a su derecha), no delante: la cara que le dibujaron tiene que verse.
-      const [gx, gz] = [front * 0.66, front * 0.75];
-      const grip: [number, number, number] = [gx, -0.002 + (top * 0.62 + 0.002) * lift, gz];
+      // LOS DOS brazos estirados y la vela ENTRE las manos, bien separada del cuerpo (pegada al costado, los brazos no se veían). En alto,
+      // la base queda sobre la frente: la cara que le dibujaron se ve entera.
+      const [x0, x1] = [front + 0.007, front - 0.001];
+      const y1 = top - 0.003;
+      const grip: [number, number, number] = [x0 + (x1 - x0) * lift, y1 * lift, 0];
+      const frac = 0.32 - 0.25 * lift;
       // Un chupetín o una vara atravesada no se mueven: la vela va pegada a la primera que haya.
-      if (!pair.length) return { dirs: new Map(), grip };
+      if (!pair.length) return { dirs: new Map(), grip, frac };
       for (let i = 0; i < 6; i++)
         for (const { l } of pair) {
           const d = grip.map((g, j) => g - l.pivot[j]);
@@ -81,14 +84,16 @@ export function createCandle(scene: THREE.Scene, cake: THREE.Object3D, model: Fi
           const over = len - l.reach * 0.93;
           if (over > 0) for (let j = 0; j < 3; j++) grip[j] -= (d[j] / len) * over;
         }
-      grip[0] = Math.max(grip[0], gx);
-      grip[2] = Math.max(grip[2], gz);
+      // Nunca adentro del cuerpo: más arriba, la punta redonda deja más lugar.
+      const r = front - RADIUS;
+      const up = Math.max(0, grip[1] - (top - r));
+      grip[0] = Math.max(grip[0], Math.sqrt(Math.max(0, r * r - up * up)) + RADIUS);
       const dirs = new Map<number, V3>();
       pair.forEach(({ l, k: i }) => {
         const side = Math.sign(l.pivot[2] - grip[2]) || 1;
         dirs.set(i, [grip[0] - l.pivot[0], grip[1] - l.pivot[1], grip[2] + side * (RADIUS + 0.0015) - l.pivot[2]]);
       });
-      return { dirs, grip };
+      return { dirs, grip, frac };
     },
     hold(c, q, grip, frac = 0.3, lean = 0) {
       // La vela va derecha en el cuerpo: su eje es el "arriba" del chizito (eje X de la raíz).

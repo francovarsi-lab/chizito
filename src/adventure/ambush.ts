@@ -20,7 +20,7 @@ import { glowTexture } from './candle';
  * Segundos: lo ven · entra la madre · baja la tabla · golpe · se va · tiembla · se corta la luz · vuela la tapa · caen los tres (de a
  * uno) · los tres juntos, a contraluz · él contesta · avanzan · apagan la vela · fin.
  */
-export const AMB = { crowd: 1.2, mom: 2.7, over: 4.6, slam: 5.2, leave: 5.9, rattle: 6.6, dark: 7.5, pop: 8.4, bro: 9.3, egg: 11.2, qui: 13.4, all: 15.9, rico: 17, no: 18.6, out: 21, end: 22 };
+export const AMB = { crowd: 1.2, mom: 2.7, over: 4.6, slam: 5.2, leave: 5.9, rattle: 6.6, dark: 7.5, pop: 8.4, bro: 9.3, egg: 11.6, qui: 13.9, all: 16.6, rico: 17.7, no: 19.3, out: 21.7, end: 22.7 };
 /** Los pasos con que se le vienen encima. */
 export const STEPS = [AMB.no + 0.35, AMB.no + 0.95, AMB.no + 1.55];
 const W = 0.2;

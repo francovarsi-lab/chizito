@@ -1,5 +1,5 @@
 // La bajada de la torta (motor puro, sin navegador): llega a la mesa, el canal dobla pero se puede seguir, todo lo que hay en el camino se
-// puede pasar, la ola alcanza al que no juega y no al que juega, y cada rampa y cada error se notan. Uso: node scripts/slope-test.mjs
+// puede pasar, la vela se le apaga al que no juega y no al que juega, y cada rampa y cada error se notan. Uso: node scripts/slope-test.mjs
 import { createServer } from 'vite';
 const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
 let pass = 0, fail = 0;
@@ -8,9 +8,9 @@ try {
   const { createSlope, createSlopeRun, stepSlope, SLOPE } = await server.ssrLoadModule('/src/adventure/slope.ts');
   const make = (seed) => createSlope({ center: [4.35, -3.7], top: 1.416, to: [-0.2, -0.35], seed });
   const run = (o, bot, tries = 0, max = 60 * 90) => {
-    const p = createSlopeRun(), n = {}; let min = 9;
-    for (let i = 0; i < max && p.phase === 'ski'; i++) { stepSlope(p, o, bot(p, i), tries); for (const e of p.events) n[e.type] = (n[e.type] ?? 0) + 1; min = Math.min(min, p.s - p.wave); }
-    return { p, n, t: p.frame / 60, min, won: p.phase === 'end' };
+    const p = createSlopeRun(), n = {};
+    for (let i = 0; i < max && p.phase === 'ski'; i++) { stepSlope(p, o, bot(p, i), tries); for (const e of p.events) n[e.type] = (n[e.type] ?? 0) + 1; }
+    return { p, n, t: p.frame / 60, won: p.phase === 'end' };
   };
   /** Una persona: mira `see` m adelante, esquiva o salta, busca las rampas si `greedy`, y las teclas le salen `late` cuadros tarde. */
   const human = (o, late, greedy = true, see = 0.12) => {
@@ -48,14 +48,14 @@ try {
     const air = (2 * SLOPE.jump) / SLOPE.g * SLOPE.speed;
     ok(o.cracks.every((c) => (c.a > -1 || c.b < 1 ? (c.a > -1 ? c.a + 1 : 1 - c.b) * o.half(c.s) > 0.05 : 2 * c.d < air * 0.6)), m + 'todas las grietas se pueden pasar');
   }
-  const rep = (name, a) => console.log(`  ${name}: gana ${a.filter((r) => r.won).length}/${a.length} · ${avg(a, (r) => r.t).toFixed(1)} s · caídas ${avg(a, (r) => r.p.falls).toFixed(1)} · paredes ${avg(a, (r) => r.n.wall ?? 0).toFixed(1)} · rampas ${avg(a, (r) => r.n.ramp ?? 0).toFixed(1)} · lo más cerca ${(avg(a, (r) => r.min) * 100).toFixed(0)} cm`);
+  const rep = (name, a) => console.log(`  ${name}: gana ${a.filter((r) => r.won).length}/${a.length} · ${avg(a, (r) => r.t).toFixed(1)} s · caídas ${avg(a, (r) => r.p.falls).toFixed(1)} · paredes ${avg(a, (r) => r.n.wall ?? 0).toFixed(1)} · rampas ${avg(a, (r) => r.n.ramp ?? 0).toFixed(1)}`);
   const wins = (a) => a.filter((r) => r.won).length / a.length;
   const good = all.map((o) => run(o, human(o, 10))), plain = all.map((o) => run(o, human(o, 14, false))), slow = all.map((o) => run(o, human(o, 22, true, 0.1))), kind = all.map((o) => run(o, human(o, 22, true, 0.1), 4)), none = all.map((o) => run(o, () => ({ lr: 0 }))), mash = all.map((o) => run(o, (p, i) => ({ lr: 0, jump: i % 8 === 0 })));
   rep('atenta (0,17 s)', good); rep('sin buscar rampas (0,23 s)', plain); rep('distraída (0,37 s)', slow); rep('distraída, quinto intento', kind); rep('sin tocar nada', none); rep('aporreando ESPACIO', mash);
   ok(wins(good) >= 0.9, 'el que juega bien llega');
   ok(wins(slow) < 0.8 && wins(slow) > 0.05, 'el distraído a veces no');
   ok(wins(kind) >= wins(slow), 'cada intento, un poco más de aire');
-  ok(wins(none) === 0 && wins(mash) === 0, 'sin doblar no se llega nunca');
+  ok(wins(none) === 0 && wins(mash) <= 0.34, `sin tocar nada no se llega nunca, y aporreando casi nunca (${wins(mash).toFixed(2)})`);
   ok(avg(good, (r) => r.t) > 9 && avg(good, (r) => r.t) < 18, `dura ${avg(good, (r) => r.t).toFixed(1)} s`);
   const o = all[0], again = run(o, human(o, 10));
   ok(again.t === good[0].t && again.p.w === good[0].p.w, 'determinista');

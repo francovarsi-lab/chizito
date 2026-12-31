@@ -2,7 +2,7 @@
  * LA BAJADA dibujada: la mitad de la torta que mira al bowl se ablanda y se viene abajo: es LA MISMA MASA. Cada punto de la lengua
  * (`slope.ts`) sale de un punto del costado de la torta y viaja hasta su lugar, con sus capas de bizcochuelo y yogur, que se estiran con
  * él. La otra mitad queda firme, con el corte a la vista. `melt(k)`: 0 = la torta entera, 1 = la bajada. Encima: las grietas, las rampas
- * (porciones de torta con flechas de frutilla), LA OLA que persigue, la huella y las salpicaduras. En el canal no hay nada plantado: las
+ * (porciones de torta con flechas de frutilla), la huella y las salpicaduras. En el canal no hay nada plantado: las
  * frutas quedaron hundidas afuera, en los bordes.
  */
 import * as THREE from 'three';
@@ -14,8 +14,6 @@ export interface SlopeView {
   melt(k: number): void;
   /** Un cuadro de la bajada: huella y salpicadura (`spray` 0…1). */
   frame(dt: number, p: SlopeState, spray: number): void;
-  /** LA OLA: su frente en `s`, qué tan alta (0 = no está) y el reloj de su batido. */
-  wave(s: number, k: number, t: number): void;
   /** Por dónde pasan los pies (la huella). */
   feet(at: THREE.Vector3[], side: THREE.Vector3): void;
   /** Un golpe de yogur en el aire (caer, chocar). */
@@ -34,10 +32,6 @@ const COLS: [number, number][] = [
 ];
 /** La lengua dibujada es un poco más ancha que la que se pisa (el borde levantado). */
 const WIDE = 1.12;
-
-/** Perfil de la ola: [a lo largo, para afuera] (m), de la cola a la cresta que se dobla y vuelve a la base. */
-const CURL: [number, number][] = [[-0.5, -0.012], [-0.36, 0.012], [-0.24, 0.026], [-0.15, 0.044], [-0.08, 0.06], [-0.03, 0.069], [0.004, 0.067], [0.022, 0.058], [0.027, 0.047], [0.018, 0.039], [0.007, 0.033], [0, 0.023], [0.002, 0.011], [0.012, -0.006]];
-const [WR, WC] = [44, 33];
 
 export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3D): SlopeView {
   const root = new THREE.Group();
@@ -347,77 +341,6 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
     put(wedge(o.half(last) * 1.02, 0.07, 0.045), last - 0.05, o.mid(last));
   }
 
-  // ── LA OLA: el resto de la torta, que se cae atrás de él. El mismo bizcochuelo y el mismo yogur, enroscándose. ──
-  const curl = new THREE.CatmullRomCurve3(CURL.map(([a, b]) => new THREE.Vector3(a, b, 0))).getPoints(WR);
-  const waveG = keep(new THREE.BufferGeometry());
-  const waveP = new THREE.BufferAttribute(new Float32Array((WR + 1) * WC * 3), 3);
-  const waveF = new THREE.BufferAttribute(new Float32Array((WR + 1) * WC * 2), 2);
-  waveG.setAttribute('position', waveP);
-  waveG.setAttribute('aFrom', waveF);
-  waveG.setAttribute('aDeep', new THREE.BufferAttribute(new Float32Array((WR + 1) * WC), 1));
-  waveG.setIndex(index(WR, WC));
-  const wave = new THREE.Mesh(waveG, mat);
-  wave.frustumCulled = false;
-  wave.castShadow = wave.receiveShadow = true;
-  wave.visible = false;
-  root.add(wave);
-  const NL = 26;
-  const chunkG = keep(new THREE.IcosahedronGeometry(0.011, 2));
-  {
-    const p = chunkG.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i);
-      v.multiplyScalar(1 + 0.3 * lump(v.x * 3, v.y * 3, v.z * 3 + 0.1));
-      p.setXYZ(i, v.x, v.y, v.z);
-    }
-    chunkG.computeVertexNormals();
-  }
-  const chunks = [cream, keep(new THREE.MeshStandardMaterial({ map: crumb, roughness: 0.9 }))].map((m) => {
-    const im = new THREE.InstancedMesh(chunkG, m, NL / 2);
-    im.frustumCulled = false;
-    im.castShadow = true;
-    im.visible = false;
-    root.add(im);
-    return im;
-  });
-  const setWave = (s: number, k: number, t: number): void => {
-    wave.visible = k > 0.01;
-    chunks.forEach((c) => (c.visible = wave.visible));
-    if (!wave.visible) return;
-    const M0 = o.mid(s);
-    const H = o.half(s) * 1.5;
-    // Un marco por fila (a lo largo cambia la pendiente); a lo ancho se comparte.
-    for (let i = 0; i <= WR; i++) {
-      const c = curl[i];
-      const ss = s + c.x * (c.x < 0 ? 1 : k);
-      const n = normal(ss, o.mid(ss));
-      for (let j = 0; j < WC; j++) {
-        const x = (j / (WC - 1)) * 2 - 1;
-        // Los costados vienen más atrás y más bajos; la cresta late y se deshilacha.
-        const lag = -0.09 * x * x + 0.012 * Math.sin(x * 7 + t * 5) + 0.007 * Math.sin(x * 17 - t * 9);
-        const hi = k * (1 - 0.45 * x ** 4) * (0.92 + 0.13 * Math.sin(x * 5 - t * 6) + 0.07 * Math.sin(x * 13 + t * 11));
-        const q = i * WC + j;
-        point(ss + lag, lerp(o.mid(ss + lag), M0, 0.5) + x * H, v).addScaledVector(n, c.y * (c.y > 0 ? hi : 1) + 0.003 * lump(x, i * 0.05 + t, 0.4));
-        v.toArray(waveP.array, q * 3);
-        waveF.array[q * 2] = x * 1.4 + 0.3 * Math.sin(i * 0.3 + t);
-        waveF.array[q * 2 + 1] = i * 0.011 + t * 0.35;
-      }
-    }
-    waveP.needsUpdate = waveF.needsUpdate = true;
-    waveG.computeVertexNormals();
-    // Pedazos que ruedan adelante de la ola.
-    for (let i = 0; i < NL; i++) {
-      const h = Math.abs(Math.sin(i * 91.7) * 4375.8) % 1;
-      const u = (t * (1.1 + h) + h * 7) % 1;
-      const x = (((i * 0.618) % 1) * 2 - 1) * 0.92;
-      const ss = s - 0.09 * x * x + 0.02 + 0.04 * u;
-      point(ss, lerp(o.mid(ss), M0, 0.5) + x * H, v).addScaledVector(normal(ss, o.mid(ss)), k * (0.054 * (1 - u) ** 0.7 + 0.03 * Math.sin(u * Math.PI)));
-      const z = k * (0.35 + 0.8 * h) * Math.sin(Math.min(1, u * 5) * Math.PI * 0.5) * (1 - smooth(u, 0.8, 1));
-      chunks[i % 2].setMatrixAt(i >> 1, tmp.compose(v, new THREE.Quaternion().setFromEuler(new THREE.Euler(t * 9 + i, i, t * 5)), new THREE.Vector3(z, z, z)));
-    }
-    chunks.forEach((c) => (c.instanceMatrix.needsUpdate = true));
-  };
-
   // Huella: cada tramo es un par de cintas sueltas (en el aire o rodando se corta).
   const TR = 260;
   const trailG = keep(new THREE.BufferGeometry());
@@ -454,7 +377,6 @@ export function buildSlopeView(scene: THREE.Scene, o: Slope, cake: THREE.Object3
     point,
     normal,
     splash,
-    wave: setWave,
     feet(at, side) {
       at.slice(0, 2).forEach((f, i) => lastFeet[i].copy(f));
       lastSide = side;

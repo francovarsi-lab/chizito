@@ -98,6 +98,7 @@ body.adv #cf-btn,body.adv #cf-vs,body.adv #rk-btn,body.adv #adv-btn,body.adv #he
 #adv .clock{font:400 25px/1 var(--display);-webkit-text-stroke:.2em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;text-align:right;width:150px}#adv .clock small{display:block;font:800 15px/1.4 var(--text);-webkit-text-stroke-width:.3em}
 #adv .big{position:absolute;left:0;right:0;top:17%;text-align:center;font:400 clamp(48px,5.6vw,84px)/1 var(--display);color:#ffd23f;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;opacity:0;transition:opacity .2s}
 #adv .big.on{opacity:1}#adv .big small{word-spacing:.12em;display:block;margin-top:.7em;font:800 clamp(19px,1.9vw,27px)/1.2 var(--text);color:#fff;-webkit-text-stroke-width:.28em}
+#adv .big kbd{display:inline-block;padding:.16em .42em .1em;border-radius:.24em;background:#fff;color:#0d1024;font:inherit;-webkit-text-stroke:0;text-shadow:none;box-shadow:0 .09em 0 #0d1024}
 #adv .bubble{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font:400 52px/1 var(--display);color:#fff;-webkit-text-stroke:.17em #0d1024;paint-order:stroke fill;text-shadow:0 .1em 0 #0d1024;opacity:0;transition:opacity .15s}
 #adv .bubble.on{opacity:1}#adv .bubble.alarm{color:#ff3b30;font-size:64px}
 #adv .bubble.warn{color:#ffd23f;font-size:58px;animation:adv-bob .28s ease-in-out infinite alternate}@keyframes adv-bob{to{transform:translate(-50%,-118%) scale(1.08)}}
@@ -749,6 +750,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       }
       if (e.type === 'step' && e.id === 'torta') {
         a.play('logro', 0.9);
+        if (level === CLIMB) return openClimb(); // ya tiene brazos: a trepar
         arrive = { t: 0 };
         s!.vx = s!.vy = s!.vz = 0; // se frenó: sin esto las piernas (y su ruido) seguían corriendo en el lugar
         s!.running = false;
@@ -883,8 +885,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
   let toured = false;
   /** Volvió caminando a la zona de armado. */
   let home = false;
-  /** Segundos que faltan de la corrida del armado a la torta (con brazos): sale corriendo y corta al pie. */
-  let dash = 0;
+  /** Segundos que le falta correr para que se vaya el cartel de SHIFT (0 = ya aprendió). */
+  let teachRun = 0;
   /** Le faltan los brazos: VUELVE CAMINANDO a la zona de armado, desde donde está. */
   const goBack = (from?: { x: number; z: number }): void => {
     // Corte: ya se despegó unos pasos de la torta (pegado a ella, la cámara quedaba adentro del yogur).
@@ -893,7 +895,9 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     const at = from ?? { x: CAKE.x + (s!.x - CAKE.x) * k, z: CAKE.z + (s!.z - CAKE.z) * k };
     mi = { ...base!, id: 'vuelta', plats: mi!.plats, start: { x: at.x, z: at.z, heading: Math.atan2(ARMADO.x - at.x, at.z - ARMADO.z) }, steps: [{ kind: 'goto', id: 'armado', x: ARMADO.x, z: ARMADO.z, r: 0.09 }] };
     resetBody();
-    say('¡A BUSCAR LOS BRAZOS!', 1.8);
+    // Acá se enseña a correr: el cartel no se va hasta que corre un ratito.
+    teachRun = 0.7;
+    say('<kbd>SHIFT</kbd> CORRÉ<small>mantenelo mientras caminás</small>', 99);
   };
   /** Deja todo como estaba: piezas juntas y lo empujado en su lugar. */
   /** LA ESCALADA (y la cima y el esquí): mientras dura, la aventura no avanza (`climbMode.ts`). */
@@ -996,7 +1000,8 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     if (level === FLY) openFly();
     else if (level === KART) openKart();
     else if (level === CLIMB) {
-      dash = 1.5;
+      // Con brazos también se camina: del bowl a la torta se va SÍ O SÍ.
+      say('¡A LA TORTA!', 1.8);
       subtitle('—Ahora sí.', 1.4);
     } else if (level === SKI) openClimb('ski');
     else if (homeward) goBack(homeward);
@@ -1023,7 +1028,6 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     arrive = null;
     tour = -1;
     home = false;
-    dash = 0;
     grabFrom = null;
     prevKid = '';
     dispY = foot;
@@ -1077,16 +1081,15 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       return;
     }
     if (tour >= 0 && edges.size) tour = -1; // cualquier tecla lo saltea
-    if (dash > 0 && (dash -= dt) <= 0) return openClimb();
     if (!arrive && !fall && tour < 0) {
       acc += dt;
       let n = 0;
       while (acc >= ADV.dt && n < 6 && !fall) {
         acc -= ADV.dt;
         n++;
-        if (dash) s.kid.meter = 0; // la corrida es de película: ahí no lo ven
-        stepAdventure(s, mi, dash ? { turn: 0, move: 1, run: true, jump: false, act: false, aim: camYaw } : readInput());
+        stepAdventure(s, mi, readInput());
         onEvents();
+        if (teachRun > 0 && s.running && (teachRun -= ADV.dt) <= 0) say('', 0);
       }
       if (n === 6) acc = 0;
       if (home) return next(CLIMB, 1.3);
@@ -1328,7 +1331,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
     let tl = new THREE.Vector3(s.x, s.y + 0.05 / zoom, s.z).addScaledVector(f, climbing ? 0 : 0.18 * zoom).add(side0);
     let rate = 6;
     let lens = 21;
-    let cine = dash > 0;
+    let cine = false;
     if (tour >= 0) {
       tour += dt;
       const map: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(-0.95, 1.5 - 0.05 * tour, 1.4), new THREE.Vector3(3.2, 0, -2.3)];
@@ -1397,7 +1400,7 @@ export function mountAdventure(game: () => Game): { btn: HTMLButtonElement; film
       lens = 20 - 7 * k2;
       cine = true;
       // Se la ve entera: ahora hay que REARMARSE para treparla.
-      if (arrive.t - dt < 1.5 && arrive.t >= 1.5) subtitle('—Uy… voy a necesitar BRAZOS.', 2.2);
+      if (arrive.t - dt < 1.5 && arrive.t >= 1.5) subtitle('—¿Y ahora cómo escalo… sin brazos?', 2.4);
       if (arrive.t > 4 || edges.has('Space') || edges.has('Enter')) return goBack();
     } else if (s.cover >= 0) {
       // CUBIERTO: sobre el hombro, al costado de la cosa, espiando al nene por el borde (← → cambia de lado).

@@ -1,5 +1,5 @@
 // La historia de corrido, en el navegador, por partes a la vez: (D) caminar → la torta → volver caminando → armado; (A) trepar → la cima →
-// bajada → vuelo → emboscada → constructor; (C) que te tape la ola; (B) PELEA (3 rivales) → constructor (avión) → vuelo → constructor (ruedas) → carrera.
+// bajada → vuelo → emboscada → constructor; (C) que se te apague la vela; (B) PELEA (3 rivales) → constructor (avión) → vuelo → constructor (ruedas) → carrera.
 // Uso: node scripts/story-test.mjs   (con `npm run dev` corriendo). Los golpes se simulan bajándole la vida al rival.
 import { chromium } from 'playwright';
 const URL = process.env.URL ?? 'http://localhost:5173/';
@@ -40,7 +40,7 @@ const walk = async () => {
   const goal = () => ev(() => { const o = window.__adv.mission().steps.at(-1); Object.assign(window.__adv.state(), { x: o.x, z: o.z }); });
   await ev(() => void window.__chizito.renderFrames(30));
   await goal();
-  check('en la torta se da cuenta: necesita brazos', await until(() => /BRAZOS/.test(document.querySelector('#adv .sub').textContent), 10, 40));
+  check('en la torta se da cuenta: necesita brazos', await until(() => /sin brazos/.test(document.querySelector('#adv .sub').textContent), 10, 40));
   check('y vuelve CAMINANDO (no aparece en el armado)', await until(() => window.__adv.mission()?.id === 'vuelta', 10, 60) && await ev(() => document.body.classList.contains('adv')));
   await ev(() => void window.__chizito.renderFrames(30));
   await goal();
@@ -54,9 +54,17 @@ const first = async () => {
   const { page, ev, until, btn, press, errs, builder } = await boot(2);
   const cheat = (what) => ev((w) => { window.__chizito.renderFrames(4); window.__adv.climb().cheat(w); }, what);
   await press();
-  await until(() => !!window.__adv.climb(), 4);
+  check('con brazos también se camina hasta la torta', await until(() => !!window.__adv.state() && !window.__adv.climb(), 4, 20));
+  await ev(() => { window.__chizito.renderFrames(20); const o = window.__adv.mission().steps.at(-1); Object.assign(window.__adv.state(), { x: o.x, z: o.z }); });
+  check('al llegar, trepa', await until(() => !!window.__adv.climb(), 4));
+  await cheat('slip');
+  check('al 75 % resbala', await until(() => window.__adv.climb().debug().mode === 'slip', 2, 30));
+  await page.keyboard.press('Space');
+  await ev(() => void window.__chizito.renderFrames(20));
+  check('y la escena no se saltea', await ev(() => window.__adv.climb().debug().mode === 'slip'));
+  check('se agarra justo y sigue subiendo', await until(() => { const d = window.__adv.climb().debug(); return d.mode === 'climb' && d.climb.on >= 0; }, 30, 60));
   await cheat('summit');
-  // Arriba está todo: la vela, el globo y la torta que se derrite; los brazos pasan a los pies. No pasa por el constructor.
+  // Arriba está todo: la vela, el globo y la torta que se derrite, y la almendra con la que baja. No pasa por el constructor.
   check('de la cima baja solo, sin volver a armarse', await until(() => window.__adv.climb()?.debug().mode === 'run', 60, 60));
   await cheat('end');
   check('la última rampa lo tira a la mesa', await until(() => window.__adv.climb()?.debug().mode === 'fly', 5, 40));
@@ -67,7 +75,7 @@ const first = async () => {
   check('mitad A sin errores' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
 };
 
-/** Perder en la bajada: lo tapa la ola y vuelve a largar. */
+/** Perder en la bajada: se le apaga la vela y vuelve a largar. */
 const losing = async () => {
   const { ev, until, press, errs } = await boot(3);
   const cheat = (what) => ev((w) => { window.__chizito.renderFrames(2); window.__adv.climb().cheat(w); }, what);
@@ -75,7 +83,7 @@ const losing = async () => {
   await until(() => window.__adv.climb()?.debug().mode === 'top', 2, 40);
   await cheat('go');
   await cheat('late');
-  check('la ola lo tapa', await until(() => window.__adv.climb().debug().mode === 'caught', 5, 20));
+  check('a la última caída se apaga la vela', await until(() => window.__adv.climb().debug().mode === 'out', 5, 20));
   check('y vuelve a largar', await until(() => window.__adv.climb().debug().mode === 'run' && window.__adv.climb().debug().tries === 1, 30, 20));
   check('perder sin errores' + (errs.length ? ': ' + errs[0] : ''), errs.length === 0);
 };
