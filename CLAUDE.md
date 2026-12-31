@@ -2,7 +2,7 @@
 
 Dos partes en la misma mesa 3D: el CONSTRUCTOR (clavar palitos y snacks en un chizito, eligiendo punto y ángulo;
 divertido, satisfactorio y fotográficamente real; sin stats ni economía) y la PELEA (botón PELEAR: la criatura armada
-pelea contra el brócoli con física propia; ver "Pelea"). Rama actual: `claude/admiring-bohr-99faxb` (junta constructor,
+pelea contra el brócoli con física propia; ver "Pelea"). Rama actual: `claude/peaceful-hypatia-dgtq62` (junta constructor,
 intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP.md`.
 
 ## Forma de trabajo del usuario (Franco) — vale para TODO el proyecto, siempre
@@ -18,7 +18,7 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
   Meshy (30).
 - Sonidos: los va a grabar él; dejar ids de sonido listos para reemplazar por archivos.
 - SIEMPRE, al terminar cada tanda, pasarle el LINK PARA JUGAR (y para pasarle a sus amigos). El link fijo de la rama es
-  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-admiring-bohr-99faxb-el-mejor-lugar`):
+  `https://chizito-git-<rama-con-guiones>-el-mejor-lugar.vercel.app` (esta: `chizito-git-claude-peaceful-hypatia-dgtq62-el-mejor-lugar`):
   siempre muestra el último deploy de la rama. Vercel: proyecto `chizito`, equipo `team_JOLVbkkbKQEXlwexy9OhUAzu`; la protección
   "Vercel Authentication" está APAGADA (2026-11-21, pedido del usuario) para que cualquiera abra el link sin pedir permiso.
 
@@ -242,7 +242,7 @@ intérprete, pelea y aventura). NO pushear a `main`. Lo que sigue: `docs/ROADMAP
   broches contra la pared se probó y Franco la rechazó ("broches 2D malísimos… prefiero el anterior"): no volver a ponerla.
 - EL GUION SE CORRIGE ANTES DE PROGRAMAR: https://claude.ai/artifact/WihCrRh5iJZZGwsnmGRXuk. Franco lo corrigió jugando (2026-12-30) y esas
   correcciones ya están en el juego HASTA LA PELEA. Lo que viene DESPUÉS de ganarles (la mamá se lleva el fuego → buscarlo en la cocina; quién llega;
-  por qué el avión; con qué se corre) espera su respuesta en `docs/CUESTIONARIO_COCINA.md`: el vuelo y la carrera de hoy son los viejos, que rechazó
+  por qué el avión; con qué se corre) ya lo contestó a grandes rasgos: `docs/PENDIENTES.md`, sección 6 y preguntas: el vuelo y la carrera de hoy son los viejos, que rechazó
   ("un Dorito pegado a un palito no tiene sentido"). NO tocar ni inventar nada de eso sin su OK.
 - EL ESTILO CÓMIC EN BLANCO Y NEGRO ES SÓLO PARA EL K.O. (`fight/ink.ts`). La historieta de la intro se sacó entera.
 - LA PELÍCULA (`adventure/prologue.ts`, después del título; ESPACIO la saltea): pasa todo seguido, en el momento (SIN horas que avanzan): cumpleaños
@@ -779,7 +779,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - EL JUEGO ARRANCA POR LA AVENTURA. ETAPAS (`STAGES` en mount.ts, `?mision=1…6`), y ANTES DE CADA UNA SE REARMA EL CHIZITO en la zona de
   armado (pedido central de Franco: "el objetivo es tener que armar y rearmar para diferentes objetivos"): 1 ¡A CORRER! (cara + 2
   piernas; cruzar la mesa hasta la torta) → 2 ¡A TREPAR! (brazos, SÓLO de palitos; escalada, cima, bola de fuego) y, sin volver a
-  armar, 3 ¡A BAJAR! (los BRAZOS pasan a los pies; bajada con la ola atrás, vuelo y EMBOSCADA; `?mision=3` entra directo) →
+  armar, 3 ¡A BAJAR! (bajada en almendra, vuelo y EMBOSCADA; `?mision=3` entra directo) →
   4 ¡A PELEAR! (los tres rivales) → 5 ¡A VOLAR! (qué papel hace de avión) → 6 ¡AL HORNO! (una rueda en cada pie; carrera). En todas SE PUEDE
   PERDER. PELEAR sigue directo. CADA ARMADO SE DISTINGUE: color, frase ("ARMÁ EL CHIZITO PARA CAMINAR / TREPAR / PELEAR…") y luz propia.
   SIN íconos, sin lista de requisitos, sin oscurecer la pantalla y sin ofrecer "otra pierna". En el de pelear, cada recipiente lleva su etiqueta con lo que
@@ -800,7 +800,7 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
 - EL FRENTE ES EL FRENTE: la cara son sólo los trazos del lado de adelante (`Construction.faceStrokes()`); lo que se dibuje atrás no gira
   nada. CLAVAR ya no es automático: al apretar entra `STAB` (3,2 mm) y para hundir hay que mantener.
 - LA MESA ENTERA POR DELANTE (`ROOM.cx`): el armado quedó en la ESQUINA opuesta a la torta (la habitación está corrida `cx` a la derecha;
-  el constructor y la pelea siguen en x = 0). Al llegar a la torta: "—Uy… voy a necesitar BRAZOS." y VUELVE CAMINANDO al armado (misión `vuelta`, `goBack`; pedido de Franco: "no puede simplemente
+  el constructor y la pelea siguen en x = 0). Al llegar a la torta: "—¿Y ahora cómo escalo… sin brazos?" y VUELVE CAMINANDO (ahí se enseña SHIFT; el cartel sigue hasta que corre) al armado (misión `vuelta`, `goBack`; pedido de Franco: "no puede simplemente
   aparecer"); el cartel dice AHORA PONELE BRAZOS PARA TREPAR. Al principio el nene mira menos
   (`calm` en engine.ts: come más tiempo cuanto más lejos estás de él).
 - BRÓCOLIS SIN ALMA (`assets/procedural/broccoli.ts`): en platos por la mesa y en el del nene, caídos, con ojitos de verdura que miran la nada.
@@ -885,19 +885,20 @@ Al terminar cada fase: capturas con Playwright, autocrítica de realismo, commit
     dicen hacia dónde va la mano (si queda lejos, salta sola), ESPACIO se saltea presas (gasta más), lo apretado en medio de una movida queda
     guardado. ALMENDRA firme, ARÁNDANO que se suelta, BANANA que lo dispara, PALITO DE CANELA = descanso y punto de control. SIN plataformas,
     SIN VIENTO y SIN ALERO (no volver a ponerlos). El cuerpo NUNCA pasa la altura de la torta: apenas la mano toca el borde, corte a la cima.
-  - LA CÁMARA SIEMPRE CON EL CHIZITO EN CUADRO, también mirando para abajo (C). El RESBALÓN DEL 75 % se SACÓ ("es una pelotudez"): no volver a ponerlo. LA
+  - LA CÁMARA SIEMPRE CON EL CHIZITO EN CUADRO, también mirando para abajo (C). EL RESBALÓN DEL 75 % VOLVIÓ (2026-12-31, "tiene que estar y no se puede
+    saltear"; `mode: 'slip'`, tiempos en `SLIP`): se parte la canela, cae, se agarra justo, los del bowl opinan, él contesta y sigue. LA
     CARA NO SE TOCA: sólo se deforma al caer de la mesa y cuando lo agarra el nene.
   - LA CIMA: abraza la vela, tironea, la levanta; los chizitos hablan de a uno ("estamos salvados") y el globo aparece SOLO mientras festeja
     (nadie lo nombra). BOLA DE FUEGO (`blaze`, llamas con `smokeAtlas(true)`) → PRIMERO se derrite la torta y DESPUÉS el nene grita, llora y se va corriendo
     (tiempos en `SUM`).
-  - LA BAJADA (rehecha el 2026-12-30: "¿por qué hay árboles en la torta?", "¿qué cambia si la mamá llega antes?"): "—Brazos ya no necesito.": se saca los dos
-    palitos de los brazos y se los pone en los PIES; la vela, cruzada en la espalda. Un canal de yogur que serpentea; atrás, LA OLA (el resto de la
-    torta) que lo tapa si lo alcanza. SIN reloj y SIN árboles ni nada clavado. ← → doblan con inercia, ESPACIO salta las GRIETAS, las RAMPAS dan
-    velocidad. La última lo tira a la mesa y la ola frena a un centímetro. No hay más cruce a pie. `slope.ts` puro (`slope-test.mjs`).
+  - NADA APARECE DE LA NADA (Franco, 2026-12-31, "prohibítelo"): lo que se usa ya estaba a la vista ahí y tiene motivo.
+  - LA BAJADA (2026-12-31): parado de costado en una ALMENDRA medio hundida en el yogur, de las mismas con las que trepó ("—Con almendras subí… con
+    almendra bajo."); la vela, en alto con los dos brazos. SIN esquíes de brazos, SIN ola, SIN reloj, SIN árboles. Se cuida LA LLAMA (`flame`): cada GRIETA la achica, a la
+    segunda se apaga y se repite (después aguanta más). ← → doblan, ESPACIO salta, las RAMPAS dan velocidad. `slope.ts` puro (`slope-test.mjs`).
   - LA EMBOSCADA (`ambush.ts`, tiempos en `AMB`): "¡HIJO! ¿QUÉ PASÓ?", la madre (sin rostro) suelta LA TABLA (`makeBoard`, la misma donde se
     pelea) y EL TUPPER (`makeTupper`, dice COMIDA SANA) entre él y el bowl. Se corta la luz y, a contraluz de la puerta de la cocina, bajan de
-    a uno (el brócoli cae pesado, el huevo rebota, la quinoa se vuelca grano por grano): pies, sombras y siluetas, sin cara. El porqué (de Franco): si los
-    chizitos se tuestan, "los comidos vamos a ser NOSOTROS". Le apagan la vela. NO dice guerra. La vela va
+    a uno (el brócoli cae pesado, el huevo rebota, la quinoa se vuelca grano por grano): pies, sombras y siluetas, sin cara. El porqué (de Franco): "¿VOS hiciste
+    llorar al niño gordo hippie? Ese nene era el ÚNICO que nos iba a comer." NO le apagan la vela (la sopla la madre después de la pelea). La vela va
     al COSTADO (tapaba la cara). OJO: al terminar cierra la aventura en medio del cuadro (`if (!open) return` después de `climbM.update`).
   - Las escenas filmadas comparten `shots.ts` (cámara con lente y temblor, sol, público, "una vez").
 - LA MANO Y EL BRAZO (`hand.ts`, `arm.ts`): UNA piel continua (campo de distancia + surface nets, 16 huesos), la misma para el nene y los

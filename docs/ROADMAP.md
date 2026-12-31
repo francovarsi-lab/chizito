@@ -1,6 +1,6 @@
 # ROADMAP — CUMPLEAÑITO (al 2026-12-31)
 
-**LO QUE SIGUE, ANTES QUE NADA:** que Franco conteste `docs/CUESTIONARIO_COCINA.md` (qué pasa después de ganarles: la mamá se lleva el fuego y hay que buscarlo en
+**LO QUE SIGUE, ANTES QUE NADA:** `docs/PENDIENTES.md`: Franco ya contestó el cuestionario; quedan las preguntas del final (qué pasa después de ganarles: la mamá se lleva el fuego y hay que buscarlo en
 la cocina). Con eso se rehacen el viaje, la carrera y el final, con voces sintetizadas propias. Hasta la pelea, el guion ya está corregido y hecho.
 DESCARTÓ el ACTO DOS de abajo ("todas las opciones de juegos son una mierda", "malísimo el perilla y malísimo disfraz") y la caja del kiosco.
 ElevenLabs, más adelante y con su permiso.

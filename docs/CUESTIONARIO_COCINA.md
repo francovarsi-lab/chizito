@@ -1,5 +1,7 @@
 # Después de la pelea: cuestionario para Franco (2026-12-31)
 
+**CONTESTADO (2026-12-31): vale `docs/PENDIENTES.md`.**
+
 NADA de esto está programado. Se contesta con número y letra ("1A 2B 3A…"); lo recomendado va primero. Con la respuesta se escribe el guion final y
 recién ahí se rehacen el viaje, la carrera y el final. Hasta entonces quedan jugables los viejos (kiosco y pista), que Franco rechazó.
 

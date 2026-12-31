@@ -335,7 +335,9 @@ function analyticNormal(shape: Shape, p: V3, dirIn: V3): V3 {
   if (shape.kind === 'capsule') {
     const ax = sub(shape.b, shape.a);
     const L2 = dot(ax, ax);
-    const t = L2 < 1e-18 ? 0 : Math.min(1, Math.max(0, dot(sub(p, shape.a), ax) / L2));
+    // `a` y `b` son las PUNTAS: los centros de las medias esferas están un radio más adentro.
+    const cap = L2 < 1e-18 ? 0.5 : Math.min(0.5, shape.radius / Math.sqrt(L2));
+    const t = L2 < 1e-18 ? 0 : Math.min(1 - cap, Math.max(cap, dot(sub(p, shape.a), ax) / L2));
     return norm(sub(p, addScaled(shape.a, ax, t)));
   }
   if (shape.kind === 'disc') return dot(shape.normal, dirIn) <= 0 ? shape.normal : scale(shape.normal, -1);

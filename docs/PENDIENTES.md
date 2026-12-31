@@ -6,20 +6,22 @@ Contesta `docs/CUESTIONARIO_COCINA.md`. Donde contradiga otro documento, vale ES
 ese lugar, tiene un motivo para estar ahí y el jugador lo agarra o lo arma.
 
 ## 1. De la mesa a la cima de la torta
-- ☐ Al llegar a la torta: "¿Y ahora cómo escalo sin brazos?" (fuera "voy a necesitar BRAZOS"). Eso lo hace volver.
-- ☐ En la vuelta, ahí, el cartel que enseña que con SHIFT se corre.
-- ☐ Del bowl a la torta se camina SÍ O SÍ, también después de ponerle los brazos: nada de saltar directo a la escalada.
-- ☐ La escena del 75 % vuelve y NO se puede saltear: parece que se cae, se agarra justo; los del bowl lo miran de lejos: "Menos mal que no tengo ojos,
+- ☑ Al llegar a la torta: "¿Y ahora cómo escalo sin brazos?" (fuera "voy a necesitar BRAZOS"). Eso lo hace volver.
+- ☑ En la vuelta, ahí, el cartel que enseña que con SHIFT se corre.
+- ☑ Del bowl a la torta se camina SÍ O SÍ, también después de ponerle los brazos: nada de saltar directo a la escalada.
+- ☑ La escena del 75 % vuelve y NO se puede saltear: parece que se cae, se agarra justo; los del bowl lo miran de lejos: "Menos mal que no tengo ojos,
   porque no quiero ver"; él: "Por nuestro destino. Tengo que seguir." Y sigue subiendo.
-- ☐ Los brazos agarran muy mal la vela.
+- ☑ Los brazos agarran muy mal la vela.
 
 ## 2. La bajada
-- ☐ Fuera los esquíes hechos con sus brazos. ❓ Idea de Franco: una ALMENDRA de tabla de snowboard ("o no sé").
-- ☐ Fuera la ola de torta que lo persigue: se derritió, se cayó y listo.
+- ☑ Fuera los esquíes hechos con sus brazos. Baja parado en una ALMENDRA de las mismas con las que trepó, medio hundida en el yogur desde
+  antes (idea de Franco). ❓ Confirmar que gusta.
+- ☑ Fuera la ola de torta que lo persigue: se derritió, se cayó y listo. Lo que se cuida es LA LLAMA: a la segunda grieta se apaga.
 
 ## 3. La emboscada (el tupper): lo sano contra lo industrial
-- ☐ Al abrirse: "¿Vos hiciste llorar al niño gordo hippie? Ese nene era el único que nos iba a comer. En este cumpleaños no hay lugar para los dos."
+- ☑ Al abrirse: "¿Vos hiciste llorar al niño gordo hippie? Ese nene era el único que nos iba a comer. En este cumpleaños no hay lugar para los dos."
   Contesta la pregunta 1 del cuestionario: pelean por quién se come.
+- ☑ Los sanos ya NO le apagan la vela (la sopla la madre, después).
 
 ## 4. El armado para pelear
 - ☑ El menú de elegir elementos tiene que tener justificación y explicar cómo combinar ("si es muy pesado, sos lento"). Muy breve, y TAPANDO la
@@ -50,4 +52,11 @@ ese lugar, tiene un motivo para estar ahí y el jugador lo agarra o lo arma.
 10. ☐ Final 7C: se lo roba el padre, a escondidas. "—Ni una palabra a tu madre."
 
 ## 7. Técnico
-- ☐ Las 4 fallas viejas de la prueba interna del análisis de criaturas.
+- ☑ Las 4 fallas viejas de la prueba interna del análisis de criaturas: cerca de las puntas del chizito calculaba mal hacia dónde mira la superficie.
+
+## Preguntas (sin esto no se puede escribir la sección 6)
+1. ¿Quién está por llegar, y por qué hay apuro por tostarse? Recomendado: los invitados con más chizitos no; "a las cinco cortan la torta y a los crudos los tiran".
+2. ¿De dónde sale el fuego en la cocina? Recomendado: la hornalla donde el padre tuesta el café (ya se la vio al principio).
+3. ¿Qué se arma para la tirolesa? Recomendado: imán de la heladera = gancho, hilo de cocina = cuerda, broche = carrito, palitos = manijas.
+4. El autito con el perro atrás. Recomendado: la tirolesa se corta por el peso de todos, caen al piso sobre un autito de juguete del nene y el perro se despierta.
+5. Los combos (barrida y gancho) ya funcionan: ¿los volvemos a mostrar o quedan de secreto?

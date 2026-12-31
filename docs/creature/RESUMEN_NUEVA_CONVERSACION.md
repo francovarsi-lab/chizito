@@ -1,11 +1,11 @@
 # Resumen para un chat nuevo — CUMPLEAÑITO / Chizito Fight (al 2026-12-31)
 
 ## PROMPT PARA PEGAR EN EL CHAT NUEVO
-> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/admiring-bohr-99faxb` (sigue a `claude/ecstatic-feynman-82d6mr`; nunca main, sin pull
+> Proyecto CUMPLEAÑITO / Chizito Fight: repo francovarsi-lab/chizito, rama `claude/peaceful-hypatia-dgtq62` (sigue a `claude/admiring-bohr-99faxb`; nunca main, sin pull
 > requests). Antes de tocar nada leé enteros `CLAUDE.md`, `docs/creature/RESUMEN_NUEVA_CONVERSACION.md` (este archivo),
-> `docs/ROADMAP.md` y `docs/RANKING.md`. Forma de trabajo: un commit y un push por tanda, firmados por Franco
+> `docs/PENDIENTES.md` (lo que falta), `docs/ROADMAP.md` y `docs/RANKING.md`. Forma de trabajo: un commit y un push por tanda, firmados por Franco
 > Varsi; reportes cortos (qué cambió, qué mirar, qué quedó sin probar) y SIEMPRE el link para jugar:
-> https://chizito-git-claude-admiring-bohr-99faxb-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
+> https://chizito-git-claude-peaceful-hypatia-dgtq62-el-mejor-lugar.vercel.app. "Avanzá fuerte" = hacé toda la lista antes de volver.
 > Fluidez primero (60 fps). La dificultad de la pelea está medida en `docs/creature/BALANCE.md`: no cambiarla sin avisar. Lo que
 > sigue está en `docs/ROADMAP.md` (hay decisiones de Franco pendientes al final). Antes de
 > mostrarle algo, mirá las capturas vos (`node scripts/adventure-shots.mjs <dir>` con `npx vite --port 5173`) y no le mandes

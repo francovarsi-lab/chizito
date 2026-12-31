@@ -402,7 +402,8 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
     const puff = sm(t, AMB.out - 0.05, AMB.out + 0.12);
     // Cada caída hace temblar la llama.
     const jolt = Math.max(0, ...[AMB.slam, AMB.bro, AMB.egg, AMB.qui + 0.9, ...STEPS].map((x) => (t > x ? Math.exp(-(t - x) * 6) : 0)));
-    const flame = (1 - 0.55 * jolt) * (1 - puff);
+    // Funde a negro CON LA VELA PRENDIDA: la que la sopla es la madre, después de la pelea.
+    const flame = 1 - 0.55 * jolt;
     night(dark, (t > AMB.rico && t < AMB.no ? 3.4 : 5.2) * (1 - puff) * sm(t, AMB.dark + 0.4, AMB.dark + 1.1) + (t < AMB.dark + 0.4 ? 1.2 : 0));
     nite.style.opacity = `${puff}`;
     const lookUp = sm(t, AMB.mom + 0.2, AMB.mom + 0.7) * (1 - sm(t, AMB.slam - 0.05, AMB.slam + 0.05));
@@ -487,7 +488,6 @@ export function startSki(ctx: ClimbCtx): ClimbMode {
       audio('golpe-pesado', 0.4 + 0.2 * i);
       shots.shake(0.014 + 0.008 * i);
     }));
-    once('sopla', t > AMB.out - 0.05, () => audio('apaga', 1));
 
     const shot = [AMB.crowd, AMB.mom, AMB.over + 0.1, AMB.leave + 0.25, AMB.dark + 0.45, AMB.bro - 0.32, AMB.egg - 0.32, AMB.qui - 0.15, AMB.all, AMB.rico, AMB.no].findIndex((x) => t < x);
     const cut = shots.is(shot);
